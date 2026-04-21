@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ShoppingCart,
   ArrowDownCircle,
@@ -146,6 +146,9 @@ function SaleTab() {
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [productView, setProductView] = useState<'new' | 'used'>('new');
 
+  // Toplam tutarı takip etmek için ref
+  const prevTotalRef = useRef<number>(0);
+
   const loadProducts = useCallback(async () => {
     setIsLoadingProducts(true);
     try {
@@ -228,6 +231,15 @@ function SaleTab() {
   const total = cart.reduce((s, i) => s + i.unit_price * i.quantity, 0);
   const paid = parseFloat(paidAmount) || 0;
   const remaining = total - paid;
+
+  // Otomatik ödeme tutarı güncellemesi
+  useEffect(() => {
+    // Eğer paidAmount boşsa veya daha önceki toplam değere eşitse (kullanıcı değiştirmemiş demek)
+    if (paidAmount === '' || parseFloat(paidAmount) === prevTotalRef.current) {
+      setPaidAmount(total.toFixed(2));
+    }
+    prevTotalRef.current = total;
+  }, [total, paidAmount]);
 
   const handleSubmit = async () => {
     if (cart.length === 0) { setError('Sepet boş'); return; }
@@ -426,7 +438,6 @@ function SaleTab() {
               <Label className="text-xs">Alınan Ödeme (₺)</Label>
               <Input
                 type="number"
-                placeholder="0.00"
                 value={paidAmount}
                 onChange={(e) => setPaidAmount(e.target.value)}
                 className="text-right font-mono"
@@ -487,7 +498,6 @@ function SaleTab() {
 // ══════════════════════════════════════════════════════════════
 function PurchaseTab() {
   const [purchaseType, setPurchaseType] = useState<'new' | 'used'>('used');
-  // Mutually exclusive source: 'supplier' | 'customer' — one MUST be chosen
   const [sourceType, setSourceType] = useState<'supplier' | 'customer' | ''>('');
   const [supplierId, setSupplierId] = useState('');
   const [customerId, setCustomerId] = useState('');
@@ -495,11 +505,9 @@ function PurchaseTab() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [newProducts, setNewProducts] = useState<NewProduct[]>([]);
 
-  // Quick-add modals
   const [showAddSupplier, setShowAddSupplier] = useState(false);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
 
-  // Used product form
   const [imei, setImei] = useState('');
   const [deviceName, setDeviceName] = useState('');
   const [condition, setCondition] = useState('');
@@ -508,7 +516,6 @@ function PurchaseTab() {
   const [sellingPrice, setSellingPrice] = useState('');
   const [paidAmount, setPaidAmount] = useState('');
 
-  // New product form
   const [selectedNewProductId, setSelectedNewProductId] = useState('');
   const [newQty, setNewQty] = useState('1');
   const [newUnitCost, setNewUnitCost] = useState('');
@@ -518,6 +525,8 @@ function PurchaseTab() {
   const [error, setError] = useState<string | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
+
+  const prevTotalRef = useRef<number>(0);
 
   const reloadLists = () => {
     Promise.all([
@@ -538,12 +547,23 @@ function PurchaseTab() {
     api.get<any>('/employees/me').then(res => setSelectedEmployeeId(String(res.data.id)));
   }, []);
 
-  // When source type changes, clear the other ID
   const handleSourceType = (t: 'supplier' | 'customer') => {
     setSourceType(t);
     if (t === 'supplier') setCustomerId('');
     else setSupplierId('');
   };
+
+  const unitCostNum = parseFloat(unitCost) || 0;
+  const totalNewCost = (parseFloat(newUnitCost) || 0) * (parseInt(newQty) || 1);
+  const currentTotal = purchaseType === 'used' ? unitCostNum : totalNewCost;
+
+  // Otomatik ödeme tutarı güncellemesi
+  useEffect(() => {
+    if (paidAmount === '' || parseFloat(paidAmount) === prevTotalRef.current) {
+      setPaidAmount(currentTotal.toFixed(2));
+    }
+    prevTotalRef.current = currentTotal;
+  }, [currentTotal, paidAmount]);
 
   const handleSubmit = async () => {
     if (!sourceType || (sourceType === 'supplier' && !supplierId) || (sourceType === 'customer' && !customerId)) {
@@ -554,6 +574,8 @@ function PurchaseTab() {
     setError(null);
     setSuccess(false);
     try {
+      const paid = parseFloat(paidAmount) || 0;
+
       if (purchaseType === 'used') {
         if (!imei || !unitCost) { setError('IMEI ve alış fiyatı zorunludur'); setIsSubmitting(false); return; }
         const body: any = {
@@ -563,14 +585,14 @@ function PurchaseTab() {
             condition: condition || undefined,
             condition_note: condition || undefined,
             quantity: 1,
-            unit_cost: parseFloat(unitCost),
+            unit_cost: unitCostNum,
             selling_price: parseFloat(sellingPrice) || 0,
             battery_health: batteryHealth ? parseInt(batteryHealth) : undefined,
           }],
           supplier_id: sourceType === 'supplier' ? parseInt(supplierId) : undefined,
           customer_id: sourceType === 'customer' ? parseInt(customerId) : undefined,
           employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
-          paid_amount: parseFloat(paidAmount) || 0,
+          paid_amount: paid,
         };
         await api.post('/purchases', body);
       } else {
@@ -583,7 +605,7 @@ function PurchaseTab() {
           }],
           supplier_id: parseInt(supplierId),
           employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
-          paid_amount: parseFloat(paidAmount) || 0,
+          paid_amount: paid,
         };
         await api.post('/purchases', body);
       }
@@ -703,11 +725,21 @@ function PurchaseTab() {
             </Select>
           </div>
 
-          <div className="form-field"><Label>Ödenen Tutar (₺)</Label><Input type="number" placeholder="0.00" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} /></div>
+          <div className="form-field">
+            <Label>Ödenen Tutar (₺)</Label>
+            <Input
+              type="number"
+              value={paidAmount}
+              onChange={(e) => setPaidAmount(e.target.value)}
+            />
+          </div>
 
-          {purchaseType === 'used' && unitCost && paidAmount && (
-            <div className={cn('flex justify-between text-sm font-semibold rounded-lg p-2', parseFloat(paidAmount) < parseFloat(unitCost) ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success')}>
-              <span>Kalan Borç</span><span>{fmt(Math.max(0, parseFloat(unitCost) - parseFloat(paidAmount)))}</span>
+          {purchaseType === 'used' && unitCost && (
+            <div className={cn('flex justify-between text-sm font-semibold rounded-lg p-2',
+              parseFloat(paidAmount) < unitCostNum ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'
+            )}>
+              <span>Kalan Borç</span>
+              <span>{fmt(Math.max(0, unitCostNum - parseFloat(paidAmount)))}</span>
             </div>
           )}
 
@@ -761,16 +793,13 @@ function TradeTab() {
   const [description, setDescription] = useState('');
   const [showAddCustomer, setShowAddCustomer] = useState(false);
 
-  // Trade-in items (from customer)
   const [tradeInImei, setTradeInImei] = useState('');
   const [tradeInName, setTradeInName] = useState('');
   const [tradeInCost, setTradeInCost] = useState('');
   const [tradeInCondition, setTradeInCondition] = useState('');
   const [tradeInItems, setTradeInItems] = useState<TradeInItem[]>([]);
 
-  // Sale product selection
   const [saleTab, setSaleTab] = useState<'new' | 'used'>('new');
-  // Sale items (to customer)
   const [saleItems, setSaleItems] = useState<TradeSaleItem[]>([]);
   const [paidAmount, setPaidAmount] = useState('');
 
@@ -779,6 +808,8 @@ function TradeTab() {
   const [error, setError] = useState<string | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
+
+  const prevDiffRef = useRef<number>(0);
 
   const reloadLists = () => {
     Promise.all([
@@ -816,6 +847,19 @@ function TradeTab() {
   const saleTotal = saleItems.reduce((s, i) => s + i.unit_price * i.quantity, 0);
   const diff = saleTotal - tradeInTotal;
   const paid = parseFloat(paidAmount) || 0;
+
+  // Otomatik ödeme tutarı güncellemesi (sadece müşteri ödeyecekse)
+  useEffect(() => {
+    if (diff > 0) {
+      if (paidAmount === '' || parseFloat(paidAmount) === prevDiffRef.current) {
+        setPaidAmount(diff.toFixed(2));
+      }
+      prevDiffRef.current = diff;
+    } else {
+      setPaidAmount('');
+      prevDiffRef.current = 0;
+    }
+  }, [diff, paidAmount]);
 
   const handleSubmit = async () => {
     if (!customerId) { setError('Müşteri seçin'); return; }
@@ -918,7 +962,6 @@ function TradeTab() {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-4 flex flex-col gap-3">
-          {/* Toggle new/used */}
           <div className="flex rounded-xl border border-border overflow-hidden">
             <button onClick={() => setSaleTab('new')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'new' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
               <Package className="h-3.5 w-3.5 inline mr-1" />Sıfır Ürün
@@ -962,7 +1005,6 @@ function TradeTab() {
                   <div className="flex-1 min-w-0">
                     <p className="font-medium truncate">{item.type === 'new' ? `${(item.product as NewProduct).brand} ${(item.product as NewProduct).model}` : (item.product as UsedProduct).name}</p>
                   </div>
-                  {/* Editable price */}
                   <input
                     type="number"
                     value={item.unit_price}
@@ -1015,7 +1057,6 @@ function TradeTab() {
             </Select>
           </div>
 
-
           <Separator />
           <div className="space-y-2 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground">Trade-In Değeri</span><span className="font-semibold text-warning">{fmt(tradeInTotal)}</span></div>
@@ -1030,7 +1071,11 @@ function TradeTab() {
           {diff > 0 && (
             <div className="form-field">
               <Label>Alınan Ödeme (₺)</Label>
-              <Input type="number" placeholder="0.00" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} />
+              <Input
+                type="number"
+                value={paidAmount}
+                onChange={(e) => setPaidAmount(e.target.value)}
+              />
             </div>
           )}
 
