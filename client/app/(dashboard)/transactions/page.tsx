@@ -1,0 +1,695 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import {
+  ArrowRightLeft,
+  ShoppingBag,
+  ShoppingCart,
+  RotateCcw,
+  RefreshCcw,
+  Eye,
+  Calendar,
+  User,
+  Package,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  X,
+  ChevronRight,
+} from 'lucide-react';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PaginationBar } from '@/components/ui/pagination';
+import { DataTable, ColumnDef } from '@/components/ui/data-table';
+import { usePagination } from '@/hooks/usePagination';
+import { useRole } from '@/hooks/useRole';
+import api from '@/lib/axios';
+import { Sale, Purchase, Return, Trade } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+function fmt(n: string | number) {
+  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+}
+function dateStr(d: string) {
+  return new Date(d).toLocaleDateString('tr-TR', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+}
+
+export default function TransactionsPage() {
+  return (
+    <div className="page-container">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">İşlemler</h1>
+          <p className="page-description">Satış, alım, iade ve takas geçmişi</p>
+        </div>
+      </div>
+
+      <Tabs defaultValue="sales">
+        <TabsList className="grid w-full grid-cols-4 max-w-lg">
+          <TabsTrigger value="sales" className="gap-1.5"><ShoppingCart className="h-3.5 w-3.5" />Satışlar</TabsTrigger>
+          <TabsTrigger value="purchases" className="gap-1.5"><ShoppingBag className="h-3.5 w-3.5" />Alımlar</TabsTrigger>
+          <TabsTrigger value="returns" className="gap-1.5"><RotateCcw className="h-3.5 w-3.5" />İadeler</TabsTrigger>
+          <TabsTrigger value="trades" className="gap-1.5"><ArrowRightLeft className="h-3.5 w-3.5" />Takaslar</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="sales"><SalesTab /></TabsContent>
+        <TabsContent value="purchases"><PurchasesTab /></TabsContent>
+        <TabsContent value="returns"><ReturnsTab /></TabsContent>
+        <TabsContent value="trades"><TradesTab /></TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+// ═══ SALES ════════════════════════════════════════════════════
+function SalesTab() {
+  const [selected, setSelected] = useState<Sale | null>(null);
+  const [returnSale, setReturnSale] = useState<Sale | null>(null);
+  const { isAdmin, isManager } = useRole();
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<Sale>('/sales', {}, { initialLimit: 15 });
+
+  const columns: ColumnDef<Sale>[] = [
+    {
+      key: 'created_at',
+      header: 'Tarih',
+      render: (row) => <span className="text-sm text-muted-foreground">{dateStr(row.created_at)}</span>,
+    },
+    {
+      key: 'customer',
+      header: 'Müşteri',
+      render: (row) => <span className="text-sm">{row.customer?.name ?? <span className="text-muted-foreground">Anonim</span>}</span>,
+    },
+    {
+      key: 'employee',
+      header: 'Personel',
+      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+    },
+    {
+      key: 'total_amount',
+      header: 'Tutar',
+      render: (row) => <span className="font-semibold">{fmt(row.total_amount)}</span>,
+    },
+    {
+      key: 'profit',
+      header: 'Kâr',
+      render: (row) => <span className="font-semibold text-success">{fmt(row.profit)}</span>,
+    },
+    {
+      key: 'commission',
+      header: 'Komisyon',
+      render: (row) => row.commission
+        ? <span className="badge-indigo">{fmt(row.commission.amount)}</span>
+        : <span className="text-muted-foreground text-sm">—</span>,
+    },
+    {
+      key: 'actions',
+      header: '',
+      headerClassName: 'w-20',
+      render: (row) => (
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="İncele" onClick={() => setSelected(row)}>
+            <Eye className="h-3.5 w-3.5" />
+          </Button>
+          {(isAdmin || isManager) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 w-7 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+              title="İade Et"
+              onClick={() => setReturnSale(row)}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4 mt-4">
+      <DataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        emptyText="Satış kaydı bulunamadı"
+        emptyIcon={<ShoppingCart className="h-8 w-8 text-muted-foreground/40" />}
+        rowKey={(r) => r.id}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+
+      {selected && (
+        <SaleDetailModal
+          sale={selected}
+          onClose={() => setSelected(null)}
+          onReturn={(s) => {
+            setSelected(null);
+            setReturnSale(s);
+          }}
+        />
+      )}
+
+      {returnSale && (
+        <CreateReturnModal
+          initialSale={returnSale}
+          onClose={() => setReturnSale(null)}
+          onSuccess={() => {
+            setReturnSale(null);
+            // Satış listesini yenilemeye gerek yok çünkü iade kendi sekmesinde
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ═══ PURCHASES ════════════════════════════════════════════════
+function PurchasesTab() {
+  const [selected, setSelected] = useState<Purchase | null>(null);
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<Purchase>('/purchases', {}, { initialLimit: 15 });
+
+  const columns: ColumnDef<Purchase>[] = [
+    {
+      key: 'created_at',
+      header: 'Tarih',
+      render: (row) => <span className="text-sm text-muted-foreground">{dateStr(row.created_at)}</span>,
+    },
+    {
+      key: 'source',
+      header: 'Kaynak',
+      render: (row) => (
+        <span className="text-sm">
+          {row.supplier ? <span className="badge-indigo">{row.supplier.name}</span>
+            : row.customer ? <span className="badge-amber">{row.customer.name}</span>
+            : <span className="text-muted-foreground">—</span>}
+        </span>
+      ),
+    },
+    {
+      key: 'total_amount',
+      header: 'Tutar',
+      render: (row) => <span className="font-semibold">{fmt(row.total_amount)}</span>,
+    },
+    {
+      key: 'paid_amount',
+      header: 'Ödendi',
+      render: (row) => <span className="font-semibold text-success">{fmt(row.paid_amount)}</span>,
+    },
+    {
+      key: 'remaining',
+      header: 'Kalan',
+      render: (row) => {
+        const r = Number(row.total_amount) - Number(row.paid_amount);
+        return r > 0 ? <span className="badge-rose">{fmt(r)}</span> : <span className="text-muted-foreground text-sm">—</span>;
+      },
+    },
+    {
+      key: 'employee',
+      header: 'Personel',
+      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+    },
+    {
+      key: 'view',
+      header: '',
+      headerClassName: 'w-10',
+      render: (row) => (
+        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setSelected(row)}>
+          <Eye className="h-3.5 w-3.5" />
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4 mt-4">
+      <DataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        emptyText="Alım kaydı bulunamadı"
+        emptyIcon={<ShoppingBag className="h-8 w-8 text-muted-foreground/40" />}
+        rowKey={(r) => r.id}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+
+      {selected && (
+        <PurchaseDetailModal
+          purchase={selected}
+          onClose={() => setSelected(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ═══ RETURNS ══════════════════════════════════════════════════
+function ReturnsTab() {
+  const { isAdmin, isManager } = useRole();
+  const canCreate = isAdmin || isManager;
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selected, setSelected] = useState<Return | null>(null);
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Return>('/returns', {}, { initialLimit: 15 });
+
+  const columns: ColumnDef<Return>[] = [
+    {
+      key: 'created_at',
+      header: 'Tarih',
+      render: (row) => <span className="text-sm text-muted-foreground">{dateStr(row.created_at)}</span>,
+    },
+    {
+      key: 'sale',
+      header: 'Satış',
+      render: (row) => <span className="font-mono text-sm">#{row.sale_id}</span>,
+    },
+    {
+      key: 'customer',
+      header: 'Müşteri',
+      render: (row) => <span className="text-sm">{row.customer?.name ?? '—'}</span>,
+    },
+    {
+      key: 'total_amount',
+      header: 'İade Tutarı',
+      render: (row) => <span className="font-semibold text-destructive">{fmt(row.total_amount)}</span>,
+    },
+    {
+      key: 'refund_amount',
+      header: 'Nakit İade',
+      render: (row) => Number(row.refund_amount) > 0
+        ? <span className="badge-rose">{fmt(row.refund_amount)}</span>
+        : <span className="text-muted-foreground text-sm">—</span>,
+    },
+    {
+      key: 'reason',
+      header: 'Sebep',
+      render: (row) => <span className="text-sm text-muted-foreground">{row.reason ?? '—'}</span>,
+    },
+    {
+      key: 'employee',
+      header: 'Personel',
+      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4 mt-4">
+      {canCreate && (
+        <div className="flex justify-end">
+          <Button className="gap-2" onClick={() => setShowCreateModal(true)}>
+            <RotateCcw className="h-4 w-4" />İade Oluştur
+          </Button>
+        </div>
+      )}
+      <DataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        emptyText="İade kaydı bulunamadı"
+        emptyIcon={<RotateCcw className="h-8 w-8 text-muted-foreground/40" />}
+        rowKey={(r) => r.id}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+
+      {showCreateModal && (
+        <CreateReturnModal
+          onClose={() => setShowCreateModal(false)}
+          onSuccess={() => { refetch(); setShowCreateModal(false); }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ═══ TRADES ═══════════════════════════════════════════════════
+function TradesTab() {
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<Trade>('/trades', {}, { initialLimit: 15 });
+
+  const columns: ColumnDef<Trade>[] = [
+    {
+      key: 'created_at',
+      header: 'Tarih',
+      render: (row) => <span className="text-sm text-muted-foreground">{dateStr(row.created_at)}</span>,
+    },
+    {
+      key: 'customer',
+      header: 'Müşteri',
+      render: (row) => <span className="text-sm font-medium">{row.customer?.name ?? '—'}</span>,
+    },
+    {
+      key: 'trade_in_value',
+      header: 'Trade-In Değeri',
+      render: (row) => <span className="font-semibold text-warning">{fmt(row.trade_in_value)}</span>,
+    },
+    {
+      key: 'sale_total',
+      header: 'Satış Tutarı',
+      render: (row) => <span className="font-semibold text-success">{fmt(row.sale_total)}</span>,
+    },
+    {
+      key: 'remaining_amount',
+      header: 'Net Fark',
+      render: (row) => {
+        const diff = Number(row.remaining_amount);
+        return diff > 0
+          ? <span className="badge-amber">+{fmt(diff)}</span>
+          : diff < 0
+          ? <span className="badge-rose">{fmt(diff)}</span>
+          : <span className="badge-slate">Eşit</span>;
+      },
+    },
+    {
+      key: 'paid_amount',
+      header: 'Ödenen',
+      render: (row) => <span className="font-semibold">{fmt(row.paid_amount)}</span>,
+    },
+    {
+      key: 'employee',
+      header: 'Personel',
+      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4 mt-4">
+      <DataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        emptyText="Takas kaydı bulunamadı"
+        emptyIcon={<ArrowRightLeft className="h-8 w-8 text-muted-foreground/40" />}
+        rowKey={(r) => r.id}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+    </div>
+  );
+}
+
+// ─── Sale Detail Modal ────────────────────────────────────────
+function SaleDetailModal({ sale, onClose, onReturn }: { sale: Sale; onClose: () => void; onReturn?: (sale: Sale) => void }) {
+  const { isAdmin, isManager } = useRole();
+  const canReturn = (isAdmin || isManager) && onReturn;
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <div className="flex items-center justify-between pr-6">
+            <DialogTitle>Satış #{sale.id}</DialogTitle>
+            {canReturn && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 text-destructive border-destructive/20 hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => onReturn(sale)}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                İade Et
+              </Button>
+            )}
+          </div>
+        </DialogHeader>
+        <div className="flex flex-col gap-4 py-2">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div><p className="text-muted-foreground">Tarih</p><p className="font-medium">{dateStr(sale.created_at)}</p></div>
+            <div><p className="text-muted-foreground">Müşteri</p><p className="font-medium">{sale.customer?.name ?? 'Anonim'}</p></div>
+            <div><p className="text-muted-foreground">Personel</p><p className="font-medium">{sale.employee?.name ?? '—'}</p></div>
+            <div><p className="text-muted-foreground">Komisyon</p><p className="font-medium text-primary">{sale.commission ? fmt(sale.commission.amount) : '—'}</p></div>
+          </div>
+
+          {(sale.items?.length ?? 0) > 0 && (
+            <div className="rounded-xl border border-border/60 divide-y divide-border/40">
+              {sale.items?.map((item, i) => (
+                <div key={i} className="flex justify-between p-3 text-sm">
+                  <span>{item.newProduct ? `${item.newProduct.brand} ${item.newProduct.model}` : item.usedProduct?.name ?? '—'} {item.quantity > 1 ? `×${item.quantity}` : ''}</span>
+                  <span className="font-semibold">{fmt(Number(item.unit_price) * item.quantity)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1 bg-muted/30 rounded-xl p-3 text-sm">
+            <div className="flex justify-between"><span className="text-muted-foreground">Toplam</span><span className="font-bold">{fmt(sale.total_amount)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Ödenen</span><span className="font-semibold text-success">{fmt(sale.paid_amount)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Kâr</span><span className="font-semibold text-primary">{fmt(sale.profit)}</span></div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Purchase Detail Modal ────────────────────────────────────
+function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Alım #{purchase.id}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4 py-2">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div><p className="text-muted-foreground">Tarih</p><p className="font-medium">{dateStr(purchase.created_at)}</p></div>
+            <div><p className="text-muted-foreground">Kaynak</p><p className="font-medium">{purchase.supplier?.name ?? purchase.customer?.name ?? '—'}</p></div>
+            <div><p className="text-muted-foreground">Personel</p><p className="font-medium">{purchase.employee?.name ?? '—'}</p></div>
+            <div>
+              <p className="text-muted-foreground">Tip</p>
+              <p className="font-medium">
+                {purchase.supplier ? <span className="badge-indigo">Tedarikçi</span> : <span className="badge-amber">Müşteri</span>}
+              </p>
+            </div>
+          </div>
+
+          {(purchase.items?.length ?? 0) > 0 && (
+            <div className="rounded-xl border border-border/60 divide-y divide-border/40">
+              {purchase.items?.map((item, i) => (
+                <div key={i} className="flex flex-col p-3 text-sm">
+                  <div className="flex justify-between font-medium">
+                    <span>
+                      {item.newProduct ? `${item.newProduct.brand} ${item.newProduct.model}` : item.usedProduct?.name ?? '—'}
+                      {item.quantity > 1 ? ` ×${item.quantity}` : ''}
+                    </span>
+                    <span>{fmt(Number(item.unit_cost) * item.quantity)}</span>
+                  </div>
+                  {item.usedProduct && (
+                    <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
+                      <span>IMEI: {item.usedProduct.imei}</span>
+                    </div>
+                  )}
+                  {item.newProduct?.barcode && (
+                    <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
+                      <span>Barkod: {item.newProduct.barcode}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1 bg-muted/30 rounded-xl p-3 text-sm">
+            <div className="flex justify-between"><span className="text-muted-foreground">Toplam Tutar</span><span className="font-bold">{fmt(purchase.total_amount)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Ödenen</span><span className="font-semibold text-success">{fmt(purchase.paid_amount)}</span></div>
+            {Number(purchase.total_amount) > Number(purchase.paid_amount) && (
+              <div className="flex justify-between pt-1 border-t border-border/40 mt-1">
+                <span className="text-muted-foreground font-semibold">Kalan Borç</span>
+                <span className="font-bold text-destructive">{fmt(Number(purchase.total_amount) - Number(purchase.paid_amount))}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Create Return Modal ──────────────────────────────────────
+function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: Sale; onClose: () => void; onSuccess: () => void }) {
+  const [saleId, setSaleId] = useState(initialSale?.id.toString() ?? '');
+  const [reason, setReason] = useState('');
+  const [saleData, setSaleData] = useState<Sale | null>(initialSale ?? null);
+  const [selectedItems, setSelectedItems] = useState<Record<number, number>>({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [refundAmount, setRefundAmount] = useState<string>('');
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchSale = async () => {
+    if (!saleId) return;
+    setIsLoading(true); setError(null);
+    try {
+      const { data } = await api.get<Sale>(`/sales/${saleId}`);
+      setSaleData(data);
+      setSelectedItems({});
+    } catch (e: any) {
+      setError('Satış bulunamadı');
+      setSaleData(null);
+    } finally { setIsLoading(false); }
+  };
+
+  const toggleItem = (itemId: number, qty: number) => {
+    setSelectedItems((prev) =>
+      prev[itemId] !== undefined
+        ? Object.fromEntries(Object.entries(prev).filter(([k]) => Number(k) !== itemId))
+        : { ...prev, [itemId]: qty },
+    );
+  };
+
+  const totalReturn = (saleData?.items ?? [])
+    .filter((item) => selectedItems[item.id] !== undefined)
+    .reduce((s, item) => s + Number(item.unit_price) * (selectedItems[item.id] ?? 0), 0);
+
+  // Sync refundAmount with totalReturn by default
+  useEffect(() => {
+    setRefundAmount(totalReturn.toString());
+  }, [totalReturn]);
+
+  const handleSubmit = async () => {
+    if (!saleData || Object.keys(selectedItems).length === 0) { setError('İade için satış kalemi seçin'); return; }
+    setIsSubmitting(true); setError(null);
+    try {
+      await api.post('/returns', {
+        sale_id: saleData.id,
+        reason: reason || undefined,
+        refund_amount: parseFloat(refundAmount) || 0,
+        items: Object.entries(selectedItems).map(([id, qty]) => ({
+          sale_item_id: parseInt(id),
+          quantity: qty,
+        })),
+      });
+      onSuccess();
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'İade oluşturulamadı');
+    } finally { setIsSubmitting(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <RotateCcw className="h-5 w-5 text-destructive" />
+            Satış İadesi Oluştur
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4 py-2">
+          {/* Sale ID lookup - Hide if pre-loaded */}
+          {!initialSale && (
+            <div className="form-field">
+              <Label>Satış ID</Label>
+              <div className="flex gap-2">
+                <Input
+                  type="number"
+                  placeholder="Satış numarasını girin"
+                  value={saleId}
+                  onChange={(e) => setSaleId(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && fetchSale()}
+                />
+                <Button variant="outline" onClick={fetchSale} disabled={isLoading || !saleId}>
+                  {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Ara'}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Sale info + items */}
+          {saleData && (
+            <>
+              <div className="rounded-xl bg-muted/30 p-3 text-sm flex flex-col gap-1">
+                <div className="flex justify-between"><span className="text-muted-foreground">Müşteri</span><span>{saleData.customer?.name ?? 'Anonim'}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Tarih</span><span>{dateStr(saleData.created_at)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Toplam</span><span className="font-bold">{fmt(saleData.total_amount)}</span></div>
+              </div>
+
+              <div>
+                <Label className="mb-2 block">İade Edilecek Ürünler</Label>
+                <div className="rounded-xl border border-border/60 divide-y divide-border/40">
+                  {saleData.items?.map((item) => {
+                    const isSelected = selectedItems[item.id] !== undefined;
+                    return (
+                      <div key={item.id} className={cn('flex items-center justify-between p-3 text-sm cursor-pointer transition-colors hover:bg-muted/30', isSelected && 'bg-primary/5')}
+                        onClick={() => toggleItem(item.id, item.quantity)}>
+                        <div className="flex items-center gap-2">
+                          <div className={cn('h-4 w-4 rounded border-2 transition-colors', isSelected ? 'bg-primary border-primary' : 'border-border')} />
+                          <span>{item.newProduct ? `${item.newProduct.brand} ${item.newProduct.model}` : item.usedProduct?.name ?? '—'}</span>
+                          <span className="text-muted-foreground">×{item.quantity}</span>
+                        </div>
+                        <span className="font-semibold">{fmt(Number(item.unit_price) * item.quantity)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="form-field">
+                <Label>İade Sebebi (Opsiyonel)</Label>
+                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Kutu hasarlı, ürün bozuk..." />
+              </div>
+
+              {Object.keys(selectedItems).length > 0 && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="form-field">
+                    <Label>Ürün Bedeli</Label>
+                    <div className="h-9 flex items-center px-3 rounded-lg bg-muted/50 text-sm font-semibold">
+                      {fmt(totalReturn)}
+                    </div>
+                  </div>
+                  <div className="form-field">
+                    <Label>Geri Ödenecek (Nakit)</Label>
+                    <Input
+                      type="number"
+                      value={refundAmount}
+                      onChange={(e) => setRefundAmount(e.target.value)}
+                      className="font-mono text-destructive font-bold"
+                    />
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {error && (
+            <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}
+            </div>
+          )}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>İptal</Button>
+          <Button
+            variant="destructive"
+            onClick={handleSubmit}
+            disabled={isSubmitting || !saleData || Object.keys(selectedItems).length === 0}
+            className="gap-2"
+          >
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+            İadeyi Onayla
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

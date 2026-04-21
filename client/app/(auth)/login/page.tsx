@@ -1,0 +1,228 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import * as z from "zod";
+import { Building2, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
+
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+
+const loginSchema = z.object({
+  subdomain: z
+    .string()
+    .min(1, "Şirket kodu zorunludur")
+    .trim()
+    .toLowerCase(),
+  email: z
+    .string()
+    .min(1, "E-posta zorunludur")
+    .email("Geçerli bir e-posta adresi girin")
+    .trim(),
+  password: z.string().min(6, "Şifre en az 6 karakter olmalıdır"),
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
+
+export default function LoginPage() {
+  const { login } = useAuth();
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [showPassword, setShowPassword] = React.useState(false);
+  const searchParams = useSearchParams();
+
+  // URL'den gelen hata parametresini kontrol et
+  React.useEffect(() => {
+    const error = searchParams.get("error");
+    if (error === "connection_failed") {
+      toast.error("İnternet bağlantınızı kontrol edin veya daha sonra tekrar deneyin.");
+    }
+  }, [searchParams]);
+
+  const form = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      subdomain: "",
+      email: "",
+      password: "",
+    },
+  });
+
+  async function onSubmit(data: LoginFormValues) {
+    setIsLoading(true);
+    try {
+      await login(data.email, data.password, data.subdomain);
+      toast.success("Giriş başarılı. Panel hazırlanıyor.");
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Giriş yapılırken bir sorun oluştu.";
+      toast.error(message);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  return (
+    <Card className="w-full border-border/40 bg-background/95 shadow-xl backdrop-blur-sm transition-all sm:max-w-md">
+      <CardHeader className="space-y-1 pb-6">
+        <CardTitle className="text-2xl font-semibold tracking-tight">
+          Panele giriş yap
+        </CardTitle>
+        <CardDescription className="text-sm text-muted-foreground">
+          Şirket kodunuz ve kullanıcı bilgilerinizle oturumu başlatın.
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="pb-4">
+        <form id="login-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <FieldGroup className="space-y-5">
+            {/* Şirket Kodu */}
+            <Controller
+              name="subdomain"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="login-subdomain" className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Şirket Kodu
+                  </FieldLabel>
+                  <div className="relative">
+                    <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
+                    <Input
+                      {...field}
+                      id="login-subdomain"
+                      placeholder="ornekmagaza"
+                      autoComplete="organization"
+                      aria-invalid={fieldState.invalid}
+                      className="pl-10 transition-shadow focus:shadow-md"
+                    />
+                  </div>
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+
+            {/* E-posta */}
+            <Controller
+              name="email"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="login-email" className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    E-posta
+                  </FieldLabel>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
+                    <Input
+                      {...field}
+                      id="login-email"
+                      type="email"
+                      placeholder="isim@nexus.com"
+                      autoComplete="email"
+                      aria-invalid={fieldState.invalid}
+                      className="pl-10 transition-shadow focus:shadow-md"
+                    />
+                  </div>
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+
+            {/* Şifre */}
+            <Controller
+              name="password"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="login-password" className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Şifre
+                  </FieldLabel>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
+                    <Input
+                      {...field}
+                      id="login-password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="••••••••"
+                      autoComplete="current-password"
+                      aria-invalid={fieldState.invalid}
+                      className="pl-10 pr-10 transition-shadow focus:shadow-md"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-foreground focus:outline-none"
+                      tabIndex={-1}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+          </FieldGroup>
+
+          {/* Şifremi Unuttum */}
+          <div className="flex justify-end pt-2">
+            <Link
+              href="/forgot-password"
+              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Şifremi unuttum
+            </Link>
+          </div>
+        </form>
+      </CardContent>
+
+      <CardFooter className="flex-col gap-4 pt-2">
+        <Button
+          type="submit"
+          form="login-form"
+          disabled={isLoading}
+          className="w-full transition-all hover:shadow-md"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Giriş yapılıyor...
+            </>
+          ) : (
+            "Giriş Yap"
+          )}
+        </Button>
+
+        <p className="text-center text-xs text-muted-foreground">
+          Hesabınız yok mu?{" "}
+          <Link
+            href="/contact"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Yöneticinizle iletişime geçin
+          </Link>
+        </p>
+      </CardFooter>
+    </Card>
+  );
+}

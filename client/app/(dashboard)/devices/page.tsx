@@ -1,0 +1,563 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  Package,
+  Smartphone,
+  Plus,
+  Search,
+  Edit2,
+  Trash2,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  BatteryMedium,
+  BarChart3,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Label } from '@/components/ui/label';
+import { PaginationBar } from '@/components/ui/pagination';
+import { DataTable, ColumnDef } from '@/components/ui/data-table';
+import { useRole } from '@/hooks/useRole';
+import { usePagination } from '@/hooks/usePagination';
+import api from '@/lib/axios';
+import { NewProduct, UsedProduct } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+function fmt(n: string | number) {
+  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+}
+
+export default function DevicesPage() {
+  const { isAdmin, isManager } = useRole();
+  const canEdit = isAdmin || isManager;
+
+  return (
+    <div className="page-container">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Cihazlar & Stok</h1>
+          <p className="page-description">Sıfır ürünler ve ikinci el cihaz envanteri</p>
+        </div>
+      </div>
+
+      <Tabs defaultValue="new">
+        <TabsList>
+          <TabsTrigger value="new" className="gap-1.5">
+            <Package className="h-3.5 w-3.5" />Sıfır Ürünler
+          </TabsTrigger>
+          <TabsTrigger value="used" className="gap-1.5">
+            <Smartphone className="h-3.5 w-3.5" />İkinci El Cihazlar
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="new" className="mt-4">
+          <NewProductsTab canEdit={canEdit} isAdmin={isAdmin} />
+        </TabsContent>
+        <TabsContent value="used" className="mt-4">
+          <UsedProductsTab canEdit={canEdit} isAdmin={isAdmin} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+//  NEW PRODUCTS TAB
+// ══════════════════════════════════════════════════════════════
+function NewProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
+  const [search, setSearch] = useState('');
+  const [showForm, setShowForm] = useState(false);
+  const [editTarget, setEditTarget] = useState<NewProduct | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<NewProduct | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<NewProduct>('/new-products', {}, { initialLimit: 15 });
+
+  const filtered = data.filter(
+    (p) =>
+      `${p.brand} ${p.model}`.toLowerCase().includes(search.toLowerCase()) ||
+      (p.barcode ?? '').includes(search) ||
+      (p.category ?? '').toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const totalValue = data.reduce((s, p) => s + Number(p.purchase_price) * p.quantity, 0);
+  const lowStock = data.filter((p) => p.quantity <= 2).length;
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try { await api.delete(`/new-products/${deleteTarget.id}`); refetch(); setDeleteTarget(null); }
+    finally { setIsDeleting(false); }
+  };
+
+  const columns: ColumnDef<NewProduct>[] = [
+    {
+      key: 'product',
+      header: 'Ürün',
+      render: (row) => (
+        <div>
+          <p className="font-semibold">{row.brand} {row.model}</p>
+          <div className="flex flex-wrap gap-1 mt-0.5">
+            {row.category && <span className="text-[10px] text-muted-foreground">{row.category}</span>}
+            {row.barcode && <span className="text-[10px] font-mono text-muted-foreground">#{row.barcode}</span>}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'quantity',
+      header: 'Stok',
+      render: (row) => (
+        <span className={cn(
+          'text-lg font-bold',
+          row.quantity === 0 ? 'text-destructive' : row.quantity <= 2 ? 'text-warning' : 'text-foreground',
+        )}>
+          {row.quantity}
+        </span>
+      ),
+    },
+    {
+      key: 'purchase_price',
+      header: 'Alış',
+      render: (row) => <span className="text-sm text-muted-foreground">{fmt(row.purchase_price)}</span>,
+    },
+    {
+      key: 'selling_price',
+      header: 'Satış',
+      render: (row) => <span className="font-semibold">{fmt(row.selling_price)}</span>,
+    },
+    {
+      key: 'margin',
+      header: 'Kâr Marjı',
+      render: (row) => {
+        const margin = ((Number(row.selling_price) - Number(row.purchase_price)) / Number(row.purchase_price)) * 100;
+        return <span className={cn('text-sm font-semibold', margin > 0 ? 'text-success' : 'text-destructive')}>%{margin.toFixed(1)}</span>;
+      },
+    },
+    {
+      key: 'stock_status',
+      header: 'Durum',
+      render: (row) => {
+        if (row.quantity === 0) return <span className="badge-rose">Tükendi</span>;
+        if (row.quantity <= 2) return <span className="badge-amber">Kritik</span>;
+        return <span className="badge-emerald">Normal</span>;
+      },
+    },
+    {
+      key: 'actions',
+      header: '',
+      headerClassName: 'w-20',
+      render: (row) => canEdit ? (
+        <div className="flex items-center gap-1 justify-end">
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setEditTarget(row); setShowForm(true); }}>
+            <Edit2 className="h-3.5 w-3.5" />
+          </Button>
+          {isAdmin && (
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 hover:text-destructive" onClick={() => setDeleteTarget(row)}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+      ) : null,
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam SKU</p><p className="text-3xl font-bold mt-1">{meta.total}</p></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stok Değeri</p><p className="text-2xl font-bold mt-1 text-primary">{fmt(totalValue)}</p></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Kritik Stok</p><p className="text-3xl font-bold mt-1 text-warning">{lowStock}</p></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Tükenen</p><p className="text-3xl font-bold mt-1 text-destructive">{data.filter((p) => p.quantity === 0).length}</p></CardContent></Card>
+      </div>
+
+      {/* Controls */}
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Marka, model, barkod, kategori..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        {canEdit && (
+          <Button className="gap-2" onClick={() => { setEditTarget(null); setShowForm(true); }}>
+            <Plus className="h-4 w-4" />Yeni Ürün
+          </Button>
+        )}
+      </div>
+
+      <DataTable
+        columns={columns}
+        data={filtered}
+        isLoading={isLoading}
+        emptyText="Ürün bulunamadı"
+        emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
+        rowKey={(r) => r.id}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+
+      {showForm && (
+        <NewProductFormModal
+          product={editTarget}
+          onClose={() => { setShowForm(false); setEditTarget(null); }}
+          onSuccess={() => { refetch(); setShowForm(false); setEditTarget(null); }}
+        />
+      )}
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Ürünü sil?</AlertDialogTitle>
+            <AlertDialogDescription><strong>{deleteTarget?.brand} {deleteTarget?.model}</strong> ürünü soft-delete ile silinecek.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>İptal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90" disabled={isDeleting}>
+              {isDeleting && <Loader2 className="h-4 w-4 animate-spin mr-1" />}Sil
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+//  USED PRODUCTS TAB
+// ══════════════════════════════════════════════════════════════
+function UsedProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('');
+  const [editTarget, setEditTarget] = useState<UsedProduct | null>(null);
+  const [showForm, setShowForm] = useState(false);
+
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<UsedProduct>('/used-products', statusFilter ? { status: statusFilter } : {}, { initialLimit: 15 });
+
+  const filtered = data.filter(
+    (p) =>
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      p.imei.includes(search),
+  );
+
+  const statusCounts = {
+    IN_STOCK: data.filter((p) => p.status === 'IN_STOCK').length,
+    SOLD: data.filter((p) => p.status === 'SOLD').length,
+    RETURNED: data.filter((p) => p.status === 'RETURNED').length,
+  };
+
+  const columns: ColumnDef<UsedProduct>[] = [
+    {
+      key: 'device',
+      header: 'Cihaz',
+      render: (row) => (
+        <div>
+          <p className="font-semibold">{row.name}</p>
+          <p className="text-xs font-mono text-muted-foreground">IMEI: {row.imei}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'battery_health',
+      header: 'Batarya',
+      render: (row) => row.battery_health
+        ? (
+          <span className={cn(
+            'flex items-center gap-1 text-sm font-semibold',
+            row.battery_health >= 80 ? 'text-success' : row.battery_health >= 60 ? 'text-warning' : 'text-destructive',
+          )}>
+            <BatteryMedium className="h-3.5 w-3.5" />
+            %{row.battery_health}
+          </span>
+        )
+        : <span className="text-muted-foreground text-sm">—</span>,
+    },
+    {
+      key: 'condition',
+      header: 'Durum Notu',
+      render: (row) => <span className="text-sm text-muted-foreground truncate max-w-xs">{row.condition ?? '—'}</span>,
+    },
+    {
+      key: 'purchase_price',
+      header: 'Alış',
+      render: (row) => <span className="text-sm text-muted-foreground">{fmt(row.purchase_price)}</span>,
+    },
+    {
+      key: 'selling_price',
+      header: 'Satış',
+      render: (row) => <span className="font-semibold">{fmt(row.selling_price)}</span>,
+    },
+    {
+      key: 'status',
+      header: 'Stok Durumu',
+      render: (row) => {
+        const cls: Record<string, string> = { IN_STOCK: 'badge-emerald', SOLD: 'badge-slate', RETURNED: 'badge-amber' };
+        const lbl: Record<string, string> = { IN_STOCK: 'Stokta', SOLD: 'Satıldı', RETURNED: 'İade' };
+        return <span className={cls[row.status] ?? 'badge-slate'}>{lbl[row.status] ?? row.status}</span>;
+      },
+    },
+    {
+      key: 'actions',
+      header: '',
+      headerClassName: 'w-16',
+      render: (row) => canEdit ? (
+        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setEditTarget(row); setShowForm(true); }}>
+          <Edit2 className="h-3.5 w-3.5" />
+        </Button>
+      ) : null,
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-4">
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stokta</p><p className="text-3xl font-bold mt-1 text-success">{meta.total}</p></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Bu Sayfada Stokta</p><p className="text-3xl font-bold mt-1">{statusCounts.IN_STOCK}</p></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Bu Sayfada Satıldı</p><p className="text-3xl font-bold mt-1 text-muted-foreground">{statusCounts.SOLD}</p></CardContent></Card>
+      </div>
+
+      {/* Controls */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Cihaz adı veya IMEI..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        {/* Status quick filters */}
+        <div className="flex gap-1">
+          {(['', 'IN_STOCK', 'SOLD', 'RETURNED'] as const).map((s) => (
+            <Button
+              key={s}
+              size="sm"
+              variant={statusFilter === s ? 'default' : 'outline'}
+              className="h-8 text-xs px-3"
+              onClick={() => setStatusFilter(s)}
+            >
+              {s === '' ? 'Tümü' : s === 'IN_STOCK' ? 'Stokta' : s === 'SOLD' ? 'Satıldı' : 'İade'}
+            </Button>
+          ))}
+        </div>
+        {canEdit && (
+          <Button size="sm" className="gap-2 h-8" onClick={() => { setEditTarget(null); setShowForm(true); }}>
+            <Plus className="h-4 w-4" />Yeni Cihaz
+          </Button>
+        )}
+      </div>
+
+      <DataTable
+        columns={columns}
+        data={filtered}
+        isLoading={isLoading}
+        emptyText="Cihaz bulunamadı"
+        emptyIcon={<Smartphone className="h-8 w-8 text-muted-foreground/40" />}
+        rowKey={(r) => r.id}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+
+      {showForm && (
+        <UsedProductFormModal
+          product={editTarget}
+          onClose={() => { setShowForm(false); setEditTarget(null); }}
+          onSuccess={() => { refetch(); setShowForm(false); setEditTarget(null); }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ─── New Product Form ─────────────────────────────────────────
+function NewProductFormModal({
+  product,
+  onClose,
+  onSuccess,
+}: {
+  product: NewProduct | null;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [brand, setBrand] = useState(product?.brand ?? '');
+  const [model, setModel] = useState(product?.model ?? '');
+  const [category, setCategory] = useState(product?.category ?? '');
+  const [barcode, setBarcode] = useState(product?.barcode ?? '');
+  const [purchasePrice, setPurchasePrice] = useState(product ? String(product.purchase_price) : '');
+  const [sellingPrice, setSellingPrice] = useState(product ? String(product.selling_price) : '');
+  const [quantity, setQuantity] = useState(product ? String(product.quantity) : '0');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async () => {
+    if (!brand || !purchasePrice || !sellingPrice) { setError('Marka ve fiyatlar zorunlu (örn: Şarj Cihazı)'); return; }
+    setIsSubmitting(true); setError(null);
+    try {
+      const body = {
+        brand, 
+        model: model || undefined,
+        category: category || undefined,
+        barcode: barcode || undefined,
+        purchase_price: parseFloat(purchasePrice),
+        selling_price: parseFloat(sellingPrice),
+        quantity: parseInt(quantity) || 0,
+      };
+      if (product) {
+        await api.patch(`/new-products/${product.id}`, body);
+      } else {
+        await api.post('/new-products', body);
+      }
+      onSuccess();
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'İşlem başarısız');
+    } finally { setIsSubmitting(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{product ? 'Ürünü Düzenle' : 'Yeni Ürün Ekle'}</DialogTitle>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-4 py-2">
+          <div className="form-field"><Label>Marka / İsim *</Label><Input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Apple veya Şarj Cihazı" /></div>
+          <div className="form-field"><Label>Model</Label><Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="iPhone 15 Pro (Opsiyonel)" /></div>
+          <div className="form-field"><Label>Kategori</Label><Input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Telefon (Opsiyonel)" /></div>
+          <div className="form-field"><Label>Barkod</Label><Input value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder={product ? "Barkod" : "Otomatik Üretilecek"} disabled={!product} /></div>
+          <div className="form-field"><Label>Alış Fiyatı (₺) *</Label><Input type="number" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} /></div>
+          <div className="form-field"><Label>Satış Fiyatı (₺) *</Label><Input type="number" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} /></div>
+          <div className="form-field col-span-2">
+            <Label>{product ? 'Stok Adedi (Güncelleme stok hareketi oluşturur)' : 'Başlangıç Stok'}</Label>
+            <Input type="number" min="0" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          </div>
+          {purchasePrice && sellingPrice && (
+            <div className="col-span-2 flex items-center gap-2 rounded-xl bg-muted/40 p-3 text-sm">
+              <BarChart3 className="h-4 w-4 text-primary shrink-0" />
+              <span className="text-muted-foreground">Kâr Marjı:</span>
+              <span className="font-bold text-primary">
+                %{(((parseFloat(sellingPrice) - parseFloat(purchasePrice)) / parseFloat(purchasePrice)) * 100).toFixed(1)}
+              </span>
+              <span className="text-muted-foreground ml-2">({fmt(parseFloat(sellingPrice) - parseFloat(purchasePrice))} / adet)</span>
+            </div>
+          )}
+          {error && (
+            <div className="col-span-2 flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}
+            </div>
+          )}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>İptal</Button>
+          <Button onClick={handleSubmit} disabled={isSubmitting} className="gap-2">
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+            {product ? 'Güncelle' : 'Ekle'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Used Product Form Modal ──────────────────────────────────
+function UsedProductFormModal({
+  product,
+  onClose,
+  onSuccess,
+}: {
+  product: UsedProduct | null;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [name, setName] = useState(product?.name ?? '');
+  const [imei, setImei] = useState(product?.imei ?? '');
+  const [condition, setCondition] = useState(product?.condition ?? '');
+  const [batteryHealth, setBatteryHealth] = useState(product?.battery_health ? String(product.battery_health) : '');
+  const [purchasePrice, setPurchasePrice] = useState(product ? String(product.purchase_price) : '');
+  const [sellingPrice, setSellingPrice] = useState(product ? String(product.selling_price) : '');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async () => {
+    if (!name || (!product && !imei) || !purchasePrice || !sellingPrice) {
+      setError('İsim, IMEI ve fiyatlar zorunludur.');
+      return;
+    }
+    setIsSubmitting(true); setError(null);
+    try {
+      const body = {
+        name,
+        imei: product ? undefined : imei, // IMEI genelde değişmez ama yaratırken zorunlu
+        condition: condition || undefined,
+        battery_health: batteryHealth ? parseInt(batteryHealth) : undefined,
+        purchase_price: parseFloat(purchasePrice),
+        selling_price: parseFloat(sellingPrice),
+      };
+      
+      if (product) {
+        await api.patch(`/used-products/${product.id}`, body);
+      } else {
+        await api.post(`/used-products`, body);
+      }
+      onSuccess();
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'İşlem başarısız');
+    } finally { setIsSubmitting(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{product ? 'Cihaz Düzenle' : 'Yeni İkinci El Cihaz'}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4 py-2">
+          {product ? (
+            <div className="rounded-xl bg-muted/30 p-3 text-sm">
+              <p className="font-medium">{product.name}</p>
+              <p className="text-xs font-mono text-muted-foreground">IMEI: {product.imei}</p>
+            </div>
+          ) : (
+            <div className="form-field">
+              <Label>IMEI *</Label>
+              <Input value={imei} onChange={(e) => setImei(e.target.value)} placeholder="15 haneli IMEI" />
+            </div>
+          )}
+          <div className="form-field"><Label>Cihaz Adı *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="iPhone 13 (İkinci El)" /></div>
+          
+          {!product && (
+            <div className="form-field"><Label>Alış Fiyatı (₺) *</Label><Input type="number" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} /></div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="form-field"><Label>Batarya (%)</Label><Input type="number" value={batteryHealth} onChange={(e) => setBatteryHealth(e.target.value)} /></div>
+            <div className="form-field"><Label>Satış Fiyatı (₺) *</Label><Input type="number" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} /></div>
+          </div>
+          <div className="form-field"><Label>Durum Notu</Label><Input value={condition} onChange={(e) => setCondition(e.target.value)} placeholder="İyi durum, ekran sıfır..." /></div>
+          {error && <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive"><AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}</div>}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>İptal</Button>
+          <Button onClick={handleSubmit} disabled={isSubmitting} className="gap-2">
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+            {product ? 'Güncelle' : 'Ekle'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

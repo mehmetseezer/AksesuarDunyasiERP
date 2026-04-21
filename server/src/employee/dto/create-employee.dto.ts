@@ -1,0 +1,30 @@
+// src/employee/dto/create-employee.dto.ts
+import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsEnum, IsNotEmpty, IsOptional, MinLength } from 'class-validator';
+import { Role, EmployeeStatus } from '@prisma/client';
+
+export class CreateEmployeeDto {
+  @ApiProperty({ example: 'Ahmet Yılmaz' })
+  @IsNotEmpty()
+  name: string;
+
+  @ApiProperty({ example: 'ahmet@firma.com' })
+  @IsEmail()
+  @IsNotEmpty()
+  email: string;
+
+  @ApiProperty({ example: 'StrongPass123!' })
+  @IsNotEmpty()
+  @MinLength(6)
+  password: string;
+
+  @ApiProperty({ enum: Role, example: Role.STAFF })
+  @IsEnum(Role)
+  @IsNotEmpty()
+  role: Role;
+
+  @ApiProperty({ enum: EmployeeStatus, required: false, default: EmployeeStatus.ACTIVE })
+  @IsEnum(EmployeeStatus)
+  @IsOptional()
+  status?: EmployeeStatus;
+}

@@ -1,0 +1,1244 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import {
+  ShoppingCart,
+  ArrowDownCircle,
+  ArrowRightLeft,
+  Search,
+  Plus,
+  Minus,
+  X,
+  CheckCircle2,
+  User,
+  UserPlus,
+  Package,
+  Smartphone,
+  ChevronRight,
+  Loader2,
+  AlertCircle,
+  BadgeCheck,
+  CreditCard,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils';
+import api from '@/lib/axios';
+import { NewProduct, UsedProduct, Customer, Supplier, Employee } from '@/lib/types';
+
+// ─── Types ────────────────────────────────────────────────────
+type Tab = 'sale' | 'purchase' | 'trade';
+
+interface CartItemNew {
+  type: 'new';
+  product: NewProduct;
+  quantity: number;
+  unit_price: number;
+}
+interface CartItemUsed {
+  type: 'used';
+  product: UsedProduct;
+  quantity: 1;
+  unit_price: number;
+}
+type CartItem = CartItemNew | CartItemUsed;
+
+interface TradeInItem {
+  imei: string;
+  name: string;
+  unit_cost: number;
+  condition_note?: string;
+}
+interface TradeSaleItem {
+  product: NewProduct | UsedProduct;
+  type: 'new' | 'used';
+  quantity: number;
+  unit_price: number;
+}
+
+// ─── Helpers ─────────────────────────────────────────────────
+function fmt(n: string | number) {
+  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+}
+
+// ─── Page ────────────────────────────────────────────────────
+export default function PosPage() {
+  const [activeTab, setActiveTab] = useState<Tab>('sale');
+
+  const tabs = [
+    { id: 'sale' as Tab, label: 'Satış', icon: ShoppingCart },
+    { id: 'purchase' as Tab, label: 'Alım', icon: ArrowDownCircle },
+    { id: 'trade' as Tab, label: 'Takas', icon: ArrowRightLeft },
+  ];
+
+  return (
+    <div className="flex flex-col gap-0 -mt-2">
+      {/* Tab Bar */}
+      <div className="flex items-center gap-1 border-b border-border/60 pb-0 mb-4">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition-all duration-200',
+                isActive
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Content */}
+      {activeTab === 'sale' && <SaleTab />}
+      {activeTab === 'purchase' && <PurchaseTab />}
+      {activeTab === 'trade' && <TradeTab />}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+//  SALE TAB
+// ══════════════════════════════════════════════════════════════
+function SaleTab() {
+  const [search, setSearch] = useState('');
+  const [newProducts, setNewProducts] = useState<NewProduct[]>([]);
+  const [usedProducts, setUsedProducts] = useState<UsedProduct[]>([]);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
+  const [customer, setCustomer] = useState<Customer | null>(null);
+  const [paidAmount, setPaidAmount] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showCustomerModal, setShowCustomerModal] = useState(false);
+  const [productView, setProductView] = useState<'new' | 'used'>('new');
+
+  const loadProducts = useCallback(async () => {
+    setIsLoadingProducts(true);
+    try {
+      const [np, up] = await Promise.all([
+        api.get<any>('/new-products?limit=50&page=1'),
+        api.get<any>('/used-products?limit=50&page=1'),
+      ]);
+      setNewProducts(np.data.data ?? []);
+      setUsedProducts((up.data.data ?? []).filter((p: UsedProduct) => p.status === 'IN_STOCK'));
+    } finally {
+      setIsLoadingProducts(false);
+    }
+  }, []);
+
+  useEffect(() => { loadProducts(); }, [loadProducts]);
+
+  useEffect(() => {
+    api.get('/employees?limit=100').then(res => {
+      setEmployees(res.data.data || []);
+    });
+    api.get('/employees/me').then(res => {
+      setSelectedEmployeeId(String(res.data.id));
+    });
+  }, []);
+
+  const filteredNew = newProducts.filter(
+    (p) =>
+      p.brand.toLowerCase().includes(search.toLowerCase()) ||
+      p.model.toLowerCase().includes(search.toLowerCase()) ||
+      (p.barcode ?? '').includes(search),
+  );
+  const filteredUsed = usedProducts.filter(
+    (p) =>
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      p.imei.includes(search),
+  );
+
+  const addNewToCart = (product: NewProduct) => {
+    setCart((prev) => {
+      const existing = prev.find((i) => i.type === 'new' && i.product.id === product.id);
+      if (existing && existing.type === 'new') {
+        if (existing.quantity >= product.quantity) return prev;
+        return prev.map((i) =>
+          i.type === 'new' && i.product.id === product.id
+            ? { ...i, quantity: i.quantity + 1 }
+            : i,
+        );
+      }
+      if (product.quantity === 0) return prev;
+      return [...prev, { type: 'new', product, quantity: 1, unit_price: Number(product.selling_price) }];
+    });
+  };
+
+  const addUsedToCart = (product: UsedProduct) => {
+    if (cart.some((i) => i.type === 'used' && i.product.id === product.id)) return;
+    setCart((prev) => [...prev, { type: 'used', product, quantity: 1, unit_price: Number(product.selling_price) }]);
+  };
+
+  const removeItem = (idx: number) => setCart((prev) => prev.filter((_, i) => i !== idx));
+
+  const updateQty = (idx: number, delta: number) => {
+    setCart((prev) =>
+      prev.map((item, i) => {
+        if (i !== idx || item.type === 'used') return item;
+        const newQty = item.quantity + delta;
+        if (newQty < 1 || newQty > item.product.quantity) return item;
+        return { ...item, quantity: newQty };
+      }),
+    );
+  };
+
+  const updatePrice = (idx: number, val: string) => {
+    setCart((prev) =>
+      prev.map((item, i) =>
+        i === idx ? { ...item, unit_price: parseFloat(val) || 0 } : item,
+      ),
+    );
+  };
+
+  const total = cart.reduce((s, i) => s + i.unit_price * i.quantity, 0);
+  const paid = parseFloat(paidAmount) || 0;
+  const remaining = total - paid;
+
+  const handleSubmit = async () => {
+    if (cart.length === 0) { setError('Sepet boş'); return; }
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const items = cart.map((i) => ({
+        new_product_id: i.type === 'new' ? i.product.id : undefined,
+        used_product_id: i.type === 'used' ? i.product.id : undefined,
+        quantity: i.quantity,
+        unit_price: i.unit_price,
+      }));
+      await api.post('/sales', {
+        items,
+        customer_id: customer?.id ?? null,
+        employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
+        paid_amount: paid,
+      });
+      setSuccess(true);
+      setCart([]);
+      setCustomer(null);
+      setPaidAmount('');
+      loadProducts();
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'Satış oluşturulamadı');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_380px]">
+      {/* Left — Catalog */}
+      <div className="flex flex-col gap-4">
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Ürün ara (marka, model, barkod, IMEI)..."
+              className="pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="flex rounded-xl border border-border overflow-hidden">
+            <button
+              onClick={() => setProductView('new')}
+              className={cn('px-4 py-2 text-sm font-medium transition-colors', productView === 'new' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}
+            >
+              <Package className="h-4 w-4 inline mr-1.5" />Sıfır
+            </button>
+            <button
+              onClick={() => setProductView('used')}
+              className={cn('px-4 py-2 text-sm font-medium transition-colors', productView === 'used' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}
+            >
+              <Smartphone className="h-4 w-4 inline mr-1.5" />2. El
+            </button>
+          </div>
+        </div>
+
+        {isLoadingProducts ? (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : productView === 'new' ? (
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {filteredNew.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => addNewToCart(p)}
+                disabled={p.quantity === 0}
+                className="flex flex-col gap-1.5 rounded-xl border border-border/60 bg-card p-4 text-left transition-all hover:border-primary/40 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <div className="flex items-start justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{p.category ?? 'Ürün'}</span>
+                  <Badge variant="secondary" className="text-[10px]">Stok: {p.quantity}</Badge>
+                </div>
+                <p className="font-bold text-foreground">{p.brand} {p.model}</p>
+                <p className="text-lg font-bold text-primary">{fmt(p.selling_price)}</p>
+                <p className="text-xs text-muted-foreground">Alış: {fmt(p.purchase_price)}</p>
+              </button>
+            ))}
+            {filteredNew.length === 0 && (
+              <div className="col-span-full py-12 text-center text-sm text-muted-foreground">Ürün bulunamadı.</div>
+            )}
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {filteredUsed.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => addUsedToCart(p)}
+                disabled={cart.some((i) => i.type === 'used' && i.product.id === p.id)}
+                className="flex flex-col gap-1.5 rounded-xl border border-border/60 bg-card p-4 text-left transition-all hover:border-warning/40 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <div className="flex items-start justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">İKİNCİ EL</span>
+                  {p.battery_health && <Badge variant="secondary" className="text-[10px]">🔋 {p.battery_health}%</Badge>}
+                </div>
+                <p className="font-bold text-foreground">{p.name}</p>
+                <p className="text-xs text-muted-foreground font-mono">IMEI: {p.imei}</p>
+                <p className="text-lg font-bold text-warning-foreground">{fmt(p.selling_price)}</p>
+              </button>
+            ))}
+            {filteredUsed.length === 0 && (
+              <div className="col-span-full py-12 text-center text-sm text-muted-foreground">Stokta 2. el cihaz bulunamadı.</div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Right — Cart */}
+      <div className="flex flex-col gap-3">
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader className="pb-3 border-b border-border/60">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShoppingCart className="h-4 w-4 text-primary" />
+              Sepet
+              {cart.length > 0 && (
+                <Badge className="ml-auto">{cart.length} ürün</Badge>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {cart.length === 0 ? (
+              <div className="py-10 text-center text-sm text-muted-foreground">Ürün eklenmedi</div>
+            ) : (
+              <div className="divide-y divide-border/40 max-h-[320px] overflow-y-auto">
+                {cart.map((item, idx) => (
+                  <div key={idx} className="flex items-start gap-2 p-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold truncate">
+                        {item.type === 'new'
+                          ? `${item.product.brand} ${item.product.model}`
+                          : item.product.name}
+                      </p>
+                      {item.type === 'used' && (
+                        <p className="text-xs text-muted-foreground font-mono">{(item.product as UsedProduct).imei}</p>
+                      )}
+                      <div className="flex items-center gap-2 mt-1">
+                        {item.type === 'new' && (
+                          <div className="flex items-center gap-1">
+                            <button onClick={() => updateQty(idx, -1)} className="h-5 w-5 rounded border hover:bg-muted flex items-center justify-center"><Minus className="h-3 w-3" /></button>
+                            <span className="text-xs font-semibold w-5 text-center">{item.quantity}</span>
+                            <button onClick={() => updateQty(idx, 1)} className="h-5 w-5 rounded border hover:bg-muted flex items-center justify-center"><Plus className="h-3 w-3" /></button>
+                          </div>
+                        )}
+                        <Input
+                          type="number"
+                          value={item.unit_price}
+                          onChange={(e) => updatePrice(idx, e.target.value)}
+                          className="h-6 w-24 text-xs px-2 py-0"
+                        />
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-sm font-bold text-primary">{fmt(item.unit_price * item.quantity)}</p>
+                      <button onClick={() => removeItem(idx)} className="mt-1 text-muted-foreground hover:text-destructive transition-colors"><X className="h-3.5 w-3.5" /></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Customer */}
+        <Card className="border-border/60 shadow-sm">
+          <CardContent className="p-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <User className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium">
+                  {customer ? customer.name : 'Müşteri seçilmedi'}
+                </span>
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setShowCustomerModal(true)} className="h-7 text-xs gap-1">
+                <UserPlus className="h-3.5 w-3.5" />
+                {customer ? 'Değiştir' : 'Seç / Ekle'}
+              </Button>
+            </div>
+            {customer && (
+              <p className="text-xs text-muted-foreground mt-1 pl-6">{customer.phone} • Bakiye: {fmt(customer.balance)}</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Payment */}
+        <Card className="border-border/60 shadow-sm">
+          <CardContent className="p-4 flex flex-col gap-3">
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Toplam</span>
+              <span className="font-bold text-lg">{fmt(total)}</span>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs">Alınan Ödeme (₺)</Label>
+              <Input
+                type="number"
+                placeholder="0.00"
+                value={paidAmount}
+                onChange={(e) => setPaidAmount(e.target.value)}
+                className="text-right font-mono"
+              />
+            </div>
+            <div className="form-field mb-2">
+              <Label className="text-xs">İşlemi Yapan Personel</Label>
+              <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
+                <SelectTrigger className="h-8"><SelectValue placeholder="Personel Seç" /></SelectTrigger>
+                <SelectContent>
+                  {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {paid > 0 && (
+              <div className={cn('flex justify-between text-sm font-semibold rounded-lg p-2', remaining > 0 ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success')}>
+                <span>{remaining > 0 ? 'Kalan Borç' : 'Para Üstü'}</span>
+                <span>{fmt(Math.abs(remaining))}</span>
+              </div>
+            )}
+            {error && (
+              <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                {error}
+              </div>
+            )}
+            {success && (
+              <div className="flex items-center gap-2 rounded-lg bg-success/10 p-2 text-xs text-success">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                Satış başarıyla tamamlandı!
+              </div>
+            )}
+            <Button
+              className="w-full gap-2"
+              disabled={cart.length === 0 || isSubmitting}
+              onClick={handleSubmit}
+            >
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+              Satışı Tamamla
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Customer Modal */}
+      <CustomerSelectModal
+        open={showCustomerModal}
+        onClose={() => setShowCustomerModal(false)}
+        onSelect={(c) => { setCustomer(c); setShowCustomerModal(false); }}
+      />
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PURCHASE TAB
+// ══════════════════════════════════════════════════════════════
+function PurchaseTab() {
+  const [purchaseType, setPurchaseType] = useState<'new' | 'used'>('used');
+  // Mutually exclusive source: 'supplier' | 'customer' — one MUST be chosen
+  const [sourceType, setSourceType] = useState<'supplier' | 'customer' | ''>('');
+  const [supplierId, setSupplierId] = useState('');
+  const [customerId, setCustomerId] = useState('');
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [newProducts, setNewProducts] = useState<NewProduct[]>([]);
+
+  // Quick-add modals
+  const [showAddSupplier, setShowAddSupplier] = useState(false);
+  const [showAddCustomer, setShowAddCustomer] = useState(false);
+
+  // Used product form
+  const [imei, setImei] = useState('');
+  const [deviceName, setDeviceName] = useState('');
+  const [condition, setCondition] = useState('');
+  const [batteryHealth, setBatteryHealth] = useState('');
+  const [unitCost, setUnitCost] = useState('');
+  const [sellingPrice, setSellingPrice] = useState('');
+  const [paidAmount, setPaidAmount] = useState('');
+
+  // New product form
+  const [selectedNewProductId, setSelectedNewProductId] = useState('');
+  const [newQty, setNewQty] = useState('1');
+  const [newUnitCost, setNewUnitCost] = useState('');
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
+
+  const reloadLists = () => {
+    Promise.all([
+      api.get<any>('/suppliers?limit=100'),
+      api.get<any>('/customers?limit=100'),
+      api.get<any>('/new-products?limit=100'),
+    ]).then(([s, c, np]) => {
+      setSuppliers(s.data.data ?? []);
+      setCustomers(c.data.data ?? []);
+      setNewProducts(np.data.data ?? []);
+    });
+  };
+
+  useEffect(() => { reloadLists(); }, []);
+
+  useEffect(() => {
+    api.get<any>('/employees?limit=100').then(res => setEmployees(res.data.data || []));
+    api.get<any>('/employees/me').then(res => setSelectedEmployeeId(String(res.data.id)));
+  }, []);
+
+  // When source type changes, clear the other ID
+  const handleSourceType = (t: 'supplier' | 'customer') => {
+    setSourceType(t);
+    if (t === 'supplier') setCustomerId('');
+    else setSupplierId('');
+  };
+
+  const handleSubmit = async () => {
+    if (!sourceType || (sourceType === 'supplier' && !supplierId) || (sourceType === 'customer' && !customerId)) {
+      setError('Lütfen bir kaynak (tedarikçi veya müşteri) seçin');
+      return;
+    }
+    setIsSubmitting(true);
+    setError(null);
+    setSuccess(false);
+    try {
+      if (purchaseType === 'used') {
+        if (!imei || !unitCost) { setError('IMEI ve alış fiyatı zorunludur'); setIsSubmitting(false); return; }
+        const body: any = {
+          items: [{
+            used_product_imei: imei,
+            name: deviceName || 'Bilinmiyor',
+            condition: condition || undefined,
+            condition_note: condition || undefined,
+            quantity: 1,
+            unit_cost: parseFloat(unitCost),
+            selling_price: parseFloat(sellingPrice) || 0,
+            battery_health: batteryHealth ? parseInt(batteryHealth) : undefined,
+          }],
+          supplier_id: sourceType === 'supplier' ? parseInt(supplierId) : undefined,
+          customer_id: sourceType === 'customer' ? parseInt(customerId) : undefined,
+          employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
+          paid_amount: parseFloat(paidAmount) || 0,
+        };
+        await api.post('/purchases', body);
+      } else {
+        if (!selectedNewProductId || !newUnitCost) { setError('Ürün ve alış fiyatı zorunludur'); setIsSubmitting(false); return; }
+        const body: any = {
+          items: [{
+            new_product_id: parseInt(selectedNewProductId),
+            quantity: parseInt(newQty),
+            unit_cost: parseFloat(newUnitCost),
+          }],
+          supplier_id: parseInt(supplierId),
+          employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
+          paid_amount: parseFloat(paidAmount) || 0,
+        };
+        await api.post('/purchases', body);
+      }
+      setSuccess(true);
+      setImei(''); setDeviceName(''); setCondition(''); setBatteryHealth(''); setUnitCost(''); setSellingPrice(''); setPaidAmount('');
+      setSelectedNewProductId(''); setNewQty('1'); setNewUnitCost('');
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'Alım oluşturulamadı');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <Card className="border-border/60 shadow-sm">
+        <CardHeader className="pb-3 border-b border-border/60">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ArrowDownCircle className="h-4 w-4 text-primary" />
+            Cihaz / Ürün Alımı
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 flex flex-col gap-4">
+          {/* Type toggle */}
+          <div className="flex rounded-xl border border-border overflow-hidden">
+            <button onClick={() => setPurchaseType('used')} className={cn('flex-1 py-2 text-sm font-medium transition-colors', purchaseType === 'used' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+              <Smartphone className="h-4 w-4 inline mr-1.5" />2. El Cihaz (IMEI)
+            </button>
+            <button onClick={() => { setPurchaseType('new'); setSourceType('supplier'); setCustomerId(''); }} className={cn('flex-1 py-2 text-sm font-medium transition-colors', purchaseType === 'new' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+              <Package className="h-4 w-4 inline mr-1.5" />Sıfır Ürün (Toptan)
+            </button>
+          </div>
+
+          {purchaseType === 'used' ? (
+            <>
+              <div className="form-field"><Label>IMEI Numarası *</Label><Input placeholder="356789012345678" value={imei} onChange={(e) => setImei(e.target.value)} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="form-field"><Label>Cihaz Adı</Label><Input placeholder="iPhone 13 Pro" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} /></div>
+                <div className="form-field"><Label>Batarya (%)</Label><Input type="number" placeholder="87" value={batteryHealth} onChange={(e) => setBatteryHealth(e.target.value)} /></div>
+              </div>
+              <div className="form-field"><Label>Durum / Notlar</Label><Input placeholder="İyi durumda..." value={condition} onChange={(e) => setCondition(e.target.value)} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="form-field"><Label>Alış Fiyatı (₺) *</Label><Input type="number" placeholder="0.00" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} /></div>
+                <div className="form-field"><Label>Satış Fiyatı (₺)</Label><Input type="number" placeholder="0.00" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} /></div>
+              </div>
+
+              {/* Source — required, radio-style */}
+              <div className="form-field">
+                <Label>Kaynak * <span className="text-destructive">Birini seçmek zorunlu</span></Label>
+                <div className="flex rounded-xl border border-border overflow-hidden mt-1">
+                  <button onClick={() => handleSourceType('supplier')} className={cn('flex-1 py-2 text-xs font-medium transition-colors', sourceType === 'supplier' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+                    Tedarikçi
+                  </button>
+                  <button onClick={() => handleSourceType('customer')} className={cn('flex-1 py-2 text-xs font-medium transition-colors', sourceType === 'customer' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+                    Müşteri
+                  </button>
+                </div>
+                {sourceType === 'supplier' && (
+                  <div className="mt-2 flex gap-2">
+                    <Select value={supplierId} onValueChange={setSupplierId}>
+                      <SelectTrigger className="flex-1"><SelectValue placeholder="Tedarikçi seç" /></SelectTrigger>
+                      <SelectContent>{suppliers.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}</SelectContent>
+                    </Select>
+                    <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddSupplier(true)}>
+                      <Plus className="h-3.5 w-3.5" />Yeni
+                    </Button>
+                  </div>
+                )}
+                {sourceType === 'customer' && (
+                  <div className="mt-2 flex gap-2">
+                    <Select value={customerId} onValueChange={setCustomerId}>
+                      <SelectTrigger className="flex-1"><SelectValue placeholder="Müşteri seç" /></SelectTrigger>
+                      <SelectContent>{customers.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
+                    </Select>
+                    <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddCustomer(true)}>
+                      <Plus className="h-3.5 w-3.5" />Yeni
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="form-field"><Label>Ürün Seç *</Label>
+                <Select value={selectedNewProductId} onValueChange={setSelectedNewProductId}>
+                  <SelectTrigger><SelectValue placeholder="Ürün seçin" /></SelectTrigger>
+                  <SelectContent>{newProducts.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.brand} {p.model}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="form-field"><Label>Adet *</Label><Input type="number" min="1" value={newQty} onChange={(e) => setNewQty(e.target.value)} /></div>
+                <div className="form-field"><Label>Birim Alış (₺) *</Label><Input type="number" placeholder="0.00" value={newUnitCost} onChange={(e) => setNewUnitCost(e.target.value)} /></div>
+              </div>
+              <div className="form-field">
+                <Label>Tedarikçi *</Label>
+                <div className="flex gap-2">
+                  <Select value={supplierId} onValueChange={setSupplierId}>
+                    <SelectTrigger className="flex-1"><SelectValue placeholder="Tedarikçi seçin" /></SelectTrigger>
+                    <SelectContent>{suppliers.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddSupplier(true)}>
+                    <Plus className="h-3.5 w-3.5" />Yeni
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="form-field">
+            <Label>İşlemi Yapan Personel</Label>
+            <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
+              <SelectTrigger><SelectValue placeholder="Seçilmedi" /></SelectTrigger>
+              <SelectContent>
+                {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="form-field"><Label>Ödenen Tutar (₺)</Label><Input type="number" placeholder="0.00" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} /></div>
+
+          {purchaseType === 'used' && unitCost && paidAmount && (
+            <div className={cn('flex justify-between text-sm font-semibold rounded-lg p-2', parseFloat(paidAmount) < parseFloat(unitCost) ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success')}>
+              <span>Kalan Borç</span><span>{fmt(Math.max(0, parseFloat(unitCost) - parseFloat(paidAmount)))}</span>
+            </div>
+          )}
+
+          {error && (<div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive"><AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}</div>)}
+          {success && (<div className="flex items-center gap-2 rounded-lg bg-success/10 p-2 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5 shrink-0" />Alım başarıyla kaydedildi!</div>)}
+          <Button className="w-full gap-2" disabled={isSubmitting} onClick={handleSubmit}>
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
+            Alımı Kaydet
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/60 bg-muted/30 shadow-sm">
+        <CardContent className="p-5 flex flex-col gap-4">
+          <h3 className="font-semibold text-sm">Alım Kuralları</h3>
+          <ul className="text-sm text-muted-foreground space-y-2">
+            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />İkinci el cihazlar hem tedarikçi hem müşteriden alınabilir; kaynak birini seçmek zorunludur.</li>
+            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Sıfır ürünler sadece tedarikçiden alınabilir.</li>
+            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Her ikinci el cihaz IMEI ile tekil kaydedilir.</li>
+            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Satış fiyatı girilmezse daha sonra cihazlar sayfasından güncellenebilir.</li>
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
+
+    {/* Quick-add modals */}
+    {showAddSupplier && (
+      <QuickAddSupplierModal
+        onClose={() => setShowAddSupplier(false)}
+        onSuccess={(s) => { setSuppliers((p) => [...p, s]); setSupplierId(String(s.id)); setSourceType('supplier'); setShowAddSupplier(false); }}
+      />
+    )}
+    {showAddCustomer && (
+      <QuickAddCustomerModal
+        onClose={() => setShowAddCustomer(false)}
+        onSuccess={(c) => { setCustomers((p) => [...p, c]); setCustomerId(String(c.id)); setSourceType('customer'); setShowAddCustomer(false); }}
+      />
+    )}
+    </>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+//  TRADE TAB
+// ══════════════════════════════════════════════════════════════
+function TradeTab() {
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [newProducts, setNewProducts] = useState<NewProduct[]>([]);
+  const [usedProducts, setUsedProducts] = useState<UsedProduct[]>([]);
+  const [customerId, setCustomerId] = useState('');
+  const [description, setDescription] = useState('');
+  const [showAddCustomer, setShowAddCustomer] = useState(false);
+
+  // Trade-in items (from customer)
+  const [tradeInImei, setTradeInImei] = useState('');
+  const [tradeInName, setTradeInName] = useState('');
+  const [tradeInCost, setTradeInCost] = useState('');
+  const [tradeInCondition, setTradeInCondition] = useState('');
+  const [tradeInItems, setTradeInItems] = useState<TradeInItem[]>([]);
+
+  // Sale product selection
+  const [saleTab, setSaleTab] = useState<'new' | 'used'>('new');
+  // Sale items (to customer)
+  const [saleItems, setSaleItems] = useState<TradeSaleItem[]>([]);
+  const [paidAmount, setPaidAmount] = useState('');
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
+
+  const reloadLists = () => {
+    Promise.all([
+      api.get<any>('/customers?limit=100'),
+      api.get<any>('/new-products?limit=100'),
+      api.get<any>('/used-products?status=IN_STOCK&limit=100'),
+    ]).then(([c, np, up]) => {
+      setCustomers(c.data.data ?? []);
+      setNewProducts(np.data.data ?? []);
+      setUsedProducts(up.data.data ?? []);
+    });
+  };
+
+  useEffect(() => {
+    api.get<any>('/employees?limit=100').then(res => setEmployees(res.data.data || []));
+    api.get<any>('/employees/me').then(res => setSelectedEmployeeId(String(res.data.id)));
+  }, []);
+
+  useEffect(() => { reloadLists(); }, []);
+
+  const addTradeIn = () => {
+    if (!tradeInImei || !tradeInCost) return;
+    setTradeInItems((prev) => [...prev, { imei: tradeInImei, name: tradeInName, unit_cost: parseFloat(tradeInCost), condition_note: tradeInCondition }]);
+    setTradeInImei(''); setTradeInName(''); setTradeInCost(''); setTradeInCondition('');
+  };
+
+  const addSaleItem = (product: NewProduct | UsedProduct, type: 'new' | 'used') => {
+    const exists = saleItems.some((i) => i.product.id === product.id && i.type === type);
+    if (exists) return;
+    const price = parseFloat(product.selling_price);
+    setSaleItems((prev) => [...prev, { product, type, quantity: 1, unit_price: price }]);
+  };
+
+  const tradeInTotal = tradeInItems.reduce((s, i) => s + i.unit_cost, 0);
+  const saleTotal = saleItems.reduce((s, i) => s + i.unit_price * i.quantity, 0);
+  const diff = saleTotal - tradeInTotal;
+  const paid = parseFloat(paidAmount) || 0;
+
+  const handleSubmit = async () => {
+    if (!customerId) { setError('Müşteri seçin'); return; }
+    if (tradeInItems.length === 0) { setError('En az bir ürün takas-in olarak ekleyin'); return; }
+    if (saleItems.length === 0) { setError('En az bir ürün satış olarak ekleyin'); return; }
+    setIsSubmitting(true); setError(null);
+    try {
+      const body = {
+        customer_id: parseInt(customerId),
+        employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
+        trade_in_items: tradeInItems.map((i) => ({
+          used_product_imei: i.imei,
+          name: i.name,
+          quantity: 1,
+          unit_cost: i.unit_cost,
+          condition: i.condition_note,
+          condition_note: i.condition_note,
+        })),
+        sale_items: saleItems.map((i) => ({
+          new_product_id: i.type === 'new' ? i.product.id : undefined,
+          used_product_id: i.type === 'used' ? i.product.id : undefined,
+          quantity: i.quantity,
+          unit_price: i.unit_price,
+        })),
+        paid_amount: paid,
+        description,
+      };
+      await api.post('/trades', body);
+      setSuccess(true);
+      setTradeInItems([]); setSaleItems([]); setCustomerId(''); setPaidAmount(''); setDescription('');
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'Takas oluşturulamadı');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr_340px]">
+      {/* Trade-in column */}
+      <Card className="border-border/60 shadow-sm">
+        <CardHeader className="pb-3 border-b border-border/60">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <ArrowDownCircle className="h-4 w-4 text-warning" />
+            Müşteriden Alınan (Trade-In)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 flex flex-col gap-3">
+          <div className="form-field">
+            <Label>IMEI Numarası *</Label>
+            <Input placeholder="356789..." value={tradeInImei} onChange={(e) => setTradeInImei(e.target.value)} />
+          </div>
+          <div className="form-field">
+            <Label>Cihaz Adı</Label>
+            <Input placeholder="iPhone 11" value={tradeInName} onChange={(e) => setTradeInName(e.target.value)} />
+          </div>
+          <div className="form-field">
+            <Label>Takas Değeri (₺) *</Label>
+            <Input type="number" placeholder="0.00" value={tradeInCost} onChange={(e) => setTradeInCost(e.target.value)} />
+          </div>
+          <div className="form-field">
+            <Label>Durum / Not</Label>
+            <Input placeholder="Ekranında çizik var vs." value={tradeInCondition} onChange={(e) => setTradeInCondition(e.target.value)} />
+          </div>
+          <Button size="sm" variant="outline" onClick={addTradeIn} className="gap-1.5">
+            <Plus className="h-3.5 w-3.5" /> Ekle
+          </Button>
+          {tradeInItems.length > 0 && (
+            <div className="mt-2 rounded-xl border border-border/60 divide-y divide-border/40">
+              {tradeInItems.map((item, i) => (
+                <div key={i} className="flex items-center justify-between p-3 text-sm">
+                  <div>
+                    <p className="font-medium">{item.name || 'Bilinmiyor'}</p>
+                    <p className="text-xs font-mono text-muted-foreground">{item.imei}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-warning">{fmt(item.unit_cost)}</span>
+                    <button onClick={() => setTradeInItems((p) => p.filter((_, j) => j !== i))}>
+                      <X className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <div className="p-3 flex justify-between text-sm font-bold">
+                <span>Toplam Trade-In</span>
+                <span className="text-warning">{fmt(tradeInTotal)}</span>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Sale column */}
+      <Card className="border-border/60 shadow-sm">
+        <CardHeader className="pb-3 border-b border-border/60">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <ShoppingCart className="h-4 w-4 text-success" />
+            Müşteriye Satılan
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 flex flex-col gap-3">
+          {/* Toggle new/used */}
+          <div className="flex rounded-xl border border-border overflow-hidden">
+            <button onClick={() => setSaleTab('new')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'new' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+              <Package className="h-3.5 w-3.5 inline mr-1" />Sıfır Ürün
+            </button>
+            <button onClick={() => setSaleTab('used')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'used' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+              <Smartphone className="h-3.5 w-3.5 inline mr-1" />2. El Cihaz
+            </button>
+          </div>
+
+          {saleTab === 'new' ? (
+            <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto">
+              {newProducts.map((p) => (
+                <button key={p.id} onClick={() => addSaleItem(p, 'new')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'new')}
+                  className="rounded-lg border border-border/60 p-2 text-left text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all">
+                  <p className="font-semibold leading-tight">{p.brand} {p.model}</p>
+                  <p className="text-primary font-bold mt-0.5">{fmt(p.selling_price)}</p>
+                  <p className="text-muted-foreground">{p.quantity} adet</p>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1 max-h-52 overflow-y-auto">
+              {usedProducts.map((p) => (
+                <button key={p.id} onClick={() => addSaleItem(p, 'used')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'used')}
+                  className="flex items-center justify-between rounded-lg border border-border/60 p-2 text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all">
+                  <div className="text-left">
+                    <p className="font-semibold">{p.name}</p>
+                    <p className="text-muted-foreground font-mono">{p.imei}</p>
+                  </div>
+                  <p className="text-primary font-bold">{fmt(p.selling_price)}</p>
+                </button>
+              ))}
+              {usedProducts.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">Stokta 2. el cihaz yok</p>}
+            </div>
+          )}
+
+          {saleItems.length > 0 && (
+            <div className="mt-1 rounded-xl border border-border/60 divide-y divide-border/40">
+              {saleItems.map((item, i) => (
+                <div key={i} className="flex items-center gap-2 p-2.5 text-xs">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium truncate">{item.type === 'new' ? `${(item.product as NewProduct).brand} ${(item.product as NewProduct).model}` : (item.product as UsedProduct).name}</p>
+                  </div>
+                  {/* Editable price */}
+                  <input
+                    type="number"
+                    value={item.unit_price}
+                    onChange={(e) => setSaleItems((p) => p.map((si, j) => j === i ? { ...si, unit_price: parseFloat(e.target.value) || 0 } : si))}
+                    className="w-20 rounded border border-border px-1.5 py-1 text-right text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                  <button onClick={() => setSaleItems((p) => p.filter((_, j) => j !== i))}>
+                    <X className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                  </button>
+                </div>
+              ))}
+              <div className="p-3 flex justify-between text-sm font-bold">
+                <span>Toplam Satış</span>
+                <span className="text-success">{fmt(saleTotal)}</span>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Summary column */}
+      <Card className="border-border/60 shadow-sm">
+        <CardHeader className="pb-3 border-b border-border/60">
+          <CardTitle className="text-sm">Takas Özeti</CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 flex flex-col gap-3">
+          <div className="form-field">
+            <Label>Müşteri *</Label>
+            <div className="flex gap-2">
+              <Select value={customerId} onValueChange={setCustomerId}>
+                <SelectTrigger className="flex-1"><SelectValue placeholder="Müşteri seç" /></SelectTrigger>
+                <SelectContent>{customers.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
+              </Select>
+              <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddCustomer(true)}>
+                <Plus className="h-3.5 w-3.5" />Yeni
+              </Button>
+            </div>
+          </div>
+          <div className="form-field">
+            <Label>Açıklama</Label>
+            <Input placeholder="Opsiyonel not..." value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+          <div className="form-field">
+            <Label>İşlemi Yapan Personel</Label>
+            <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
+              <SelectTrigger className="h-8"><SelectValue placeholder="Seçilmedi" /></SelectTrigger>
+              <SelectContent>
+                {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+
+          <Separator />
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span className="text-muted-foreground">Trade-In Değeri</span><span className="font-semibold text-warning">{fmt(tradeInTotal)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Satış Tutarı</span><span className="font-semibold text-success">{fmt(saleTotal)}</span></div>
+            <Separator />
+            <div className={cn('flex justify-between font-bold rounded-lg p-2', diff > 0 ? 'bg-warning/10' : diff < 0 ? 'bg-success/10' : 'bg-muted/30')}>
+              <span>{diff > 0 ? 'Müşteri Öder' : diff < 0 ? 'Müşteriye İade' : 'Eşit'}</span>
+              <span>{fmt(Math.abs(diff))}</span>
+            </div>
+          </div>
+
+          {diff > 0 && (
+            <div className="form-field">
+              <Label>Alınan Ödeme (₺)</Label>
+              <Input type="number" placeholder="0.00" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} />
+            </div>
+          )}
+
+          {error && (
+            <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}
+            </div>
+          )}
+          {success && (
+            <div className="flex items-center gap-2 rounded-lg bg-success/10 p-2 text-xs text-success">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />Takas başarıyla tamamlandı!
+            </div>
+          )}
+          <Button className="w-full gap-2" disabled={isSubmitting} onClick={handleSubmit}>
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRightLeft className="h-4 w-4" />}
+            Takası Tamamla
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+
+    {showAddCustomer && (
+      <QuickAddCustomerModal
+        onClose={() => setShowAddCustomer(false)}
+        onSuccess={(c) => { setCustomers((p) => [...p, c]); setCustomerId(String(c.id)); setShowAddCustomer(false); }}
+      />
+    )}
+    </>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+//  QUICK ADD SUPPLIER MODAL
+// ══════════════════════════════════════════════════════════════
+function QuickAddSupplierModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (s: Supplier) => void }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [contactPerson, setContactPerson] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async () => {
+    if (!name) { setError('Tedarikçi adı zorunludur'); return; }
+    setIsSubmitting(true); setError(null);
+    try {
+      const { data } = await api.post<Supplier>('/suppliers', {
+        name, phone: phone || undefined,
+      });
+      onSuccess(data);
+    } catch (e: any) { setError(e?.response?.data?.message ?? 'Oluşturulamadı'); }
+    finally { setIsSubmitting(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader><DialogTitle>Hızlı Tedarikçi Ekle</DialogTitle></DialogHeader>
+        <div className="flex flex-col gap-3 py-2">
+          <div className="form-field"><Label>Tedarikçi Adı *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Örn: ABC Elektronik" /></div>
+          <div className="form-field"><Label>Telefon</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0532 000 0000" /></div>
+          {error && <p className="text-xs text-destructive">{error}</p>}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>İptal</Button>
+          <Button onClick={handleSubmit} disabled={isSubmitting} className="gap-2">
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}Ekle
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+//  QUICK ADD CUSTOMER MODAL
+// ══════════════════════════════════════════════════════════════
+function QuickAddCustomerModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (c: Customer) => void }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [identityNo, setIdentityNo] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async () => {
+    if (!name || !phone) { setError('Ad ve telefon zorunludur'); return; }
+    setIsSubmitting(true); setError(null);
+    try {
+      const { data } = await api.post<Customer>('/customers', {
+        name, phone, identity_no: identityNo || undefined,
+      });
+      onSuccess(data);
+    } catch (e: any) { setError(e?.response?.data?.message ?? 'Oluşturulamadı'); }
+    finally { setIsSubmitting(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader><DialogTitle>Hızlı Müşteri Ekle</DialogTitle></DialogHeader>
+        <div className="flex flex-col gap-3 py-2">
+          <div className="form-field"><Label>Ad Soyad *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ahmet Yılmaz" /></div>
+          <div className="form-field"><Label>Telefon *</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0532 000 0000" /></div>
+          <div className="form-field"><Label>TC Kimlik (Opsiyonel)</Label><Input value={identityNo} onChange={(e) => setIdentityNo(e.target.value)} placeholder="12345678901" /></div>
+          {error && <p className="text-xs text-destructive">{error}</p>}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>İptal</Button>
+          <Button onClick={handleSubmit} disabled={isSubmitting} className="gap-2">
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}Ekle
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CUSTOMER SELECT MODAL (Satış Tab)
+// ══════════════════════════════════════════════════════════════
+function CustomerSelectModal({
+  open,
+  onClose,
+  onSelect,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSelect: (c: Customer) => void;
+}) {
+  const [tab, setTab] = useState<'search' | 'create'>('search');
+  const [search, setSearch] = useState('');
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [identityNo, setIdentityNo] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setIsLoading(true);
+    api.get<any>(`/customers?limit=20${search ? `&search=${search}` : ''}`)
+      .then((r) => setCustomers(r.data.data ?? []))
+      .finally(() => setIsLoading(false));
+  }, [open, search]);
+
+  const handleCreate = async () => {
+    if (!name || !phone) { setCreateError('İsim ve telefon zorunlu'); return; }
+    setIsCreating(true); setCreateError(null);
+    try {
+      const { data } = await api.post<Customer>('/customers', { name, phone, identity_no: identityNo || undefined });
+      onSelect(data);
+    } catch (e: any) {
+      setCreateError(e?.response?.data?.message ?? 'Müşteri oluşturulamadı');
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Müşteri Seç veya Ekle</DialogTitle>
+        </DialogHeader>
+        <div className="flex gap-1 rounded-xl border border-border overflow-hidden mb-4">
+          <button onClick={() => setTab('search')} className={cn('flex-1 py-2 text-sm font-medium transition-colors', tab === 'search' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>Ara</button>
+          <button onClick={() => setTab('create')} className={cn('flex-1 py-2 text-sm font-medium transition-colors', tab === 'create' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>Yeni Kayıt</button>
+        </div>
+
+        {tab === 'search' ? (
+          <div className="flex flex-col gap-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input placeholder="İsim veya telefon..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+            <div className="flex flex-col gap-1 max-h-64 overflow-y-auto">
+              {isLoading ? (
+                <div className="py-8 text-center"><Loader2 className="h-5 w-5 animate-spin mx-auto text-muted-foreground" /></div>
+              ) : customers.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">Müşteri bulunamadı</p>
+              ) : customers.map((c) => (
+                <button key={c.id} onClick={() => onSelect(c)} className="flex items-center justify-between rounded-xl p-3 text-left hover:bg-accent/40 transition-colors">
+                  <div>
+                    <p className="font-medium text-sm">{c.name}</p>
+                    <p className="text-xs text-muted-foreground">{c.phone}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs text-muted-foreground">Bakiye</p>
+                    <p className={cn('text-xs font-semibold', Number(c.balance) > 0 ? 'text-destructive' : 'text-foreground')}>{fmt(c.balance)}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <div className="form-field"><Label>Ad Soyad *</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
+            <div className="form-field"><Label>Telefon *</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+            <div className="form-field"><Label>TC Kimlik No (Opsiyonel)</Label><Input value={identityNo} onChange={(e) => setIdentityNo(e.target.value)} /></div>
+            {createError && <p className="text-xs text-destructive">{createError}</p>}
+            <Button onClick={handleCreate} disabled={isCreating} className="gap-2">
+              {isCreating ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
+              Müşteri Kaydet
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

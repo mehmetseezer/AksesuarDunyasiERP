@@ -1,0 +1,641 @@
+'use client';
+
+import { useEffect, useState, useMemo, useCallback } from 'react';
+import {
+  BarChart3,
+  TrendingUp,
+  ShoppingCart,
+  Package,
+  DollarSign,
+  LineChart,
+  Loader2,
+  RefreshCcw,
+  ArrowUpRight,
+  ArrowDownRight,
+  Calendar,
+  Users,
+} from 'lucide-react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Line,
+  AreaChart,
+  Area,
+} from 'recharts';
+import { format, subDays, startOfMonth, startOfYear, endOfDay } from 'date-fns';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PaginationBar } from '@/components/ui/pagination';
+import { DataTable, ColumnDef } from '@/components/ui/data-table';
+import { usePagination } from '@/hooks/usePagination';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import api from '@/lib/axios';
+import { cn } from '@/lib/utils';
+
+function fmt(n: string | number) {
+  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+}
+
+// ─── Real backend shapes from report.service.ts ───────────────
+interface DashboardData {
+  today: { salesTotal: number; salesCount: number; purchasesTotal: number; expensesTotal: number; profit: number };
+  cashBalance: number;
+  totalReceivable: number;
+  totalPayable: number;
+  lowStockCount: number;
+  usedStockCount: number;
+}
+
+interface InventoryData {
+  newProductCount: number;
+  usedProductCount: number;
+  newProductValue: number;
+  usedProductValue: number;
+  totalInventoryValue: number;
+}
+
+export default function ReportsPage() {
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [inventory, setInventory] = useState<InventoryData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+
+  // Date Filtering
+  const [dateRange, setDateRange] = useState('month'); // today, week, month, year, custom
+  const [customStart, setCustomStart] = useState('');
+  const [customEnd, setCustomEnd] = useState('');
+
+  const { startDate, endDate } = useMemo(() => {
+    const now = new Date();
+    let start = new Date();
+    let end = endOfDay(now);
+
+    if (dateRange === 'today') {
+      start.setHours(0, 0, 0, 0);
+    } else if (dateRange === 'week') {
+      start = subDays(now, 6);
+      start.setHours(0, 0, 0, 0);
+    } else if (dateRange === 'month') {
+      start = startOfMonth(now);
+    } else if (dateRange === 'year') {
+      start = startOfYear(now);
+    } else if (dateRange === 'custom') {
+      return {
+        startDate: customStart || undefined,
+        endDate: customEnd || undefined,
+      };
+    }
+
+    return {
+      startDate: format(start, 'yyyy-MM-dd'),
+      endDate: format(end, 'yyyy-MM-dd'),
+    };
+  }, [dateRange, customStart, customEnd]);
+
+  const loadSummary = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [dash, inv] = await Promise.allSettled([
+        api.get<DashboardData>(`/reports/dashboard?${startDate ? `startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`),
+        api.get<InventoryData>('/reports/inventory-value'),
+      ]);
+      if (dash.status === 'fulfilled') setDashboard(dash.value.data);
+      if (inv.status === 'fulfilled') setInventory(inv.value.data);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [startDate, endDate]);
+
+  useEffect(() => { loadSummary(); }, [loadSummary]);
+
+
+  const isDefaultRange = dateRange === 'today';
+  const labelPrefix = isDefaultRange ? 'Bugünkü' : 'Dönemlik';
+
+  const kpis = [
+    {
+      label: `${labelPrefix} Satış`,
+      value: isLoading ? '...' : fmt(dashboard?.today.salesTotal ?? 0),
+      sub: `${dashboard?.today.salesCount ?? 0} işlem`,
+      icon: ShoppingCart,
+      color: 'text-primary',
+      bg: 'bg-primary/10',
+    },
+    {
+      label: `${labelPrefix} Kâr`,
+      value: isLoading ? '...' : fmt(dashboard?.today.profit ?? 0),
+      sub: `Gider: ${fmt(dashboard?.today.expensesTotal ?? 0)}`,
+      icon: TrendingUp,
+      color: 'text-success',
+      bg: 'bg-success/10',
+    },
+    {
+      label: "Kasa Bakiyesi",
+      value: isLoading ? '...' : fmt(dashboard?.cashBalance ?? 0),
+      sub: `Alacak: ${fmt(dashboard?.totalReceivable ?? 0)}`,
+      icon: DollarSign,
+      color: 'text-warning',
+      bg: 'bg-warning/10',
+    },
+    {
+      label: "Stok Değeri",
+      value: isLoading ? '...' : fmt(inventory?.totalInventoryValue ?? 0),
+      sub: `${inventory?.newProductCount ?? 0} sıfır + ${inventory?.usedProductCount ?? 0} 2.el`,
+      icon: Package,
+      color: 'text-foreground',
+      bg: 'bg-muted',
+    },
+  ];
+
+
+  if (!isMounted) return null;
+
+  return (
+    <div className="page-container">
+      <div className="flex flex-col gap-4 mb-6 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 className="page-title">Raporlar</h1>
+          <p className="page-description">İş performansı ve finansal özet</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1">
+            <Button
+              variant={dateRange === 'today' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 text-xs rounded-lg px-3"
+              onClick={() => setDateRange('today')}
+            >Bugün</Button>
+            <Button
+              variant={dateRange === 'week' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 text-xs rounded-lg px-3"
+              onClick={() => setDateRange('week')}
+            >Hafta</Button>
+            <Button
+              variant={dateRange === 'month' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 text-xs rounded-lg px-3"
+              onClick={() => setDateRange('month')}
+            >Ay</Button>
+            <Button
+              variant={dateRange === 'year' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 text-xs rounded-lg px-3"
+              onClick={() => setDateRange('year')}
+            >Yıl</Button>
+            <Button
+              variant={dateRange === 'custom' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-8 text-xs rounded-lg px-3"
+              onClick={() => setDateRange('custom')}
+            >Özel</Button>
+          </div>
+
+          {dateRange === 'custom' && (
+            <div className="flex items-center gap-2">
+              <Input
+                type="date"
+                className="h-9 w-34 text-xs"
+                value={customStart}
+                onChange={(e) => setCustomStart(e.target.value)}
+              />
+              <span className="text-xs text-muted-foreground">-</span>
+              <Input
+                type="date"
+                className="h-9 w-34 text-xs"
+                value={customEnd}
+                onChange={(e) => setCustomEnd(e.target.value)}
+              />
+            </div>
+          )}
+
+          <Button size="sm" variant="outline" className="h-9 gap-2 rounded-xl" onClick={loadSummary} disabled={isLoading}>
+            <RefreshCcw className={cn('h-4 w-4', isLoading && 'animate-spin')} />
+            Yenile
+          </Button>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+        {kpis.map((kpi) => (
+          <Card key={kpi.label} className="border-border/60 shadow-sm">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between mb-3">
+                <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', kpi.bg)}>
+                  <kpi.icon className={cn('h-5 w-5', kpi.color)} />
+                </div>
+              </div>
+              <p className="text-2xl font-bold">{kpi.value}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{kpi.label}</p>
+              <p className="text-xs text-muted-foreground/70 mt-0.5">{kpi.sub}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Tabs defaultValue="sales" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="sales" className="gap-1.5">
+            <BarChart3 className="h-3.5 w-3.5" />Satış Raporu
+          </TabsTrigger>
+          <TabsTrigger value="productivity" className="gap-1.5">
+            <Users className="h-3.5 w-3.5" />Çalışan Verimliliği
+          </TabsTrigger>
+          <TabsTrigger value="top" className="gap-1.5">
+            <TrendingUp className="h-3.5 w-3.5" />En Çok Satanlar
+          </TabsTrigger>
+          <TabsTrigger value="cashflow" className="gap-1.5">
+            <LineChart className="h-3.5 w-3.5" />Nakit Akışı
+          </TabsTrigger>
+          <TabsTrigger value="stock" className="gap-1.5">
+            <Package className="h-3.5 w-3.5" />Stok Durumu
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="sales" className="mt-4"><SalesReportTab startDate={startDate} endDate={endDate} /></TabsContent>
+        <TabsContent value="productivity" className="mt-4"><EmployeeProductivityTab startDate={startDate} endDate={endDate} /></TabsContent>
+        <TabsContent value="top" className="mt-4"><TopProductsTab startDate={startDate} endDate={endDate} /></TabsContent>
+        <TabsContent value="cashflow" className="mt-4"><CashFlowTab startDate={startDate} endDate={endDate} /></TabsContent>
+        <TabsContent value="stock" className="mt-4"><StockReportTab /></TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+// ─── Daily Sales (from /reports/sales) ───────────────────────
+function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<any>('/reports/sales', { startDate, endDate }, { initialLimit: 15 });
+  const [summary, setSummary] = useState<any>(null);
+
+  useEffect(() => {
+    api.get(`/reports/sales?limit=1${startDate ? `&startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`).then((r) => {
+      if (r.data?.summary) setSummary(r.data.summary);
+    }).catch(() => {});
+  }, [startDate, endDate]);
+
+  const columns: ColumnDef<any>[] = [
+    { key: 'date', header: 'Tarih', render: (row) => <span className="font-medium">{row.date}</span> },
+    { key: 'count', header: 'İşlem Sayısı', render: (row) => <span className="text-sm">{row.count}</span> },
+    { key: 'total', header: 'Toplam Gelir', render: (row) => <span className="font-semibold">{fmt(row.total ?? 0)}</span> },
+    { key: 'profit', header: 'Kâr', render: (row) => <span className={cn('font-semibold', Number(row.profit) >= 0 ? 'text-success' : 'text-destructive')}>{fmt(row.profit ?? 0)}</span> },
+  ];
+
+  return (
+    <div className="flex flex-col gap-6">
+      {summary && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {[
+            { label: 'Toplam Satış Tutarı', value: fmt(summary.totalSales ?? 0) },
+            { label: 'Toplam Kâr', value: fmt(summary.totalProfit ?? 0) },
+            { label: 'İşlem Sayısı', value: summary.totalCount ?? 0 },
+            { label: 'Ortalama Sepet', value: fmt(summary.averageTicket ?? 0) },
+          ].map((s) => (
+            <Card key={s.label} className="border-border/60">
+              <CardContent className="p-4">
+                <p className="text-xs text-muted-foreground">{s.label}</p>
+                <p className="text-xl font-bold mt-1">{s.value}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Chart */}
+      {data.length > 0 && (
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">Satış Trendi</CardTitle>
+          </CardHeader>
+          <CardContent className="h-[300px] p-0 pr-4 pb-4">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={data}>
+                <defs>
+                  <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.1}/>
+                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                <XAxis dataKey="date" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `₺${v/1000}k`} />
+                <Tooltip
+                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+                  formatter={(v: any) => [fmt(v), 'Gelir']}
+                />
+                <Area type="monotone" dataKey="total" stroke="#6366f1" fillOpacity={1} fill="url(#colorTotal)" strokeWidth={3} dot={{ r: 4, fill: '#6366f1', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} />
+                <Area type="monotone" dataKey="profit" stroke="#10b981" fillOpacity={0} strokeWidth={2} strokeDasharray="5 5" />
+
+              </AreaChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      <DataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        emptyText="Satış verisi bulunamadı"
+        emptyIcon={<BarChart3 className="h-8 w-8 text-muted-foreground/40" />}
+        rowKey={(_, i) => i}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+    </div>
+  );
+}
+
+// ─── Employee Productivity ───────────────────────────────────
+function EmployeeProductivityTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {
+  const [data, setData] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    setIsLoading(true);
+    api.get(`/reports/employee-productivity?startDate=${startDate || ''}&endDate=${endDate || ''}`)
+      .then(res => setData(res.data))
+      .finally(() => setIsLoading(false));
+  }, [startDate, endDate]);
+
+  const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+
+  if (isLoading) return <div className="py-20 flex justify-center"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">Satış ve Kâr Performansı</CardTitle>
+            <CardDescription className="text-xs">Personel bazlı toplam satış ve kâr dağılımı</CardDescription>
+          </CardHeader>
+          <CardContent className="h-[400px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data} layout="vertical" margin={{ left: 40 }}>
+                <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="#E2E8F0" />
+                <XAxis type="number" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis dataKey="employee_name" type="category" fontSize={11} tickLine={false} axisLine={false} width={80} />
+                <Tooltip
+                  cursor={{ fill: 'var(--color-muted)', opacity: 0.4 }}
+                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+                  formatter={(v: any) => fmt(v)}
+                />
+                <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', paddingTop: '20px' }} />
+                <Bar dataKey="totalSales" name="Toplam Satış" fill="#6366f1" radius={[0, 4, 4, 0]} barSize={20} />
+                <Bar dataKey="totalProfit" name="Toplam Kâr" fill="#10b981" radius={[0, 4, 4, 0]} barSize={20} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">Satış Dağılımı</CardTitle>
+            <CardDescription className="text-xs">İşlem sayısına göre personel katkısı</CardDescription>
+          </CardHeader>
+          <CardContent className="h-[400px] flex items-center justify-center">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={data}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={80}
+                  outerRadius={120}
+                  paddingAngle={5}
+                  dataKey="salesCount"
+                  nameKey="employee_name"
+                  label={({ employee_name, percent }: any) => 
+                    employee_name ? `${employee_name} ${(percent * 100).toFixed(0)}%` : ''
+                  }
+                >
+                  {data.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="border-border/60 shadow-sm">
+        <CardContent className="p-0">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border/40 text-muted-foreground text-left text-xs uppercase tracking-wider">
+                <th className="px-6 py-4 font-medium">Personel</th>
+                <th className="px-6 py-4 font-medium text-right">İşlem Sayısı</th>
+                <th className="px-6 py-4 font-medium text-right">Toplam Satış</th>
+                <th className="px-6 py-4 font-medium text-right">Toplam Kâr</th>
+                <th className="px-6 py-4 font-medium text-right">Kazanılan Komisyon</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/40">
+              {data.map((row) => (
+                <tr key={row.employee_id}>
+                  <td className="px-6 py-4 font-semibold">{row.employee_name}</td>
+                  <td className="px-6 py-4 text-right">{row.salesCount}</td>
+                  <td className="px-6 py-4 text-right font-medium text-primary">{fmt(row.totalSales)}</td>
+                  <td className="px-6 py-4 text-right font-medium text-success">{fmt(row.totalProfit)}</td>
+                  <td className="px-6 py-4 text-right font-bold text-amber-500">{fmt(row.totalCommission)}</td>
+                </tr>
+              ))}
+              {data.length === 0 && <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">Veri bulunamadı</td></tr>}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// ─── Top Products (from /reports/top-products) ────────────────
+// Response: { data: [{type, id, brand?, model?, name?, quantitySold}], meta }
+function TopProductsTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<any>('/reports/top-products', { startDate, endDate }, { initialLimit: 15 });
+
+  const columns: ColumnDef<any>[] = [
+    {
+      key: 'rank',
+      header: '#',
+      headerClassName: 'w-12',
+      render: (_, i) => (
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs font-bold">
+          {(page - 1) * 15 + i + 1}
+        </span>
+      ),
+    },
+    {
+      key: 'name',
+      header: 'Ürün',
+      render: (row) => (
+        <div>
+          <p className="font-semibold">
+            {row.type === 'new' ? `${row.brand ?? ''} ${row.model ?? ''}`.trim() : (row.name ?? '—')}
+          </p>
+          {row.imei && <p className="text-xs font-mono text-muted-foreground">{row.imei}</p>}
+        </div>
+      ),
+    },
+    {
+      key: 'type',
+      header: 'Tür',
+      render: (row) => row.type === 'new'
+        ? <span className="badge-indigo">Sıfır</span>
+        : <span className="badge-amber">2. El</span>,
+    },
+    {
+      key: 'quantitySold',
+      header: 'Satış Adedi',
+      render: (row) => <span className="font-bold text-lg">{row.quantitySold}</span>,
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <DataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        emptyText="Satış verisi bulunamadı"
+        emptyIcon={<TrendingUp className="h-8 w-8 text-muted-foreground/40" />}
+        rowKey={(_, i) => i}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+    </div>
+  );
+}
+
+// ─── Cash Flow (from /reports/cash-flow) ─────────────────────
+// Response: { data: [{date, income, expense, net}], meta, summary }
+function CashFlowTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<any>('/reports/cash-flow', { startDate, endDate }, { initialLimit: 15 });
+  const [summary, setSummary] = useState<any>(null);
+
+  useEffect(() => {
+    api.get(`/reports/cash-flow?limit=1${startDate ? `&startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`).then((r) => {
+      if (r.data?.summary) setSummary(r.data.summary);
+    }).catch(() => {});
+  }, [startDate, endDate]);
+
+  const columns: ColumnDef<any>[] = [
+    { key: 'date', header: 'Tarih', render: (row) => <span className="font-medium">{row.date}</span> },
+    { key: 'income', header: 'Giriş', render: (row) => <span className="font-semibold text-success">{fmt(row.income ?? 0)}</span> },
+    { key: 'expense', header: 'Çıkış', render: (row) => <span className="font-semibold text-destructive">{fmt(row.expense ?? 0)}</span> },
+    {
+      key: 'net',
+      header: 'Net',
+      render: (row) => {
+        const net = Number(row.net ?? 0);
+        return <span className={cn('font-bold', net >= 0 ? 'text-success' : 'text-destructive')}>{fmt(net)}</span>;
+      },
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      {summary && (
+        <div className="grid grid-cols-3 gap-4">
+          {[
+            { label: 'Toplam Giriş', value: fmt(summary.totalIncome ?? 0), color: 'text-success' },
+            { label: 'Toplam Çıkış', value: fmt(summary.totalExpense ?? 0), color: 'text-destructive' },
+            { label: 'Net Akış', value: fmt(summary.netCashFlow ?? 0), color: Number(summary.netCashFlow) >= 0 ? 'text-success' : 'text-destructive' },
+          ].map((s) => (
+            <Card key={s.label} className="border-border/60">
+              <CardContent className="p-4">
+                <p className="text-xs text-muted-foreground">{s.label}</p>
+                <p className={cn('text-xl font-bold mt-1', s.color)}>{s.value}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+      <DataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        emptyText="Nakit akışı verisi bulunamadı"
+        emptyIcon={<LineChart className="h-8 w-8 text-muted-foreground/40" />}
+        rowKey={(_, i) => i}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+    </div>
+  );
+}
+
+// ─── Stock Status (from /new-products) ───────────────────────
+function StockReportTab() {
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<any>('/new-products', {}, { initialLimit: 20 });
+
+  const columns: ColumnDef<any>[] = [
+    {
+      key: 'product',
+      header: 'Ürün',
+      render: (row) => (
+        <div>
+          <p className="font-semibold">{row.brand} {row.model}</p>
+          {row.barcode && <p className="text-xs text-muted-foreground font-mono">{row.barcode}</p>}
+        </div>
+      ),
+    },
+    {
+      key: 'quantity',
+      header: 'Stok',
+      render: (row) => (
+        <span className={cn('font-bold text-lg', row.quantity === 0 ? 'text-destructive' : row.quantity <= 2 ? 'text-warning' : 'text-foreground')}>
+          {row.quantity}
+        </span>
+      ),
+    },
+    { key: 'purchase_price', header: 'Alış', render: (row) => <span className="text-sm text-muted-foreground">{fmt(row.purchase_price)}</span> },
+    { key: 'selling_price', header: 'Satış', render: (row) => <span className="font-semibold">{fmt(row.selling_price)}</span> },
+    {
+      key: 'total_value',
+      header: 'Stok Değeri',
+      render: (row) => <span className="font-semibold text-primary">{fmt(Number(row.purchase_price) * row.quantity)}</span>,
+    },
+    {
+      key: 'status',
+      header: 'Durum',
+      render: (row) => {
+        if (row.quantity === 0) return <span className="badge-rose">Tükendi</span>;
+        if (row.quantity <= 2) return <span className="badge-amber">Kritik</span>;
+        return <span className="badge-emerald">Normal</span>;
+      },
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <DataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        emptyText="Stok verisi bulunamadı"
+        emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
+        rowKey={(r) => r.id}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+    </div>
+  );
+}

@@ -1,0 +1,526 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ==================== ENUMLAR ====================
+
+enum Role {
+  ADMIN
+  MANAGER
+  STAFF
+}
+
+enum UsedStatus {
+  IN_STOCK
+  SOLD
+  REPAIR
+  RETURNED
+}
+
+enum CommissionType {
+  PERCENTAGE
+  STATIC
+}
+
+enum MovementType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum CashTransactionType {
+  SALE_INCOME
+  PURCHASE_PAYMENT
+  EXPENSE_OUT
+  CUSTOMER_PAYMENT
+  SUPPLIER_PAYMENT
+  REFUND_OUT
+}
+
+// ✅ Sadeleştirilmiş AuditAction
+enum AuditAction {
+  // Güvenlik ve Yetki
+  LOGIN
+  LOGOUT
+  REGISTER
+  EMPLOYEE_CREATE
+  EMPLOYEE_UPDATE
+  EMPLOYEE_DELETE
+  
+  // Finansal
+  SALE_CREATE
+  SALE_UPDATE
+  SALE_DELETE
+  PURCHASE_CREATE
+  EXPENSE_CREATE
+  
+  // Stok ve Fiyat
+  PRICE_UPDATE
+  STOCK_ADJUSTMENT
+}
+
+// ==================== MERKEZİ YAPI ====================
+
+model Company {
+  id         Int       @id @default(autoincrement())
+  name       String
+  subdomain  String    @unique
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  employees        Employee[]
+  newProducts      NewProduct[]
+  usedProducts     UsedProduct[]
+  customers        Customer[]
+  suppliers        Supplier[]
+  sales            Sale[]
+  purchases        Purchase[]
+  expenses         Expense[]
+  commissionRules  CommissionRule[]
+  cashRegister     CashRegister?
+  cashTransactions CashTransaction[]
+  auditLogs        AuditLog[]
+  stockMovements   StockMovement[]
+  returns          Return[]
+  trades           Trade[]
+
+  @@map("companies")
+}
+
+model Employee {
+  id            Int            @id @default(autoincrement())
+  company_id    Int
+  name          String
+  email         String
+  password_hash String
+  role          Role           @default(STAFF)
+  status        EmployeeStatus @default(ACTIVE)
+  last_login_at DateTime?
+  created_at    DateTime       @default(now())
+  updated_at    DateTime       @updatedAt
+  deleted_at    DateTime?
+
+  company       Company        @relation(fields: [company_id], references: [id])
+  sales         Sale[]
+  purchases     Purchase[]
+  commissions   Commission[]
+  expenses      Expense[]
+  auditLogs     AuditLog[]
+  returns       Return[]
+  trades          Trade[]
+  refreshTokens   RefreshToken[]
+  commissionRules CommissionRule[]
+
+  @@unique([company_id, email])
+  @@index([company_id, role])
+  @@map("employees")
+}
+
+model RefreshToken {
+  id          Int      @id @default(autoincrement())
+  token       String   @unique
+  employee_id Int
+  employee    Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  expires_at  DateTime
+  created_at  DateTime @default(now())
+
+  @@index([token])
+  @@index([employee_id])
+  @@map("refresh_tokens")
+}
+
+// ==================== STOK YÖNETİMİ ====================
+
+model NewProduct {
+  id             Int       @id @default(autoincrement())
+  company_id     Int
+  barcode        String?
+  brand          String
+  model          String?
+  category       String?
+  quantity       Int       @default(0)
+  purchase_price Decimal   @db.Decimal(12, 2)
+  selling_price  Decimal   @db.Decimal(12, 2)
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+  deleted_at     DateTime?
+
+  company        Company         @relation(fields: [company_id], references: [id])
+  saleItems      SaleItem[]
+  purchaseItems  PurchaseItem[]
+  stockMovements StockMovement[]
+  returnItems    ReturnItem[]
+
+  @@unique([company_id, barcode])
+  @@index([company_id, brand, model])
+  @@index([company_id, category])
+  @@map("new_products")
+}
+
+model UsedProduct {
+  id             Int        @id @default(autoincrement())
+  company_id     Int
+  imei           String
+  name           String
+  specs          String?
+  battery_health Int?
+  condition      String?
+  condition_note String?    @db.Text
+  status         UsedStatus @default(IN_STOCK)
+  purchase_price Decimal    @db.Decimal(12, 2)
+  selling_price  Decimal    @db.Decimal(12, 2)
+  created_at     DateTime   @default(now())
+  updated_at     DateTime   @updatedAt
+  deleted_at     DateTime?
+
+  company        Company         @relation(fields: [company_id], references: [id])
+  saleItems      SaleItem[]
+  purchaseItems  PurchaseItem[]
+  stockMovements StockMovement[]
+  returnItems    ReturnItem[]
+
+  @@unique([company_id, imei])
+  @@index([company_id, status])
+  @@index([company_id, imei])
+  @@map("used_products")
+}
+
+// ==================== TİCARİ HAREKETLER ====================
+
+model Sale {
+  id           Int      @id @default(autoincrement())
+  company_id   Int
+  employee_id  Int
+  customer_id  Int?
+  total_amount Decimal  @db.Decimal(12, 2)
+  paid_amount  Decimal  @db.Decimal(12, 2)
+  profit       Decimal  @db.Decimal(12, 2)
+  trade_id     String?  @unique
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  company    Company     @relation(fields: [company_id], references: [id])
+  employee   Employee    @relation(fields: [employee_id], references: [id])
+  customer   Customer?   @relation(fields: [customer_id], references: [id])
+  items      SaleItem[]
+  commission Commission?
+  returns    Return[]
+  trade      Trade?
+
+  @@index([company_id, created_at])
+  @@index([employee_id])
+  @@index([customer_id])
+  @@map("sales")
+}
+
+model Purchase {
+  id           Int      @id @default(autoincrement())
+  company_id   Int
+  employee_id  Int
+  supplier_id  Int?
+  customer_id  Int?
+  total_amount Decimal  @db.Decimal(12, 2)
+  paid_amount  Decimal  @db.Decimal(12, 2)
+  trade_id     String?  @unique
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  company  Company        @relation(fields: [company_id], references: [id])
+  employee Employee       @relation(fields: [employee_id], references: [id])
+  supplier Supplier?      @relation(fields: [supplier_id], references: [id])
+  customer Customer?      @relation(fields: [customer_id], references: [id])
+  items    PurchaseItem[]
+  trade    Trade?
+
+  @@index([company_id, created_at])
+  @@index([supplier_id])
+  @@index([customer_id])
+  @@map("purchases")
+}
+
+model SaleItem {
+  id              Int     @id @default(autoincrement())
+  sale_id         Int
+  new_product_id  Int?
+  used_product_id Int?
+  quantity        Int     @default(1)
+  unit_price      Decimal @db.Decimal(12, 2)
+
+  sale        Sale         @relation(fields: [sale_id], references: [id])
+  newProduct  NewProduct?  @relation(fields: [new_product_id], references: [id])
+  usedProduct UsedProduct? @relation(fields: [used_product_id], references: [id])
+  returnItems ReturnItem[]
+
+  @@index([sale_id])
+  @@map("sale_items")
+}
+
+model PurchaseItem {
+  id              Int     @id @default(autoincrement())
+  purchase_id     Int
+  new_product_id  Int?
+  used_product_id Int?
+  quantity        Int     @default(1)
+  unit_cost       Decimal @db.Decimal(12, 2)
+
+  purchase    Purchase     @relation(fields: [purchase_id], references: [id])
+  newProduct  NewProduct?  @relation(fields: [new_product_id], references: [id])
+  usedProduct UsedProduct? @relation(fields: [used_product_id], references: [id])
+
+  @@index([purchase_id])
+  @@map("purchase_items")
+}
+
+// ==================== İADE İŞLEMLERİ ====================
+
+model Return {
+  id            Int      @id @default(autoincrement())
+  company_id    Int
+  sale_id       Int
+  employee_id   Int
+  customer_id   Int?
+  total_amount  Decimal  @db.Decimal(12, 2)
+  refund_amount Decimal  @db.Decimal(12, 2)
+  reason        String?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  company  Company      @relation(fields: [company_id], references: [id])
+  sale     Sale         @relation(fields: [sale_id], references: [id])
+  employee Employee     @relation(fields: [employee_id], references: [id])
+  customer Customer?    @relation(fields: [customer_id], references: [id])
+  items    ReturnItem[]
+
+  @@index([company_id])
+  @@index([sale_id])
+  @@map("returns")
+}
+
+model ReturnItem {
+  id              Int     @id @default(autoincrement())
+  return_id       Int
+  sale_item_id    Int
+  new_product_id  Int?
+  used_product_id Int?
+  quantity        Int     @default(1)
+  unit_price      Decimal @db.Decimal(12, 2)
+
+  return      Return       @relation(fields: [return_id], references: [id])
+  saleItem    SaleItem     @relation(fields: [sale_item_id], references: [id])
+  newProduct  NewProduct?  @relation(fields: [new_product_id], references: [id])
+  usedProduct UsedProduct? @relation(fields: [used_product_id], references: [id])
+
+  @@map("return_items")
+}
+
+// ==================== TAKAS İŞLEMLERİ ====================
+
+model Trade {
+  id               Int      @id @default(autoincrement())
+  company_id       Int
+  employee_id      Int
+  customer_id      Int
+  sale_id          Int      @unique
+  purchase_id      Int      @unique
+  trade_in_value   Decimal  @db.Decimal(12, 2)
+  sale_total       Decimal  @db.Decimal(12, 2)
+  remaining_amount Decimal  @db.Decimal(12, 2)
+  paid_amount      Decimal  @db.Decimal(12, 2)
+  trade_id         String?  @unique
+  description      String?
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  company  Company  @relation(fields: [company_id], references: [id])
+  employee Employee @relation(fields: [employee_id], references: [id])
+  customer Customer @relation(fields: [customer_id], references: [id])
+  sale     Sale     @relation(fields: [sale_id], references: [id])
+  purchase Purchase @relation(fields: [purchase_id], references: [id])
+
+  @@index([company_id])
+  @@index([customer_id])
+  @@map("trades")
+}
+
+// ==================== FİNANS VE KOMİSYON ====================
+
+model CommissionRule {
+  id          Int            @id @default(autoincrement())
+  company_id  Int
+  employee_id Int?
+  name        String
+  min_profit  Decimal        @db.Decimal(12, 2)
+  type       CommissionType
+  value      Decimal        @db.Decimal(12, 2)
+  is_active  Boolean        @default(true)
+  created_at DateTime       @default(now())
+  updated_at DateTime       @updatedAt
+
+  company     Company      @relation(fields: [company_id], references: [id])
+  employee    Employee?    @relation(fields: [employee_id], references: [id])
+  commissions Commission[]
+
+  @@index([company_id, is_active])
+  @@index([employee_id])
+  @@map("commission_rules")
+}
+
+model Commission {
+  id            Int      @id @default(autoincrement())
+  employee_id   Int
+  sale_id       Int      @unique
+  rule_id       Int?
+  rule_snapshot Json?
+  amount        Decimal  @db.Decimal(12, 2)
+  created_at    DateTime @default(now())
+
+  employee Employee        @relation(fields: [employee_id], references: [id])
+  sale     Sale            @relation(fields: [sale_id], references: [id])
+  rule     CommissionRule? @relation(fields: [rule_id], references: [id])
+
+  @@index([employee_id])
+  @@map("commissions")
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+  company_id  Int
+  employee_id Int?
+  title       String
+  amount      Decimal  @db.Decimal(12, 2)
+  category    String   @default("GENEL")
+  description String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+  deleted_at  DateTime?
+
+  company  Company   @relation(fields: [company_id], references: [id])
+  employee Employee? @relation(fields: [employee_id], references: [id])
+
+  @@index([company_id, created_at])
+  @@map("expenses")
+}
+
+model CashRegister {
+  id         Int     @id @default(autoincrement())
+  company_id Int     @unique
+  balance    Decimal @default(0) @db.Decimal(12, 2)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  company      Company           @relation(fields: [company_id], references: [id])
+  transactions CashTransaction[]
+
+  @@map("cash_registers")
+}
+
+model CashTransaction {
+  id               Int               @id @default(autoincrement())
+  company_id       Int
+  cash_register_id Int
+  type             CashTransactionType
+  amount           Decimal              @db.Decimal(12, 2)
+  reference_id     Int?
+  description      String?
+  created_at       DateTime             @default(now())
+
+  company      Company      @relation(fields: [company_id], references: [id])
+  cashRegister CashRegister @relation(fields: [cash_register_id], references: [id])
+
+  @@index([company_id, created_at])
+  @@index([cash_register_id])
+  @@map("cash_transactions")
+}
+
+// ==================== CARİLER ====================
+
+model Customer {
+  id          Int       @id @default(autoincrement())
+  company_id  Int
+  name        String
+  phone       String
+  identity_no String?
+  balance     Decimal   @default(0) @db.Decimal(12, 2)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  deleted_at  DateTime?
+
+  company   Company    @relation(fields: [company_id], references: [id])
+  sales     Sale[]
+  purchases Purchase[]
+  returns   Return[]
+  trades    Trade[]
+
+  @@unique([company_id, phone])
+  @@index([company_id, name])
+  @@map("customers")
+}
+
+model Supplier {
+  id         Int       @id @default(autoincrement())
+  company_id Int
+  name       String
+  phone      String?
+  total_debt Decimal   @default(0) @db.Decimal(12, 2)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  deleted_at DateTime?
+
+  company   Company    @relation(fields: [company_id], references: [id])
+  purchases Purchase[]
+
+  @@index([company_id, name])
+  @@map("suppliers")
+}
+
+// ==================== DENETİM VE LOGLAMA ====================
+
+model AuditLog {
+  id          Int         @id @default(autoincrement())
+  company_id  Int
+  employee_id Int
+  action      AuditAction
+  entity      String
+  entity_id   Int?
+  old_value   Json?
+  new_value   Json?
+  created_at  DateTime     @default(now())
+
+  company  Company  @relation(fields: [company_id], references: [id])
+  employee Employee @relation(fields: [employee_id], references: [id])
+
+  @@index([company_id, created_at])
+  @@index([employee_id])
+  @@map("audit_logs")
+}
+
+model StockMovement {
+  id              Int          @id @default(autoincrement())
+  company_id      Int
+  new_product_id  Int?
+  used_product_id Int?
+  type            MovementType
+  quantity        Int
+  reason          String?
+  created_at      DateTime     @default(now())
+
+  company     Company      @relation(fields: [company_id], references: [id])
+  newProduct  NewProduct?  @relation(fields: [new_product_id], references: [id])
+  usedProduct UsedProduct? @relation(fields: [used_product_id], references: [id])
+
+  @@index([company_id, created_at])
+  @@index([new_product_id])
+  @@index([used_product_id])
+  @@map("stock_movements")
+}

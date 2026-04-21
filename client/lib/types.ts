@@ -1,0 +1,267 @@
+// ==================== PAGINATION ====================
+export interface PaginatedMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: PaginatedMeta;
+}
+
+// ==================== AUTH & COMPANY ====================
+export type Role = 'ADMIN' | 'MANAGER' | 'STAFF';
+export type EmployeeStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+
+export interface Employee {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  status: EmployeeStatus;
+  last_login_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// ==================== PRODUCTS ====================
+export interface NewProduct {
+  id: number;
+  company_id: number;
+  barcode: string | null;
+  brand: string;
+  model: string;
+  category: string | null;
+  quantity: number;
+  purchase_price: string;
+  selling_price: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type UsedStatus = 'IN_STOCK' | 'SOLD' | 'REPAIR' | 'RETURNED';
+
+export interface UsedProduct {
+  id: number;
+  company_id: number;
+  imei: string;
+  name: string;
+  specs: string | null;
+  battery_health: number | null;
+  condition: string | null;
+  status: UsedStatus;
+  purchase_price: string;
+  selling_price: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// ==================== CARİLER ====================
+export interface Customer {
+  id: number;
+  company_id: number;
+  name: string;
+  phone: string;
+  identity_no: string | null;
+  balance: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Supplier {
+  id: number;
+  company_id: number;
+  name: string;
+  phone: string | null;
+  total_debt: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// ==================== TİCARİ HAREKETLER ====================
+export interface SaleItem {
+  id: number;
+  sale_id: number;
+  new_product_id: number | null;
+  used_product_id: number | null;
+  quantity: number;
+  unit_price: string;
+  newProduct?: { brand: string; model: string; barcode?: string | null } | null;
+  usedProduct?: { name: string; imei: string } | null;
+}
+
+export interface Commission {
+  id: number;
+  employee_id: number;
+  sale_id: number;
+  rule_id: number | null;
+  rule_snapshot: Record<string, any> | null;
+  amount: string;
+  created_at: string;
+  rule?: { name: string } | null;
+}
+
+export interface Sale {
+  id: number;
+  company_id: number;
+  employee_id: number;
+  customer_id: number | null;
+  total_amount: string;
+  paid_amount: string;
+  profit: string;
+  trade_id: string | null;
+  created_at: string;
+  updated_at: string;
+  customer?: { name: string; phone?: string } | null;
+  employee?: { name: string } | null;
+  items?: SaleItem[];
+  commission?: Commission | null;
+}
+
+export interface PurchaseItem {
+  id: number;
+  purchase_id: number;
+  new_product_id: number | null;
+  used_product_id: number | null;
+  quantity: number;
+  unit_cost: string;
+  newProduct?: { brand: string; model: string; barcode?: string | null } | null;
+  usedProduct?: { name: string; imei: string } | null;
+}
+
+export interface Purchase {
+  id: number;
+  company_id: number;
+  employee_id: number;
+  supplier_id: number | null;
+  customer_id: number | null;
+  total_amount: string;
+  paid_amount: string;
+  trade_id: string | null;
+  created_at: string;
+  updated_at: string;
+  supplier?: { name: string } | null;
+  customer?: { name: string } | null;
+  employee?: { name: string } | null;
+  items?: PurchaseItem[];
+}
+
+export interface ReturnItem {
+  id: number;
+  return_id: number;
+  sale_item_id: number;
+  new_product_id: number | null;
+  used_product_id: number | null;
+  quantity: number;
+  unit_price: string;
+  newProduct?: { brand: string; model: string; barcode?: string | null } | null;
+  usedProduct?: { name: string; imei: string } | null;
+}
+
+export interface Return {
+  id: number;
+  company_id: number;
+  sale_id: number;
+  employee_id: number;
+  customer_id: number | null;
+  total_amount: string;
+  refund_amount: string;
+  reason: string | null;
+  created_at: string;
+  updated_at: string;
+  customer?: { name: string; phone?: string } | null;
+  employee?: { name: string } | null;
+  sale?: { id: number; trade_id: string | null } | null;
+  items?: ReturnItem[];
+}
+
+export interface Trade {
+  id: number;
+  company_id: number;
+  employee_id: number;
+  customer_id: number;
+  sale_id: number;
+  purchase_id: number;
+  trade_in_value: string;
+  sale_total: string;
+  remaining_amount: string;
+  paid_amount: string;
+  trade_id: string | null;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+  customer?: { name: string; phone?: string } | null;
+  employee?: { name: string } | null;
+  sale?: {
+    id: number;
+    total_amount: string;
+    items?: SaleItem[];
+  } | null;
+  purchase?: {
+    id: number;
+    total_amount: string;
+    items?: Array<{ usedProduct?: { name: string; imei: string } | null }>;
+  } | null;
+}
+
+// ==================== KOMİSYON ====================
+export type CommissionType = 'PERCENTAGE' | 'STATIC';
+
+export interface CommissionRule {
+  id: number;
+  company_id: number;
+  employee_id: number | null;
+  name: string;
+  min_profit: string;
+  type: CommissionType;
+  value: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+// ==================== DENETİM ====================
+export type AuditAction =
+  | 'LOGIN'
+  | 'LOGOUT'
+  | 'REGISTER'
+  | 'EMPLOYEE_CREATE'
+  | 'EMPLOYEE_UPDATE'
+  | 'EMPLOYEE_DELETE'
+  | 'SALE_CREATE'
+  | 'SALE_UPDATE'
+  | 'SALE_DELETE'
+  | 'PURCHASE_CREATE'
+  | 'EXPENSE_CREATE'
+  | 'PRICE_UPDATE'
+  | 'STOCK_ADJUSTMENT';
+
+export interface AuditLog {
+  id: number;
+  company_id: number;
+  employee_id: number;
+  action: AuditAction;
+  entity: string;
+  entity_id: number | null;
+  old_value: Record<string, any> | null;
+  new_value: Record<string, any> | null;
+  created_at: string;
+  employee?: { name: string; role: Role } | null;
+}
+
+// ==================== RAPORLAR ====================
+export interface DashboardSummary {
+  todaySales: string;
+  totalStock: number;
+  pendingReceivables: string;
+  todayCommission: string;
+  recentTransactions?: {
+    title: string;
+    meta: string;
+    amount: string;
+    time: string;
+    positive: boolean;
+  }[];
+}
