@@ -14,11 +14,17 @@ enum Role {
   STAFF
 }
 
-enum UsedStatus {
+enum DeviceStatus {
   IN_STOCK
   SOLD
   REPAIR
   RETURNED
+}
+
+enum DeviceCondition {
+  NEW
+  USED
+  DISPLAY
 }
 
 enum CommissionType {
@@ -80,8 +86,8 @@ model Company {
   deleted_at DateTime?
 
   employees        Employee[]
-  newProducts      NewProduct[]
-  usedProducts     UsedProduct[]
+  bulkProducts     BulkProduct[]
+  singleDevices    SingleDevice[]
   customers        Customer[]
   suppliers        Supplier[]
   sales            Sale[]
@@ -142,7 +148,7 @@ model RefreshToken {
 
 // ==================== STOK YÖNETİMİ ====================
 
-model NewProduct {
+model BulkProduct {
   id             Int       @id @default(autoincrement())
   company_id     Int
   barcode        String?
@@ -165,24 +171,23 @@ model NewProduct {
   @@unique([company_id, barcode])
   @@index([company_id, brand, model])
   @@index([company_id, category])
-  @@map("new_products")
+  @@map("bulk_products")
 }
 
-model UsedProduct {
-  id             Int        @id @default(autoincrement())
-  company_id     Int
-  imei           String
-  name           String
-  specs          String?
-  battery_health Int?
-  condition      String?
-  condition_note String?    @db.Text
-  status         UsedStatus @default(IN_STOCK)
-  purchase_price Decimal    @db.Decimal(12, 2)
-  selling_price  Decimal    @db.Decimal(12, 2)
-  created_at     DateTime   @default(now())
-  updated_at     DateTime   @updatedAt
-  deleted_at     DateTime?
+model SingleDevice {
+  id               Int             @id @default(autoincrement())
+  company_id       Int
+  imei             String?
+  name             String
+  specs            String?
+  battery_health   Int?
+  device_condition DeviceCondition @default(USED)
+  condition_note   String?         @db.Text
+  status           DeviceStatus    @default(IN_STOCK)
+  purchase_price   Decimal         @db.Decimal(12, 2)
+  created_at       DateTime        @default(now())
+  updated_at       DateTime        @updatedAt
+  deleted_at       DateTime?
 
   company        Company         @relation(fields: [company_id], references: [id])
   saleItems      SaleItem[]
@@ -193,7 +198,7 @@ model UsedProduct {
   @@unique([company_id, imei])
   @@index([company_id, status])
   @@index([company_id, imei])
-  @@map("used_products")
+  @@map("single_devices")
 }
 
 // ==================== TİCARİ HAREKETLER ====================
@@ -206,13 +211,16 @@ model Sale {
   total_amount Decimal  @db.Decimal(12, 2)
   paid_amount  Decimal  @db.Decimal(12, 2)
   profit       Decimal  @db.Decimal(12, 2)
-  trade_id     String?  @unique
+  trade_id        String?  @unique
+  supplier_id     Int?
+  supplier_amount Decimal? @db.Decimal(12, 2)
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 
   company    Company     @relation(fields: [company_id], references: [id])
   employee   Employee    @relation(fields: [employee_id], references: [id])
   customer   Customer?   @relation(fields: [customer_id], references: [id])
+  supplier   Supplier?   @relation(fields: [supplier_id], references: [id])
   items      SaleItem[]
   commission Commission?
   returns    Return[]
@@ -250,33 +258,33 @@ model Purchase {
 }
 
 model SaleItem {
-  id              Int     @id @default(autoincrement())
-  sale_id         Int
-  new_product_id  Int?
-  used_product_id Int?
-  quantity        Int     @default(1)
-  unit_price      Decimal @db.Decimal(12, 2)
+  id               Int     @id @default(autoincrement())
+  sale_id          Int
+  bulk_product_id  Int?
+  single_device_id Int?
+  quantity         Int     @default(1)
+  unit_price       Decimal @db.Decimal(12, 2)
 
-  sale        Sale         @relation(fields: [sale_id], references: [id])
-  newProduct  NewProduct?  @relation(fields: [new_product_id], references: [id])
-  usedProduct UsedProduct? @relation(fields: [used_product_id], references: [id])
-  returnItems ReturnItem[]
+  sale         Sale          @relation(fields: [sale_id], references: [id])
+  bulkProduct  BulkProduct?  @relation(fields: [bulk_product_id], references: [id])
+  singleDevice SingleDevice? @relation(fields: [single_device_id], references: [id])
+  returnItems  ReturnItem[]
 
   @@index([sale_id])
   @@map("sale_items")
 }
 
 model PurchaseItem {
-  id              Int     @id @default(autoincrement())
-  purchase_id     Int
-  new_product_id  Int?
-  used_product_id Int?
-  quantity        Int     @default(1)
-  unit_cost       Decimal @db.Decimal(12, 2)
+  id               Int     @id @default(autoincrement())
+  purchase_id      Int
+  bulk_product_id  Int?
+  single_device_id Int?
+  quantity         Int     @default(1)
+  unit_cost        Decimal @db.Decimal(12, 2)
 
-  purchase    Purchase     @relation(fields: [purchase_id], references: [id])
-  newProduct  NewProduct?  @relation(fields: [new_product_id], references: [id])
-  usedProduct UsedProduct? @relation(fields: [used_product_id], references: [id])
+  purchase     Purchase      @relation(fields: [purchase_id], references: [id])
+  bulkProduct  BulkProduct?  @relation(fields: [bulk_product_id], references: [id])
+  singleDevice SingleDevice? @relation(fields: [single_device_id], references: [id])
 
   @@index([purchase_id])
   @@map("purchase_items")
@@ -308,18 +316,18 @@ model Return {
 }
 
 model ReturnItem {
-  id              Int     @id @default(autoincrement())
-  return_id       Int
-  sale_item_id    Int
-  new_product_id  Int?
-  used_product_id Int?
-  quantity        Int     @default(1)
-  unit_price      Decimal @db.Decimal(12, 2)
+  id               Int     @id @default(autoincrement())
+  return_id        Int
+  sale_item_id     Int
+  bulk_product_id  Int?
+  single_device_id Int?
+  quantity         Int     @default(1)
+  unit_price       Decimal @db.Decimal(12, 2)
 
-  return      Return       @relation(fields: [return_id], references: [id])
-  saleItem    SaleItem     @relation(fields: [sale_item_id], references: [id])
-  newProduct  NewProduct?  @relation(fields: [new_product_id], references: [id])
-  usedProduct UsedProduct? @relation(fields: [used_product_id], references: [id])
+  return       Return        @relation(fields: [return_id], references: [id])
+  saleItem     SaleItem      @relation(fields: [sale_item_id], references: [id])
+  bulkProduct  BulkProduct?  @relation(fields: [bulk_product_id], references: [id])
+  singleDevice SingleDevice? @relation(fields: [single_device_id], references: [id])
 
   @@map("return_items")
 }
@@ -479,6 +487,7 @@ model Supplier {
 
   company   Company    @relation(fields: [company_id], references: [id])
   purchases Purchase[]
+  sales     Sale[]
 
   @@index([company_id, name])
   @@map("suppliers")
@@ -506,21 +515,21 @@ model AuditLog {
 }
 
 model StockMovement {
-  id              Int          @id @default(autoincrement())
-  company_id      Int
-  new_product_id  Int?
-  used_product_id Int?
-  type            MovementType
-  quantity        Int
-  reason          String?
-  created_at      DateTime     @default(now())
+  id               Int          @id @default(autoincrement())
+  company_id       Int
+  bulk_product_id  Int?
+  single_device_id Int?
+  type             MovementType
+  quantity         Int
+  reason           String?
+  created_at       DateTime     @default(now())
 
-  company     Company      @relation(fields: [company_id], references: [id])
-  newProduct  NewProduct?  @relation(fields: [new_product_id], references: [id])
-  usedProduct UsedProduct? @relation(fields: [used_product_id], references: [id])
+  company      Company       @relation(fields: [company_id], references: [id])
+  bulkProduct  BulkProduct?  @relation(fields: [bulk_product_id], references: [id])
+  singleDevice SingleDevice? @relation(fields: [single_device_id], references: [id])
 
   @@index([company_id, created_at])
-  @@index([new_product_id])
-  @@index([used_product_id])
+  @@index([bulk_product_id])
+  @@index([single_device_id])
   @@map("stock_movements")
 }

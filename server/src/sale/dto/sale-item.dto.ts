@@ -6,16 +6,16 @@ export class SaleItemDto {
   @ApiProperty({ example: 1, required: false })
   @IsOptional()
   @IsNumber()
-  @ValidateIf((o) => !o.used_product_id)
+  @ValidateIf((o) => !o.single_device_id)
   @Type(() => Number)
-  new_product_id?: number;
+  bulk_product_id?: number;
 
   @ApiProperty({ example: 5, required: false })
   @IsOptional()
   @IsNumber()
-  @ValidateIf((o) => !o.new_product_id)
+  @ValidateIf((o) => !o.bulk_product_id)
   @Type(() => Number)
-  used_product_id?: number;
+  single_device_id?: number;
 
   @ApiProperty({ example: 1, default: 1 })
   @IsNumber()

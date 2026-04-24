@@ -445,7 +445,7 @@ function SaleDetailModal({ sale, onClose, onReturn }: { sale: Sale; onClose: () 
             <div className="rounded-xl border border-border/60 divide-y divide-border/40">
               {sale.items?.map((item, i) => (
                 <div key={i} className="flex justify-between p-3 text-sm">
-                  <span>{item.newProduct ? `${item.newProduct.brand} ${item.newProduct.model}` : item.usedProduct?.name ?? '—'} {item.quantity > 1 ? `×${item.quantity}` : ''}</span>
+                  <span>{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'} {item.quantity > 1 ? `×${item.quantity}` : ''}</span>
                   <span className="font-semibold">{fmt(Number(item.unit_price) * item.quantity)}</span>
                 </div>
               ))}
@@ -490,19 +490,19 @@ function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClos
                 <div key={i} className="flex flex-col p-3 text-sm">
                   <div className="flex justify-between font-medium">
                     <span>
-                      {item.newProduct ? `${item.newProduct.brand} ${item.newProduct.model}` : item.usedProduct?.name ?? '—'}
+                      {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
                       {item.quantity > 1 ? ` ×${item.quantity}` : ''}
                     </span>
                     <span>{fmt(Number(item.unit_cost) * item.quantity)}</span>
                   </div>
-                  {item.usedProduct && (
+                  {item.singleDevice && (
                     <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
-                      <span>IMEI: {item.usedProduct.imei}</span>
+                      <span>IMEI: {item.singleDevice.imei}</span>
                     </div>
                   )}
-                  {item.newProduct?.barcode && (
+                  {item.bulkProduct?.barcode && (
                     <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
-                      <span>Barkod: {item.newProduct.barcode}</span>
+                      <span>Barkod: {item.bulkProduct.barcode}</span>
                     </div>
                   )}
                 </div>
@@ -634,7 +634,7 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
                         onClick={() => toggleItem(item.id, item.quantity)}>
                         <div className="flex items-center gap-2">
                           <div className={cn('h-4 w-4 rounded border-2 transition-colors', isSelected ? 'bg-primary border-primary' : 'border-border')} />
-                          <span>{item.newProduct ? `${item.newProduct.brand} ${item.newProduct.model}` : item.usedProduct?.name ?? '—'}</span>
+                          <span>{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}</span>
                           <span className="text-muted-foreground">×{item.quantity}</span>
                         </div>
                         <span className="font-semibold">{fmt(Number(item.unit_price) * item.quantity)}</span>

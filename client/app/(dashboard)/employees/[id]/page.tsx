@@ -92,9 +92,9 @@ export default function EmployeeDetailPage() {
         <div className="text-sm text-muted-foreground">
           {(row.items ?? []).slice(0, 1).map((item, i) => (
             <span key={i}>
-              {item.newProduct
-                ? `${item.newProduct.brand} ${item.newProduct.model}`
-                : item.usedProduct?.name ?? '—'}
+              {item.bulkProduct
+                ? `${item.bulkProduct.brand} ${item.bulkProduct.model}`
+                : item.singleDevice?.name ?? '—'}
             </span>
           ))}
           {(row.items?.length ?? 0) > 1 && <span> +{row.items!.length - 1} daha</span>}

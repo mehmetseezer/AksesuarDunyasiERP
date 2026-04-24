@@ -4,18 +4,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateUsedProductDto } from './dto/create-used-product.dto';
-import { UpdateUsedProductDto } from './dto/update-used-product.dto';
-import { MovementType, UsedStatus } from '@prisma/client';
+import { CreateSingleDeviceDto } from './dto/create-single-device.dto';
+import { UpdateSingleDeviceDto } from './dto/update-single-device.dto';
+import { MovementType, DeviceStatus } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { PaginatedResult } from '../../common/interfaces/pagination.interface';
 
 @Injectable()
-export class UsedProductService {
+export class SingleDeviceService {
   constructor(private prisma: PrismaService) {}
 
-  async create(companyId: number, dto: CreateUsedProductDto) {
-    const existing = await this.prisma.usedProduct.findUnique({
+  async create(companyId: number, dto: CreateSingleDeviceDto) {
+    const existing = await this.prisma.singleDevice.findUnique({
       where: {
         company_id_imei: {
           company_id: companyId,
@@ -28,18 +28,18 @@ export class UsedProductService {
       throw new ConflictException('Bu IMEI numarası zaten sistemde kayıtlı');
     }
 
-    const product = await this.prisma.usedProduct.create({
+    const product = await this.prisma.singleDevice.create({
       data: {
-        company_id: companyId,
         ...dto,
+        company: { connect: { id: companyId } },
       },
-    });
+    } as any);
 
-    if (product.status === UsedStatus.IN_STOCK) {
+    if (product.status === DeviceStatus.IN_STOCK) {
       await this.prisma.stockMovement.create({
         data: {
           company_id: companyId,
-          used_product_id: product.id,
+          single_device_id: product.id,
           type: MovementType.IN,
           quantity: 1,
           reason: 'Ürün stoğa eklendi',
@@ -58,7 +58,7 @@ export class UsedProductService {
     const skip = (page - 1) * limit;
 
     const [data, total] = await Promise.all([
-      this.prisma.usedProduct.findMany({
+      this.prisma.singleDevice.findMany({
         where: {
           company_id: companyId,
           deleted_at: null,
@@ -67,7 +67,7 @@ export class UsedProductService {
         skip,
         take: limit,
       }),
-      this.prisma.usedProduct.count({
+      this.prisma.singleDevice.count({
         where: {
           company_id: companyId,
           deleted_at: null,
@@ -88,14 +88,14 @@ export class UsedProductService {
 
   async findByStatus(
     companyId: number,
-    status: UsedStatus,
+    status: DeviceStatus,
     pagination: PaginationDto,
   ): Promise<PaginatedResult<any>> {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
     const [data, total] = await Promise.all([
-      this.prisma.usedProduct.findMany({
+      this.prisma.singleDevice.findMany({
         where: {
           company_id: companyId,
           status,
@@ -105,7 +105,7 @@ export class UsedProductService {
         skip,
         take: limit,
       }),
-      this.prisma.usedProduct.count({
+      this.prisma.singleDevice.count({
         where: {
           company_id: companyId,
           status,
@@ -126,7 +126,7 @@ export class UsedProductService {
   }
 
   async findOne(companyId: number, id: number) {
-    const product = await this.prisma.usedProduct.findFirst({
+    const product = await this.prisma.singleDevice.findFirst({
       where: {
         id,
         company_id: companyId,
@@ -147,8 +147,8 @@ export class UsedProductService {
     return product;
   }
 
-  async update(companyId: number, id: number, dto: UpdateUsedProductDto) {
-    const product = await this.prisma.usedProduct.findFirst({
+  async update(companyId: number, id: number, dto: UpdateSingleDeviceDto) {
+    const product = await this.prisma.singleDevice.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
 
@@ -157,7 +157,7 @@ export class UsedProductService {
     }
 
     if (dto.imei && dto.imei !== product.imei) {
-      const existing = await this.prisma.usedProduct.findUnique({
+      const existing = await this.prisma.singleDevice.findUnique({
         where: {
           company_id_imei: {
             company_id: companyId,
@@ -173,7 +173,7 @@ export class UsedProductService {
     const oldStatus = product.status;
     const newStatus = dto.status !== undefined ? dto.status : oldStatus;
 
-    const updated = await this.prisma.usedProduct.update({
+    const updated = await this.prisma.singleDevice.update({
       where: { id },
       data: dto,
     });
@@ -182,10 +182,10 @@ export class UsedProductService {
       let movementType: MovementType | null = null;
       let reason = '';
 
-      if (newStatus === UsedStatus.IN_STOCK && oldStatus !== UsedStatus.IN_STOCK) {
+      if (newStatus === DeviceStatus.IN_STOCK && oldStatus !== DeviceStatus.IN_STOCK) {
         movementType = MovementType.IN;
         reason = 'Ürün stoğa geri alındı';
-      } else if (newStatus !== UsedStatus.IN_STOCK && oldStatus === UsedStatus.IN_STOCK) {
+      } else if (newStatus !== DeviceStatus.IN_STOCK && oldStatus === DeviceStatus.IN_STOCK) {
         movementType = MovementType.OUT;
         reason = `Ürün durumu değişti: ${newStatus}`;
       }
@@ -194,7 +194,7 @@ export class UsedProductService {
         await this.prisma.stockMovement.create({
           data: {
             company_id: companyId,
-            used_product_id: id,
+            single_device_id: id,
             type: movementType,
             quantity: 1,
             reason,
@@ -207,7 +207,7 @@ export class UsedProductService {
   }
 
   async remove(companyId: number, id: number) {
-    const product = await this.prisma.usedProduct.findFirst({
+    const product = await this.prisma.singleDevice.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
 
@@ -215,7 +215,7 @@ export class UsedProductService {
       throw new NotFoundException('Ürün bulunamadı');
     }
 
-    return this.prisma.usedProduct.update({
+    return this.prisma.singleDevice.update({
       where: { id },
       data: { deleted_at: new Date() },
     });

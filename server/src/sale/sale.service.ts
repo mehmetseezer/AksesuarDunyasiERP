@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSaleDto } from './dto/create-sale.dto';
-import { MovementType, UsedStatus, AuditAction, CashTransactionType } from '@prisma/client';
+import { MovementType, DeviceStatus, AuditAction, CashTransactionType } from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResult } from '../common/interfaces/pagination.interface';
@@ -28,42 +28,42 @@ export class SaleService {
     }
 
     // 2. Ürünleri gruplandır
-    const newProductIds = dto.items
-      .filter(item => item.new_product_id)
-      .map(item => item.new_product_id);
-    const usedProductIds = dto.items
-      .filter(item => item.used_product_id)
-      .map(item => item.used_product_id);
+    const bulkProductIds = dto.items
+      .filter(item => item.bulk_product_id)
+      .map(item => item.bulk_product_id);
+    const singleDeviceIds = dto.items
+      .filter(item => item.single_device_id)
+      .map(item => item.single_device_id);
 
     // 3. Veritabanından ürünleri çek
-    const [newProducts, usedProducts] = await Promise.all([
-      newProductIds.length > 0
-        ? this.prisma.newProduct.findMany({
-            where: { id: { in: newProductIds }, company_id: companyId, deleted_at: null },
+    const [bulkProducts, singleDevices] = await Promise.all([
+      bulkProductIds.length > 0
+        ? this.prisma.bulkProduct.findMany({
+            where: { id: { in: bulkProductIds }, company_id: companyId, deleted_at: null },
           })
         : [],
-      usedProductIds.length > 0
-        ? this.prisma.usedProduct.findMany({
-            where: { id: { in: usedProductIds }, company_id: companyId, deleted_at: null },
+      singleDeviceIds.length > 0
+        ? this.prisma.singleDevice.findMany({
+            where: { id: { in: singleDeviceIds }, company_id: companyId, deleted_at: null },
           })
         : [],
     ]);
 
-    if (newProducts.length !== newProductIds.length || usedProducts.length !== usedProductIds.length) {
+    if (bulkProducts.length !== bulkProductIds.length || singleDevices.length !== singleDeviceIds.length) {
       throw new NotFoundException('Bazı ürünler bulunamadı');
     }
 
     // 4. Stok kontrolü, toplam tutar ve maliyet hesapla
     let totalAmount = 0;
     let totalCost = 0;
-    const newProductUpdates: { id: number; newQuantity: number }[] = [];
-    const usedProductUpdates: { id: number; newStatus: UsedStatus }[] = [];
+    const bulkProductUpdates: { id: number; newQuantity: number }[] = [];
+    const singleDeviceUpdates: { id: number; newStatus: DeviceStatus }[] = [];
 
     for (const item of dto.items) {
       let cost = 0;
 
-      if (item.new_product_id) {
-        const product = newProducts.find(p => p.id === item.new_product_id);
+      if (item.bulk_product_id) {
+        const product = bulkProducts.find(p => p.id === item.bulk_product_id);
         if (!product) continue;
 
         if (product.quantity < item.quantity) {
@@ -73,24 +73,24 @@ export class SaleService {
         }
 
         cost = Number(product.purchase_price) * item.quantity;
-        newProductUpdates.push({
+        bulkProductUpdates.push({
           id: product.id,
           newQuantity: product.quantity - item.quantity,
         });
-      } else if (item.used_product_id) {
-        const product = usedProducts.find(p => p.id === item.used_product_id);
+      } else if (item.single_device_id) {
+        const product = singleDevices.find(p => p.id === item.single_device_id);
         if (!product) continue;
 
-        if (product.status !== UsedStatus.IN_STOCK) {
+        if (product.status !== DeviceStatus.IN_STOCK) {
           throw new BadRequestException(
             `${product.name} (IMEI: ${product.imei}) şu anda stokta değil (Durum: ${product.status})`,
           );
         }
 
         cost = Number(product.purchase_price);
-        usedProductUpdates.push({
+        singleDeviceUpdates.push({
           id: product.id,
-          newStatus: UsedStatus.SOLD,
+          newStatus: DeviceStatus.SOLD,
         });
       }
 
@@ -107,6 +107,8 @@ export class SaleService {
           company_id: companyId,
           employee_id: targetEmployeeId,
           customer_id: dto.customer_id,
+          supplier_id: dto.supplier_id,
+          supplier_amount: dto.supplier_amount,
           total_amount: totalAmount,
           paid_amount: dto.paid_amount,
           profit: profit,
@@ -118,16 +120,16 @@ export class SaleService {
         await tx.saleItem.create({
           data: {
             sale_id: sale.id,
-            new_product_id: item.new_product_id,
-            used_product_id: item.used_product_id,
+            bulk_product_id: item.bulk_product_id,
+            single_device_id: item.single_device_id,
             quantity: item.quantity,
             unit_price: item.unit_price,
           },
         });
       }
 
-      for (const update of newProductUpdates) {
-        const product = await tx.newProduct.update({
+      for (const update of bulkProductUpdates) {
+        const product = await tx.bulkProduct.update({
           where: { id: update.id },
           data: { quantity: update.newQuantity },
         });
@@ -135,7 +137,7 @@ export class SaleService {
         await tx.stockMovement.create({
           data: {
             company_id: companyId,
-            new_product_id: update.id,
+            bulk_product_id: update.id,
             type: MovementType.OUT,
             quantity: product.quantity - update.newQuantity,
             reason: `Satış #${sale.id}`,
@@ -143,8 +145,8 @@ export class SaleService {
         });
       }
 
-      for (const update of usedProductUpdates) {
-        await tx.usedProduct.update({
+      for (const update of singleDeviceUpdates) {
+        await tx.singleDevice.update({
           where: { id: update.id },
           data: { status: update.newStatus },
         });
@@ -152,7 +154,7 @@ export class SaleService {
         await tx.stockMovement.create({
           data: {
             company_id: companyId,
-            used_product_id: update.id,
+            single_device_id: update.id,
             type: MovementType.OUT,
             quantity: 1,
             reason: `Satış #${sale.id}`,
@@ -178,17 +180,40 @@ export class SaleService {
         where: { id: cashRegister.id },
         data: { balance: { increment: dto.paid_amount } },
       });
-
       await tx.cashTransaction.create({
         data: {
           company_id: companyId,
           cash_register_id: cashRegister.id,
-          type: CashTransactionType.SALE_INCOME, // ✅ enum kullanıldı
+          type: CashTransactionType.SALE_INCOME,
           amount: dto.paid_amount,
           reference_id: sale.id,
           description: `Satış #${sale.id}`,
         },
       });
+
+      // 7. Tedarikçiye aktarım (Redirection)
+      if (dto.supplier_id && dto.supplier_amount && dto.supplier_amount > 0) {
+        await tx.supplier.update({
+          where: { id: dto.supplier_id },
+          data: { total_debt: { decrement: dto.supplier_amount } },
+        });
+
+        await tx.cashRegister.update({
+          where: { id: cashRegister.id },
+          data: { balance: { decrement: dto.supplier_amount } },
+        });
+
+        await tx.cashTransaction.create({
+          data: {
+            company_id: companyId,
+            cash_register_id: cashRegister.id,
+            type: CashTransactionType.SUPPLIER_PAYMENT,
+            amount: dto.supplier_amount,
+            reference_id: sale.id,
+            description: `Tedarikçiye Aktarım (Satış #${sale.id})`,
+          },
+        });
+      }
 
       const rule = await tx.commissionRule.findFirst({
         where: { company_id: companyId, employee_id: targetEmployeeId, is_active: true },
@@ -263,8 +288,8 @@ export class SaleService {
           employee: { select: { name: true } },
           items: {
             include: {
-              newProduct: { select: { brand: true, model: true } },
-              usedProduct: { select: { name: true, imei: true } },
+              bulkProduct: { select: { brand: true, model: true } },
+              singleDevice: { select: { name: true, imei: true } },
             },
           },
           commission: true,
@@ -295,8 +320,8 @@ export class SaleService {
         employee: { select: { name: true } },
         items: {
           include: {
-            newProduct: { select: { brand: true, model: true, barcode: true } },
-            usedProduct: { select: { name: true, imei: true } },
+            bulkProduct: { select: { brand: true, model: true, barcode: true } },
+            singleDevice: { select: { name: true, imei: true } },
           },
         },
         commission: {

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateReturnDto } from './dto/create-return.dto';
-import { MovementType, UsedStatus, CashTransactionType } from '@prisma/client';
+import { MovementType, DeviceStatus, CashTransactionType } from '@prisma/client';
 
 @Injectable()
 export class ReturnService {
@@ -18,8 +18,8 @@ export class ReturnService {
       include: {
         items: {
           include: {
-            newProduct: true,
-            usedProduct: true,
+            bulkProduct: true,
+            singleDevice: true,
           },
         },
         customer: true,
@@ -37,8 +37,8 @@ export class ReturnService {
       quantity: number;
       unitPrice: number;
       cost: number;
-      newProductId?: number;
-      usedProductId?: number;
+      bulkProductId?: number;
+      singleDeviceId?: number;
     }> = [];
 
     for (const item of dto.items) {
@@ -59,10 +59,10 @@ export class ReturnService {
       totalReturnAmount += unitPrice * item.quantity;
 
       let cost = 0;
-      if (saleItem.new_product_id && saleItem.newProduct) {
-        cost = Number(saleItem.newProduct.purchase_price);
-      } else if (saleItem.used_product_id && saleItem.usedProduct) {
-        cost = Number(saleItem.usedProduct.purchase_price);
+      if (saleItem.bulk_product_id && saleItem.bulkProduct) {
+        cost = Number(saleItem.bulkProduct.purchase_price);
+      } else if (saleItem.single_device_id && saleItem.singleDevice) {
+        cost = Number(saleItem.singleDevice.purchase_price);
       }
 
       returnItemsData.push({
@@ -70,8 +70,8 @@ export class ReturnService {
         quantity: item.quantity,
         unitPrice,
         cost,
-        newProductId: saleItem.new_product_id ?? undefined,
-        usedProductId: saleItem.used_product_id ?? undefined,
+        bulkProductId: saleItem.bulk_product_id ?? undefined,
+        singleDeviceId: saleItem.single_device_id ?? undefined,
       });
     }
 
@@ -170,39 +170,39 @@ export class ReturnService {
           data: {
             return_id: returnRecord.id,
             sale_item_id: data.saleItemId,
-            new_product_id: data.newProductId,
-            used_product_id: data.usedProductId,
+            bulk_product_id: data.bulkProductId,
+            single_device_id: data.singleDeviceId,
             quantity: data.quantity,
             unit_price: data.unitPrice,
           },
         });
 
         // Stok güncellemeleri
-        if (data.newProductId) {
-          await tx.newProduct.update({
-            where: { id: data.newProductId },
+        if (data.bulkProductId) {
+          await tx.bulkProduct.update({
+            where: { id: data.bulkProductId },
             data: { quantity: { increment: data.quantity } },
           });
 
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
-              new_product_id: data.newProductId,
+              bulk_product_id: data.bulkProductId,
               type: MovementType.IN,
               quantity: data.quantity,
               reason: `İade #${returnRecord.id} - Satış #${sale.id}`,
             },
           });
-        } else if (data.usedProductId) {
-          await tx.usedProduct.update({
-            where: { id: data.usedProductId },
-            data: { status: UsedStatus.IN_STOCK },
+        } else if (data.singleDeviceId) {
+          await tx.singleDevice.update({
+            where: { id: data.singleDeviceId },
+            data: { status: DeviceStatus.IN_STOCK },
           });
 
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
-              used_product_id: data.usedProductId,
+              single_device_id: data.singleDeviceId,
               type: MovementType.IN,
               quantity: 1,
               reason: `İade #${returnRecord.id} - Satış #${sale.id}`,
@@ -267,8 +267,8 @@ export class ReturnService {
           sale: { select: { id: true, trade_id: true } },
           items: {
             include: {
-              newProduct: { select: { brand: true, model: true } },
-              usedProduct: { select: { name: true, imei: true } },
+              bulkProduct: { select: { brand: true, model: true } },
+              singleDevice: { select: { name: true, imei: true } },
             },
           },
         },
@@ -291,8 +291,8 @@ export class ReturnService {
         sale: { select: { id: true, trade_id: true, total_amount: true } },
         items: {
           include: {
-            newProduct: { select: { brand: true, model: true, barcode: true } },
-            usedProduct: { select: { name: true, imei: true } },
+            bulkProduct: { select: { brand: true, model: true, barcode: true } },
+            singleDevice: { select: { name: true, imei: true } },
           },
         },
       },

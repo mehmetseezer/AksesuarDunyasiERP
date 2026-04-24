@@ -442,8 +442,8 @@ export class EmployeeService {
           customer: { select: { name: true } },
           items: {
             include: {
-              newProduct: { select: { brand: true, model: true } },
-              usedProduct: { select: { name: true } },
+              bulkProduct: { select: { brand: true, model: true } },
+              singleDevice: { select: { name: true } },
             }
           }
         }

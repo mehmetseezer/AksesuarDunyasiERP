@@ -2,7 +2,7 @@ import { IsString, IsOptional, IsNumber, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 
-export class CreateNewProductDto {
+export class CreateBulkProductDto {
   @ApiPropertyOptional({ example: '8681234567890' })
   @IsOptional()
   @IsString()

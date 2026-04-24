@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
-import { MovementType, UsedStatus, AuditAction, CashTransactionType } from '@prisma/client';
+import { MovementType, DeviceStatus, AuditAction, CashTransactionType } from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResult } from '../common/interfaces/pagination.interface';
@@ -16,13 +16,13 @@ export class PurchaseService {
 
   async create(companyId: number, employeeId: number, dto: CreatePurchaseDto) {
     // ---------- 1. İş Kuralı Validasyonları ----------
-    const hasNewProduct = dto.items.some((item) => !!item.new_product_id);
-    const hasUsedProduct = dto.items.some(
-      (item) => !!item.used_product_id || !!item.used_product_imei,
+    const hasBulkProduct = dto.items.some((item) => !!item.bulk_product_id);
+    const hasSingleDevice = dto.items.some(
+      (item) => !!item.single_device_id || !!item.single_device_imei,
     );
 
     // Sıfır ürün varsa tedarikçi zorunlu, müşteri olamaz
-    if (hasNewProduct) {
+    if (hasBulkProduct) {
       if (!dto.supplier_id) {
         throw new BadRequestException(
           'Sıfır ürün alımlarında tedarikçi (supplier_id) zorunludur',
@@ -86,66 +86,64 @@ export class PurchaseService {
 
       // b. Alım kalemleri ve Ürün oluşturma/güncelleme
       for (const item of dto.items) {
-        let finalUsedProductId = item.used_product_id;
+        let finalSingleDeviceId = item.single_device_id;
 
         // Yeni ikinci el ürün ise önce ürünü oluştur
-        if (!finalUsedProductId && item.used_product_imei) {
-          const created = await tx.usedProduct.create({
+        if (!finalSingleDeviceId && item.single_device_imei) {
+          const created = await tx.singleDevice.create({
             data: {
               company_id: companyId,
-              imei: item.used_product_imei,
+              imei: item.single_device_imei,
               name: item.name || 'İsimsiz Cihaz',
               specs: item.specs,
-              condition: item.condition,
+              device_condition: item.device_condition,
               condition_note: item.condition_note,
               purchase_price: item.unit_cost,
-              selling_price: item.selling_price || item.unit_cost, // Belirtilmemişse alış fiyatı olsun
               battery_health: item.battery_health || null,
-              status: UsedStatus.IN_STOCK,
-            },
+              status: DeviceStatus.IN_STOCK,
+            } as any,
           });
-          finalUsedProductId = created.id;
+          finalSingleDeviceId = created.id;
         }
 
         // Alım kalemini oluştur
         await tx.purchaseItem.create({
           data: {
             purchase_id: purchase.id,
-            new_product_id: item.new_product_id,
-            used_product_id: finalUsedProductId,
+            bulk_product_id: item.bulk_product_id,
+            single_device_id: finalSingleDeviceId,
             quantity: item.quantity,
             unit_cost: item.unit_cost,
           },
         });
 
         // Stok hareketlerini ve durumları güncelle
-        if (item.new_product_id) {
-          await tx.newProduct.update({
-            where: { id: item.new_product_id },
+        if (item.bulk_product_id) {
+          await tx.bulkProduct.update({
+            where: { id: item.bulk_product_id },
             data: { quantity: { increment: item.quantity } },
           });
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
-              new_product_id: item.new_product_id,
+              bulk_product_id: item.bulk_product_id,
               type: MovementType.IN,
               quantity: item.quantity,
               reason: `Alım #${purchase.id}`,
             },
           });
-        } else if (finalUsedProductId) {
-          await tx.usedProduct.update({
-            where: { id: finalUsedProductId },
+        } else if (finalSingleDeviceId) {
+          await tx.singleDevice.update({
+            where: { id: finalSingleDeviceId },
             data: {
-              status: UsedStatus.IN_STOCK,
+              status: DeviceStatus.IN_STOCK,
               purchase_price: item.unit_cost,
-              selling_price: item.selling_price || item.unit_cost,
             },
           });
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
-              used_product_id: finalUsedProductId,
+              single_device_id: finalSingleDeviceId,
               type: MovementType.IN,
               quantity: 1,
               reason: `Alım #${purchase.id}`,
@@ -244,8 +242,8 @@ export class PurchaseService {
           employee: { select: { name: true } },
           items: {
             include: {
-              newProduct: { select: { brand: true, model: true, barcode: true } },
-              usedProduct: { select: { name: true, imei: true } },
+              bulkProduct: { select: { brand: true, model: true, barcode: true } },
+              singleDevice: { select: { name: true, imei: true } },
             },
           },
         },
@@ -276,8 +274,8 @@ export class PurchaseService {
         employee: { select: { name: true } },
         items: {
           include: {
-            newProduct: { select: { brand: true, model: true, barcode: true } },
-            usedProduct: { select: { name: true, imei: true } },
+            bulkProduct: { select: { brand: true, model: true, barcode: true } },
+            singleDevice: { select: { name: true, imei: true } },
           },
         },
       },

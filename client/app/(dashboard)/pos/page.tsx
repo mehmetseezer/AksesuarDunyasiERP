@@ -47,20 +47,20 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import api from '@/lib/axios';
-import { NewProduct, UsedProduct, Customer, Supplier, Employee } from '@/lib/types';
+import { BulkProduct, SingleDevice, Customer, Supplier, Employee, ReturnItem, DeviceCondition } from '@/lib/types';
 
 // ─── Types ────────────────────────────────────────────────────
 type Tab = 'sale' | 'purchase' | 'trade';
 
 interface CartItemNew {
-  type: 'new';
-  product: NewProduct;
+  type: 'bulk';
+  product: BulkProduct;
   quantity: number;
   unit_price: number;
 }
 interface CartItemUsed {
-  type: 'used';
-  product: UsedProduct;
+  type: 'single';
+  product: SingleDevice;
   quantity: 1;
   unit_price: number;
 }
@@ -73,8 +73,8 @@ interface TradeInItem {
   condition_note?: string;
 }
 interface TradeSaleItem {
-  product: NewProduct | UsedProduct;
-  type: 'new' | 'used';
+  product: BulkProduct | SingleDevice;
+  type: 'bulk' | 'single';
   quantity: number;
   unit_price: number;
 }
@@ -132,8 +132,8 @@ export default function PosPage() {
 // ══════════════════════════════════════════════════════════════
 function SaleTab() {
   const [search, setSearch] = useState('');
-  const [newProducts, setNewProducts] = useState<NewProduct[]>([]);
-  const [usedProducts, setUsedProducts] = useState<UsedProduct[]>([]);
+  const [bulkProducts, setBulkProducts] = useState<BulkProduct[]>([]);
+  const [singleDevices, setSingleDevices] = useState<SingleDevice[]>([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -144,7 +144,11 @@ function SaleTab() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCustomerModal, setShowCustomerModal] = useState(false);
-  const [productView, setProductView] = useState<'new' | 'used'>('new');
+  const [productView, setProductView] = useState<'bulk' | 'single'>('bulk');
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [showRedirectModal, setShowRedirectModal] = useState(false);
+  const [redirectSupplierId, setRedirectSupplierId] = useState<string>('');
+  const [redirectAmount, setRedirectAmount] = useState('');
 
   // Toplam tutarı takip etmek için ref
   const prevTotalRef = useRef<number>(0);
@@ -153,58 +157,75 @@ function SaleTab() {
     setIsLoadingProducts(true);
     try {
       const [np, up] = await Promise.all([
-        api.get<any>('/new-products?limit=50&page=1'),
-        api.get<any>('/used-products?limit=50&page=1'),
+        api.get<any>('/bulk-products?limit=50&page=1'),
+        api.get<any>('/single-devices?limit=50&page=1'),
       ]);
-      setNewProducts(np.data.data ?? []);
-      setUsedProducts((up.data.data ?? []).filter((p: UsedProduct) => p.status === 'IN_STOCK'));
+      setBulkProducts(np.data.data ?? []);
+      setSingleDevices((up.data.data ?? []).filter((p: SingleDevice) => p.status === 'IN_STOCK'));
+    } catch (e) {
+      console.error('Products load error:', e);
     } finally {
       setIsLoadingProducts(false);
     }
   }, []);
 
-  useEffect(() => { loadProducts(); }, [loadProducts]);
-
-  useEffect(() => {
-    api.get('/employees?limit=100').then(res => {
-      setEmployees(res.data.data || []);
-    });
-    api.get('/employees/me').then(res => {
-      setSelectedEmployeeId(String(res.data.id));
-    });
+  const loadSuppliers = useCallback(async () => {
+    try {
+      const { data } = await api.get<any>('/suppliers?limit=100');
+      setSuppliers(data.data);
+    } catch (e) {
+      console.error('Suppliers load error:', e);
+    }
   }, []);
 
-  const filteredNew = newProducts.filter(
+  const loadEmployees = useCallback(async () => {
+    try {
+      const res = await api.get('/employees?limit=100');
+      setEmployees(res.data.data || []);
+      const meRes = await api.get('/employees/me');
+      setSelectedEmployeeId(String(meRes.data.id));
+    } catch (e) {
+      console.error('Employees load error:', e);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProducts();
+    loadSuppliers();
+    loadEmployees();
+  }, [loadProducts, loadSuppliers, loadEmployees]);
+
+  const filteredNew = bulkProducts.filter(
     (p) =>
       p.brand.toLowerCase().includes(search.toLowerCase()) ||
       p.model.toLowerCase().includes(search.toLowerCase()) ||
       (p.barcode ?? '').includes(search),
   );
-  const filteredUsed = usedProducts.filter(
+  const filteredUsed = singleDevices.filter(
     (p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.imei.includes(search),
+      (p.imei && p.imei.includes(search)),
   );
 
-  const addNewToCart = (product: NewProduct) => {
+  const addNewToCart = (product: BulkProduct) => {
     setCart((prev) => {
-      const existing = prev.find((i) => i.type === 'new' && i.product.id === product.id);
-      if (existing && existing.type === 'new') {
+      const existing = prev.find((i) => i.type === 'bulk' && i.product.id === product.id);
+      if (existing && existing.type === 'bulk') {
         if (existing.quantity >= product.quantity) return prev;
         return prev.map((i) =>
-          i.type === 'new' && i.product.id === product.id
+          i.type === 'bulk' && i.product.id === product.id
             ? { ...i, quantity: i.quantity + 1 }
             : i,
         );
       }
       if (product.quantity === 0) return prev;
-      return [...prev, { type: 'new', product, quantity: 1, unit_price: Number(product.selling_price) }];
+      return [...prev, { type: 'bulk', product, quantity: 1, unit_price: Number(product.selling_price) }];
     });
   };
 
-  const addUsedToCart = (product: UsedProduct) => {
-    if (cart.some((i) => i.type === 'used' && i.product.id === product.id)) return;
-    setCart((prev) => [...prev, { type: 'used', product, quantity: 1, unit_price: Number(product.selling_price) }]);
+  const addUsedToCart = (product: SingleDevice) => {
+    if (cart.some((i) => i.type === 'single' && i.product.id === product.id)) return;
+    setCart((prev) => [...prev, { type: 'single', product, quantity: 1, unit_price: 0 }]);
   };
 
   const removeItem = (idx: number) => setCart((prev) => prev.filter((_, i) => i !== idx));
@@ -212,7 +233,7 @@ function SaleTab() {
   const updateQty = (idx: number, delta: number) => {
     setCart((prev) =>
       prev.map((item, i) => {
-        if (i !== idx || item.type === 'used') return item;
+        if (i !== idx || item.type === 'single') return item;
         const newQty = item.quantity + delta;
         if (newQty < 1 || newQty > item.product.quantity) return item;
         return { ...item, quantity: newQty };
@@ -241,14 +262,23 @@ function SaleTab() {
     prevTotalRef.current = total;
   }, [total, paidAmount]);
 
-  const handleSubmit = async () => {
+  const handleSubmitClick = () => {
     if (cart.length === 0) { setError('Sepet boş'); return; }
+    if (paid > 0) {
+      setRedirectAmount(paid.toFixed(2));
+      setShowRedirectModal(true);
+    } else {
+      doSubmit();
+    }
+  };
+
+  const doSubmit = async (sId?: number, sAmount?: number) => {
     setIsSubmitting(true);
     setError(null);
     try {
       const items = cart.map((i) => ({
-        new_product_id: i.type === 'new' ? i.product.id : undefined,
-        used_product_id: i.type === 'used' ? i.product.id : undefined,
+        bulk_product_id: i.type === 'bulk' ? i.product.id : undefined,
+        single_device_id: i.type === 'single' ? i.product.id : undefined,
         quantity: i.quantity,
         unit_price: i.unit_price,
       }));
@@ -257,11 +287,16 @@ function SaleTab() {
         customer_id: customer?.id ?? null,
         employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
         paid_amount: paid,
+        supplier_id: sId,
+        supplier_amount: sAmount,
       });
       setSuccess(true);
       setCart([]);
       setCustomer(null);
       setPaidAmount('');
+      setRedirectSupplierId('');
+      setRedirectAmount('');
+      setShowRedirectModal(false);
       loadProducts();
     } catch (e: any) {
       setError(e?.response?.data?.message ?? 'Satış oluşturulamadı');
@@ -286,16 +321,16 @@ function SaleTab() {
           </div>
           <div className="flex rounded-xl border border-border overflow-hidden">
             <button
-              onClick={() => setProductView('new')}
-              className={cn('px-4 py-2 text-sm font-medium transition-colors', productView === 'new' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}
+              onClick={() => setProductView('bulk')}
+              className={cn('px-4 py-2 text-sm font-medium transition-colors', productView === 'bulk' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}
             >
-              <Package className="h-4 w-4 inline mr-1.5" />Sıfır
+              <Package className="h-4 w-4 inline mr-1.5" />Toptan
             </button>
             <button
-              onClick={() => setProductView('used')}
-              className={cn('px-4 py-2 text-sm font-medium transition-colors', productView === 'used' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}
+              onClick={() => setProductView('single')}
+              className={cn('px-4 py-2 text-sm font-medium transition-colors', productView === 'single' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}
             >
-              <Smartphone className="h-4 w-4 inline mr-1.5" />2. El
+              <Smartphone className="h-4 w-4 inline mr-1.5" />Tekil
             </button>
           </div>
         </div>
@@ -304,7 +339,7 @@ function SaleTab() {
           <div className="flex items-center justify-center py-20">
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
-        ) : productView === 'new' ? (
+        ) : productView === 'bulk' ? (
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {filteredNew.map((p) => (
               <button
@@ -332,20 +367,19 @@ function SaleTab() {
               <button
                 key={p.id}
                 onClick={() => addUsedToCart(p)}
-                disabled={cart.some((i) => i.type === 'used' && i.product.id === p.id)}
+                disabled={cart.some((i) => i.type === 'single' && i.product.id === p.id)}
                 className="flex flex-col gap-1.5 rounded-xl border border-border/60 bg-card p-4 text-left transition-all hover:border-warning/40 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <div className="flex items-start justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">İKİNCİ EL</span>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">TEKİL ÜRÜN</span>
                   {p.battery_health && <Badge variant="secondary" className="text-[10px]">🔋 {p.battery_health}%</Badge>}
                 </div>
                 <p className="font-bold text-foreground">{p.name}</p>
-                <p className="text-xs text-muted-foreground font-mono">IMEI: {p.imei}</p>
-                <p className="text-lg font-bold text-warning-foreground">{fmt(p.selling_price)}</p>
+                <p className="text-xs text-muted-foreground font-mono">IMEI: {p.imei || '—'}</p>
               </button>
             ))}
             {filteredUsed.length === 0 && (
-              <div className="col-span-full py-12 text-center text-sm text-muted-foreground">Stokta 2. el cihaz bulunamadı.</div>
+              <div className="col-span-full py-12 text-center text-sm text-muted-foreground">Stokta tekil cihaz bulunamadı.</div>
             )}
           </div>
         )}
@@ -372,15 +406,15 @@ function SaleTab() {
                   <div key={idx} className="flex items-start gap-2 p-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold truncate">
-                        {item.type === 'new'
+                        {item.type === 'bulk'
                           ? `${item.product.brand} ${item.product.model}`
                           : item.product.name}
                       </p>
-                      {item.type === 'used' && (
-                        <p className="text-xs text-muted-foreground font-mono">{(item.product as UsedProduct).imei}</p>
+                      {item.type === 'single' && item.product.imei && (
+                        <p className="text-xs text-muted-foreground font-mono">{(item.product as SingleDevice).imei}</p>
                       )}
                       <div className="flex items-center gap-2 mt-1">
-                        {item.type === 'new' && (
+                        {item.type === 'bulk' && (
                           <div className="flex items-center gap-1">
                             <button onClick={() => updateQty(idx, -1)} className="h-5 w-5 rounded border hover:bg-muted flex items-center justify-center"><Minus className="h-3 w-3" /></button>
                             <span className="text-xs font-semibold w-5 text-center">{item.quantity}</span>
@@ -472,16 +506,85 @@ function SaleTab() {
               </div>
             )}
             <Button
-              className="w-full gap-2"
-              disabled={cart.length === 0 || isSubmitting}
-              onClick={handleSubmit}
+              className="w-full h-12 text-base font-bold shadow-lg shadow-primary/20"
+              size="lg"
+              onClick={handleSubmitClick}
+              disabled={isSubmitting || cart.length === 0}
             >
-              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
-              Satışı Tamamla
+              {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <div className="flex items-center gap-2"><CreditCard className="h-5 w-5" /> Satışı Onayla</div>}
             </Button>
           </CardContent>
         </Card>
       </div>
+
+      {/* Satışı Tedarikçiye Aktarma Modalı */}
+      <Dialog open={showRedirectModal} onOpenChange={setShowRedirectModal}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-bold text-xl">
+              <ArrowRightLeft className="h-6 w-6 text-warning" />
+              Tedarikçiye Ödeme Aktar
+            </DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-6 py-6">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Bu satıştan alınan <strong className="text-foreground">{fmt(paid)}</strong> tutarındaki ödemeyi bir tedarikçinin hesabına mahsup etmek (borçtan düşmek) ister misiniz?
+            </p>
+            <div className="space-y-5 rounded-2xl bg-muted/40 p-5 border border-border/50">
+              <div className="space-y-2.5">
+                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Tedarikçi Seçin</label>
+                <select
+                  value={redirectSupplierId}
+                  onChange={(e) => setRedirectSupplierId(e.target.value)}
+                  className="w-full rounded-xl border border-input bg-background/50 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer hover:border-border-hover shadow-sm"
+                >
+                  <option value="">Tedarikçi seçilmedi...</option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name} (Borç: {fmt(s.total_debt)})</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2.5">
+                <label className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Aktarılacak Tutar (₺)</label>
+                <div className="relative">
+                  <Input
+                    type="number"
+                    placeholder="0.00"
+                    value={redirectAmount}
+                    onChange={(e) => setRedirectAmount(e.target.value)}
+                    max={paid}
+                    className="pl-4 pr-10 py-6 text-lg font-mono font-semibold h-12 rounded-xl"
+                  />
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-medium">₺</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="flex flex-col sm:flex-row gap-3 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => doSubmit()}
+              disabled={isSubmitting}
+              className="flex-1 h-12 rounded-xl border-border/60 font-semibold hover:bg-muted"
+            >
+              Hayır, Sadece Satış Yap
+            </Button>
+            <Button
+              onClick={() => {
+                if (!redirectSupplierId) { alert('Lütfen bir tedarikçi seçin'); return; }
+                const amt = parseFloat(redirectAmount);
+                if (isNaN(amt) || amt <= 0) { alert('Geçerli bir tutar girin'); return; }
+                if (amt > paid) { alert('Aktarılan tutar ödenen tutardan fazla olamaz'); return; }
+                doSubmit(parseInt(redirectSupplierId), amt);
+              }}
+              disabled={isSubmitting || !redirectSupplierId}
+              className="flex-1 h-12 rounded-xl font-bold shadow-lg shadow-primary/20"
+            >
+              Evet, Aktar ve Bitir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Customer Modal */}
       <CustomerSelectModal
@@ -497,26 +600,26 @@ function SaleTab() {
 //  PURCHASE TAB
 // ══════════════════════════════════════════════════════════════
 function PurchaseTab() {
-  const [purchaseType, setPurchaseType] = useState<'new' | 'used'>('used');
+  const [purchaseType, setPurchaseType] = useState<'bulk' | 'single'>('single');
   const [sourceType, setSourceType] = useState<'supplier' | 'customer' | ''>('');
   const [supplierId, setSupplierId] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [newProducts, setNewProducts] = useState<NewProduct[]>([]);
+  const [bulkProducts, setBulkProducts] = useState<BulkProduct[]>([]);
 
   const [showAddSupplier, setShowAddSupplier] = useState(false);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
 
   const [imei, setImei] = useState('');
   const [deviceName, setDeviceName] = useState('');
-  const [condition, setCondition] = useState('');
+  const [condition, setCondition] = useState('USED');
+  const [condition_note, setCondition_note] = useState('');
   const [batteryHealth, setBatteryHealth] = useState('');
   const [unitCost, setUnitCost] = useState('');
-  const [sellingPrice, setSellingPrice] = useState('');
   const [paidAmount, setPaidAmount] = useState('');
 
-  const [selectedNewProductId, setSelectedNewProductId] = useState('');
+  const [selectedBulkProductId, setSelectedBulkProductId] = useState('');
   const [newQty, setNewQty] = useState('1');
   const [newUnitCost, setNewUnitCost] = useState('');
 
@@ -532,11 +635,11 @@ function PurchaseTab() {
     Promise.all([
       api.get<any>('/suppliers?limit=100'),
       api.get<any>('/customers?limit=100'),
-      api.get<any>('/new-products?limit=100'),
+      api.get<any>('/bulk-products?limit=100'),
     ]).then(([s, c, np]) => {
       setSuppliers(s.data.data ?? []);
       setCustomers(c.data.data ?? []);
-      setNewProducts(np.data.data ?? []);
+      setBulkProducts(np.data.data ?? []);
     });
   };
 
@@ -555,7 +658,7 @@ function PurchaseTab() {
 
   const unitCostNum = parseFloat(unitCost) || 0;
   const totalNewCost = (parseFloat(newUnitCost) || 0) * (parseInt(newQty) || 1);
-  const currentTotal = purchaseType === 'used' ? unitCostNum : totalNewCost;
+  const currentTotal = purchaseType === 'single' ? unitCostNum : totalNewCost;
 
   // Otomatik ödeme tutarı güncellemesi
   useEffect(() => {
@@ -576,17 +679,16 @@ function PurchaseTab() {
     try {
       const paid = parseFloat(paidAmount) || 0;
 
-      if (purchaseType === 'used') {
-        if (!imei || !unitCost) { setError('IMEI ve alış fiyatı zorunludur'); setIsSubmitting(false); return; }
+      if (purchaseType === 'single') {
+        if (!unitCost) { setError('Alış fiyatı zorunludur'); setIsSubmitting(false); return; }
         const body: any = {
           items: [{
-            used_product_imei: imei,
+            single_device_imei: imei || undefined,
             name: deviceName || 'Bilinmiyor',
-            condition: condition || undefined,
-            condition_note: condition || undefined,
+            device_condition: condition as any || 'USED',
+            condition_note: condition_note || undefined,
             quantity: 1,
             unit_cost: unitCostNum,
-            selling_price: parseFloat(sellingPrice) || 0,
             battery_health: batteryHealth ? parseInt(batteryHealth) : undefined,
           }],
           supplier_id: sourceType === 'supplier' ? parseInt(supplierId) : undefined,
@@ -596,10 +698,10 @@ function PurchaseTab() {
         };
         await api.post('/purchases', body);
       } else {
-        if (!selectedNewProductId || !newUnitCost) { setError('Ürün ve alış fiyatı zorunludur'); setIsSubmitting(false); return; }
+        if (!selectedBulkProductId || !newUnitCost) { setError('Ürün ve alış fiyatı zorunludur'); setIsSubmitting(false); return; }
         const body: any = {
           items: [{
-            new_product_id: parseInt(selectedNewProductId),
+            bulk_product_id: parseInt(selectedBulkProductId),
             quantity: parseInt(newQty),
             unit_cost: parseFloat(newUnitCost),
           }],
@@ -610,8 +712,8 @@ function PurchaseTab() {
         await api.post('/purchases', body);
       }
       setSuccess(true);
-      setImei(''); setDeviceName(''); setCondition(''); setBatteryHealth(''); setUnitCost(''); setSellingPrice(''); setPaidAmount('');
-      setSelectedNewProductId(''); setNewQty('1'); setNewUnitCost('');
+      setImei(''); setDeviceName(''); setCondition(''); setBatteryHealth(''); setUnitCost(''); setPaidAmount('');
+      setSelectedBulkProductId(''); setNewQty('1'); setNewUnitCost('');
     } catch (e: any) {
       setError(e?.response?.data?.message ?? 'Alım oluşturulamadı');
     } finally {
@@ -632,25 +734,32 @@ function PurchaseTab() {
         <CardContent className="p-4 flex flex-col gap-4">
           {/* Type toggle */}
           <div className="flex rounded-xl border border-border overflow-hidden">
-            <button onClick={() => setPurchaseType('used')} className={cn('flex-1 py-2 text-sm font-medium transition-colors', purchaseType === 'used' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
-              <Smartphone className="h-4 w-4 inline mr-1.5" />2. El Cihaz (IMEI)
+            <button onClick={() => setPurchaseType('single')} className={cn('flex-1 py-2 text-sm font-medium transition-colors', purchaseType === 'single' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+              <Smartphone className="h-4 w-4 inline mr-1.5" />Tekil Cihaz (IMEI Opsiyonel)
             </button>
-            <button onClick={() => { setPurchaseType('new'); setSourceType('supplier'); setCustomerId(''); }} className={cn('flex-1 py-2 text-sm font-medium transition-colors', purchaseType === 'new' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
-              <Package className="h-4 w-4 inline mr-1.5" />Sıfır Ürün (Toptan)
+            <button onClick={() => { setPurchaseType('bulk'); setSourceType('supplier'); setCustomerId(''); }} className={cn('flex-1 py-2 text-sm font-medium transition-colors', purchaseType === 'bulk' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+              <Package className="h-4 w-4 inline mr-1.5" />Toptan Ürün
             </button>
           </div>
 
-          {purchaseType === 'used' ? (
+          {purchaseType === 'single' ? (
             <>
-              <div className="form-field"><Label>IMEI Numarası *</Label><Input placeholder="356789012345678" value={imei} onChange={(e) => setImei(e.target.value)} /></div>
+              <div className="form-field"><Label>IMEI / Seri No (Opsiyonel)</Label><Input placeholder="356789012345678" value={imei} onChange={(e) => setImei(e.target.value)} /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="form-field"><Label>Cihaz Adı</Label><Input placeholder="iPhone 13 Pro" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} /></div>
+                <div className="form-field"><Label>Cihaz Adı / Model *</Label><Input placeholder="iPhone 13 Pro" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} /></div>
                 <div className="form-field"><Label>Batarya (%)</Label><Input type="number" placeholder="87" value={batteryHealth} onChange={(e) => setBatteryHealth(e.target.value)} /></div>
               </div>
-              <div className="form-field"><Label>Durum / Notlar</Label><Input placeholder="İyi durumda..." value={condition} onChange={(e) => setCondition(e.target.value)} /></div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="form-field">
+                <Label>Kozmetik Durum</Label>
+                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background" value={condition} onChange={(e) => setCondition(e.target.value as any)}>
+                  <option value="NEW">Sıfır</option>
+                  <option value="USED">İkinci El</option>
+                  <option value="DISPLAY">Teşhir</option>
+                </select>
+              </div>
+              <div className="form-field"><Label>Durum Notu</Label><Input placeholder="Çizik yok, tamirsiz..." value={condition_note} onChange={(e) => setCondition_note(e.target.value)} /></div>
+              <div className="grid grid-cols-1 gap-3">
                 <div className="form-field"><Label>Alış Fiyatı (₺) *</Label><Input type="number" placeholder="0.00" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} /></div>
-                <div className="form-field"><Label>Satış Fiyatı (₺)</Label><Input type="number" placeholder="0.00" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} /></div>
               </div>
 
               {/* Source — required, radio-style */}
@@ -691,9 +800,9 @@ function PurchaseTab() {
           ) : (
             <>
               <div className="form-field"><Label>Ürün Seç *</Label>
-                <Select value={selectedNewProductId} onValueChange={setSelectedNewProductId}>
+                <Select value={selectedBulkProductId} onValueChange={setSelectedBulkProductId}>
                   <SelectTrigger><SelectValue placeholder="Ürün seçin" /></SelectTrigger>
-                  <SelectContent>{newProducts.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.brand} {p.model}</SelectItem>)}</SelectContent>
+                  <SelectContent>{bulkProducts.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.brand} {p.model}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -734,7 +843,7 @@ function PurchaseTab() {
             />
           </div>
 
-          {purchaseType === 'used' && unitCost && (
+          {purchaseType === 'single' && unitCost && (
             <div className={cn('flex justify-between text-sm font-semibold rounded-lg p-2',
               parseFloat(paidAmount) < unitCostNum ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'
             )}>
@@ -756,10 +865,10 @@ function PurchaseTab() {
         <CardContent className="p-5 flex flex-col gap-4">
           <h3 className="font-semibold text-sm">Alım Kuralları</h3>
           <ul className="text-sm text-muted-foreground space-y-2">
-            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />İkinci el cihazlar hem tedarikçi hem müşteriden alınabilir; kaynak birini seçmek zorunludur.</li>
-            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Sıfır ürünler sadece tedarikçiden alınabilir.</li>
-            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Her ikinci el cihaz IMEI ile tekil kaydedilir.</li>
-            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Satış fiyatı girilmezse daha sonra cihazlar sayfasından güncellenebilir.</li>
+            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Tekil cihazlar hem tedarikçi hem müşteriden alınabilir; kaynak birini seçmek zorunludur.</li>
+            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Toptan ürünler sadece tedarikçiden alınabilir.</li>
+            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Her tekil cihaz IMEI ile (varsa) kaydedilir. IMEI yoksa da kaydedilebilir.</li>
+            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Satış fiyatı kasada belirlenir.</li>
           </ul>
         </CardContent>
       </Card>
@@ -787,8 +896,8 @@ function PurchaseTab() {
 // ══════════════════════════════════════════════════════════════
 function TradeTab() {
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [newProducts, setNewProducts] = useState<NewProduct[]>([]);
-  const [usedProducts, setUsedProducts] = useState<UsedProduct[]>([]);
+  const [bulkProducts, setBulkProducts] = useState<BulkProduct[]>([]);
+  const [singleDevices, setSingleDevices] = useState<SingleDevice[]>([]);
   const [customerId, setCustomerId] = useState('');
   const [description, setDescription] = useState('');
   const [showAddCustomer, setShowAddCustomer] = useState(false);
@@ -796,10 +905,11 @@ function TradeTab() {
   const [tradeInImei, setTradeInImei] = useState('');
   const [tradeInName, setTradeInName] = useState('');
   const [tradeInCost, setTradeInCost] = useState('');
-  const [tradeInCondition, setTradeInCondition] = useState('');
+  const [tradeInCondition, setTradeInCondition] = useState<DeviceCondition>('USED');
+  const [tradeInConditionNote, setTradeInConditionNote] = useState('');
   const [tradeInItems, setTradeInItems] = useState<TradeInItem[]>([]);
 
-  const [saleTab, setSaleTab] = useState<'new' | 'used'>('new');
+  const [saleTab, setSaleTab] = useState<'bulk' | 'single'>('bulk');
   const [saleItems, setSaleItems] = useState<TradeSaleItem[]>([]);
   const [paidAmount, setPaidAmount] = useState('');
 
@@ -814,12 +924,12 @@ function TradeTab() {
   const reloadLists = () => {
     Promise.all([
       api.get<any>('/customers?limit=100'),
-      api.get<any>('/new-products?limit=100'),
-      api.get<any>('/used-products?status=IN_STOCK&limit=100'),
+      api.get<any>('/bulk-products?limit=100'),
+      api.get<any>('/single-devices?status=IN_STOCK&limit=100'),
     ]).then(([c, np, up]) => {
       setCustomers(c.data.data ?? []);
-      setNewProducts(np.data.data ?? []);
-      setUsedProducts(up.data.data ?? []);
+      setBulkProducts(np.data.data ?? []);
+      setSingleDevices(up.data.data ?? []);
     });
   };
 
@@ -831,15 +941,21 @@ function TradeTab() {
   useEffect(() => { reloadLists(); }, []);
 
   const addTradeIn = () => {
-    if (!tradeInImei || !tradeInCost) return;
-    setTradeInItems((prev) => [...prev, { imei: tradeInImei, name: tradeInName, unit_cost: parseFloat(tradeInCost), condition_note: tradeInCondition }]);
-    setTradeInImei(''); setTradeInName(''); setTradeInCost(''); setTradeInCondition('');
+    if (!tradeInCost) return;
+    setTradeInItems((prev) => [...prev, { 
+      imei: tradeInImei || undefined, 
+      name: tradeInName || 'Takas Cihazı', 
+      unit_cost: parseFloat(tradeInCost), 
+      device_condition: tradeInCondition,
+      condition_note: tradeInConditionNote 
+    } as any]);
+    setTradeInImei(''); setTradeInName(''); setTradeInCost(''); setTradeInCondition('USED'); setTradeInConditionNote('');
   };
 
-  const addSaleItem = (product: NewProduct | UsedProduct, type: 'new' | 'used') => {
+  const addSaleItem = (product: BulkProduct | SingleDevice, type: 'bulk' | 'single') => {
     const exists = saleItems.some((i) => i.product.id === product.id && i.type === type);
     if (exists) return;
-    const price = parseFloat(product.selling_price);
+    const price = type === 'bulk' ? parseFloat((product as BulkProduct).selling_price) : 0;
     setSaleItems((prev) => [...prev, { product, type, quantity: 1, unit_price: price }]);
   };
 
@@ -870,17 +986,17 @@ function TradeTab() {
       const body = {
         customer_id: parseInt(customerId),
         employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
-        trade_in_items: tradeInItems.map((i) => ({
-          used_product_imei: i.imei,
+        trade_in_items: tradeInItems.map((i: any) => ({
+          single_device_imei: i.imei,
           name: i.name,
           quantity: 1,
           unit_cost: i.unit_cost,
-          condition: i.condition_note,
+          device_condition: i.device_condition,
           condition_note: i.condition_note,
         })),
         sale_items: saleItems.map((i) => ({
-          new_product_id: i.type === 'new' ? i.product.id : undefined,
-          used_product_id: i.type === 'used' ? i.product.id : undefined,
+          bulk_product_id: i.type === 'bulk' ? i.product.id : undefined,
+          single_device_id: i.type === 'single' ? i.product.id : undefined,
           quantity: i.quantity,
           unit_price: i.unit_price,
         })),
@@ -910,11 +1026,11 @@ function TradeTab() {
         </CardHeader>
         <CardContent className="p-4 flex flex-col gap-3">
           <div className="form-field">
-            <Label>IMEI Numarası *</Label>
-            <Input placeholder="356789..." value={tradeInImei} onChange={(e) => setTradeInImei(e.target.value)} />
+            <Label>IMEI / Seri No (Opsiyonel)</Label>
+            <Input placeholder="3567..." value={tradeInImei} onChange={(e) => setTradeInImei(e.target.value)} />
           </div>
           <div className="form-field">
-            <Label>Cihaz Adı</Label>
+            <Label>Cihaz Adı / Model *</Label>
             <Input placeholder="iPhone 11" value={tradeInName} onChange={(e) => setTradeInName(e.target.value)} />
           </div>
           <div className="form-field">
@@ -922,8 +1038,16 @@ function TradeTab() {
             <Input type="number" placeholder="0.00" value={tradeInCost} onChange={(e) => setTradeInCost(e.target.value)} />
           </div>
           <div className="form-field">
-            <Label>Durum / Not</Label>
-            <Input placeholder="Ekranında çizik var vs." value={tradeInCondition} onChange={(e) => setTradeInCondition(e.target.value)} />
+            <Label>Kozmetik Durum</Label>
+            <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background" value={tradeInCondition} onChange={(e) => setTradeInCondition(e.target.value as any)}>
+              <option value="NEW">Sıfır</option>
+              <option value="USED">İkinci El</option>
+              <option value="DISPLAY">Teşhir</option>
+            </select>
+          </div>
+          <div className="form-field">
+            <Label>Durum Notu</Label>
+            <Input placeholder="Ekranında çizik var vs." value={tradeInConditionNote} onChange={(e) => setTradeInConditionNote(e.target.value)} />
           </div>
           <Button size="sm" variant="outline" onClick={addTradeIn} className="gap-1.5">
             <Plus className="h-3.5 w-3.5" /> Ekle
@@ -934,7 +1058,7 @@ function TradeTab() {
                 <div key={i} className="flex items-center justify-between p-3 text-sm">
                   <div>
                     <p className="font-medium">{item.name || 'Bilinmiyor'}</p>
-                    <p className="text-xs font-mono text-muted-foreground">{item.imei}</p>
+                    {item.imei && <p className="text-xs font-mono text-muted-foreground">{item.imei}</p>}
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-warning">{fmt(item.unit_cost)}</span>
@@ -963,18 +1087,18 @@ function TradeTab() {
         </CardHeader>
         <CardContent className="p-4 flex flex-col gap-3">
           <div className="flex rounded-xl border border-border overflow-hidden">
-            <button onClick={() => setSaleTab('new')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'new' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
-              <Package className="h-3.5 w-3.5 inline mr-1" />Sıfır Ürün
+            <button onClick={() => setSaleTab('bulk')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'bulk' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+              <Package className="h-3.5 w-3.5 inline mr-1" />Toptan Ürün
             </button>
-            <button onClick={() => setSaleTab('used')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'used' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
-              <Smartphone className="h-3.5 w-3.5 inline mr-1" />2. El Cihaz
+            <button onClick={() => setSaleTab('single')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'single' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+              <Smartphone className="h-3.5 w-3.5 inline mr-1" />Tekil Cihaz
             </button>
           </div>
 
-          {saleTab === 'new' ? (
+          {saleTab === 'bulk' ? (
             <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto">
-              {newProducts.map((p) => (
-                <button key={p.id} onClick={() => addSaleItem(p, 'new')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'new')}
+              {bulkProducts.map((p) => (
+                <button key={p.id} onClick={() => addSaleItem(p, 'bulk')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'bulk')}
                   className="rounded-lg border border-border/60 p-2 text-left text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all">
                   <p className="font-semibold leading-tight">{p.brand} {p.model}</p>
                   <p className="text-primary font-bold mt-0.5">{fmt(p.selling_price)}</p>
@@ -984,17 +1108,16 @@ function TradeTab() {
             </div>
           ) : (
             <div className="flex flex-col gap-1 max-h-52 overflow-y-auto">
-              {usedProducts.map((p) => (
-                <button key={p.id} onClick={() => addSaleItem(p, 'used')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'used')}
+              {singleDevices.map((p) => (
+                <button key={p.id} onClick={() => addSaleItem(p, 'single')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'single')}
                   className="flex items-center justify-between rounded-lg border border-border/60 p-2 text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all">
                   <div className="text-left">
                     <p className="font-semibold">{p.name}</p>
-                    <p className="text-muted-foreground font-mono">{p.imei}</p>
+                    {p.imei && <p className="text-muted-foreground font-mono">{p.imei}</p>}
                   </div>
-                  <p className="text-primary font-bold">{fmt(p.selling_price)}</p>
                 </button>
               ))}
-              {usedProducts.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">Stokta 2. el cihaz yok</p>}
+              {singleDevices.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">Stokta tekil cihaz yok</p>}
             </div>
           )}
 
@@ -1003,7 +1126,7 @@ function TradeTab() {
               {saleItems.map((item, i) => (
                 <div key={i} className="flex items-center gap-2 p-2.5 text-xs">
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{item.type === 'new' ? `${(item.product as NewProduct).brand} ${(item.product as NewProduct).model}` : (item.product as UsedProduct).name}</p>
+                    <p className="font-medium truncate">{item.type === 'bulk' ? `${(item.product as BulkProduct).brand} ${(item.product as BulkProduct).model}` : (item.product as SingleDevice).name}</p>
                   </div>
                   <input
                     type="number"

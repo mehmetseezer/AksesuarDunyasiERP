@@ -10,9 +10,10 @@ export interface PaginatedMeta {
   totalPages: number;
 }
 
-export interface PaginatedResponse<T> {
+export interface PaginatedResponse<T, S = any> {
   data: T[];
   meta: PaginatedMeta;
+  stats?: S;
 }
 
 interface UsePaginationOptions {
@@ -38,6 +39,7 @@ export function usePagination<T>(
   const [page, setPage] = useState(initialPage);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [stats, setStats] = useState<any>(null);
 
   // Serialize params for change detection
   const paramsKey = JSON.stringify(params);
@@ -62,6 +64,7 @@ export function usePagination<T>(
         );
         setData(response.data);
         setMeta(response.meta);
+        if (response.stats) setStats(response.stats);
       } catch (err: any) {
         const message =
           err?.response?.data?.message ||
@@ -124,6 +127,7 @@ export function usePagination<T>(
     changeLimit,
     refetch,
     reset,
+    stats,
     hasNextPage: page < meta.totalPages,
     hasPrevPage: page > 1,
   };

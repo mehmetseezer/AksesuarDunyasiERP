@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import {
   Building2,
   Plus,
@@ -17,13 +17,9 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
 } from '@/components/ui/card';
 import {
   Dialog,
@@ -68,7 +64,7 @@ export default function SuppliersPage() {
   const [deleteTarget, setDeleteTarget] = useState<Supplier | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data: suppliers, meta, page, isLoading, error, goToPage, refetch, limit, changeLimit } = usePagination<Supplier>('/suppliers', {}, { initialLimit: 15 });
+  const { data: suppliers, meta, page, isLoading, error, goToPage, refetch, limit, changeLimit, stats } = usePagination<Supplier>('/suppliers', {}, { initialLimit: 15 });
 
   const filtered = suppliers.filter(
     (s) =>
@@ -156,27 +152,61 @@ export default function SuppliersPage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <Card className="border-border/60">
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Toplam Tedarikçi</p>
-            <p className="text-3xl font-bold mt-1">{meta.total}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 mb-6">
+        <Card className="border-border/60 bg-card/50 shadow-sm relative overflow-hidden group">
+          <div className="absolute top-0 left-0 w-1 h-full bg-destructive" />
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Toplam Borç</p>
+                <p className="text-2xl font-bold mt-1 text-destructive">
+                  {stats ? fmt(stats.totalDebt) : '...'}
+                </p>
+              </div>
+              <div className="bg-destructive/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
+                <TrendingDown className="h-5 w-5 text-destructive" />
+              </div>
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-2 font-medium">Tedarikçilere ödenecek toplam tutar</p>
           </CardContent>
         </Card>
-        <Card className="border-border/60">
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Toplam Borç</p>
-            <p className="text-3xl font-bold mt-1 text-destructive">
-              {fmt(suppliers.reduce((s, sup) => s + Number(sup.total_debt), 0))}
-            </p>
+
+        <Card className="border-border/60 bg-card/50 shadow-sm relative overflow-hidden group">
+          <div className="absolute top-0 left-0 w-1 h-full bg-success" />
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Toplam Alacak</p>
+                <p className="text-2xl font-bold mt-1 text-success">
+                  {stats ? fmt(stats.totalReceivable) : '...'}
+                </p>
+              </div>
+              <div className="bg-success/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
+                <Building2 className="h-5 w-5 text-success" />
+              </div>
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-2 font-medium">Eksi borçların toplamı (Alacaklarımız)</p>
           </CardContent>
         </Card>
-        <Card className="border-border/60 hidden sm:block">
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Borçlu Tedarikçi</p>
-            <p className="text-3xl font-bold mt-1 text-warning">
-              {suppliers.filter((s) => Number(s.total_debt) > 0).length}
-            </p>
+
+        <Card className="border-border/60 bg-card/50 shadow-sm relative overflow-hidden group">
+          <div className="absolute top-0 left-0 w-1 h-full bg-primary" />
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Genel Denge</p>
+                <p className={cn(
+                  "text-2xl font-bold mt-1",
+                  stats?.balance < 0 ? 'text-success' : stats?.balance > 0 ? 'text-destructive' : 'text-primary'
+                )}>
+                  {stats ? fmt(stats.balance) : '...'}
+                </p>
+              </div>
+              <div className="bg-primary/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
+                <Plus className="h-5 w-5 text-primary" />
+              </div>
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-2 font-medium">Borç ve alacak sonrası net bakiye</p>
           </CardContent>
         </Card>
       </div>
@@ -198,7 +228,7 @@ export default function SuppliersPage() {
       />
 
       {/* Pagination */}
-      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
       {/* Form Modal */}
       {showForm && (

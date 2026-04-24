@@ -1,12 +1,13 @@
 import { IsString, IsOptional, IsNumber, Min, Max, IsEnum } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { UsedStatus } from '@prisma/client';
+import { DeviceStatus, DeviceCondition } from '@prisma/client';
 
-export class CreateUsedProductDto {
-  @ApiProperty({ example: '356789012345678' })
+export class CreateSingleDeviceDto {
+  @ApiPropertyOptional({ example: '356789012345678' })
+  @IsOptional()
   @IsString()
-  imei: string;
+  imei?: string;
 
   @ApiProperty({ example: 'Samsung Galaxy S23 Ultra' })
   @IsString()
@@ -25,30 +26,24 @@ export class CreateUsedProductDto {
   @Type(() => Number)
   battery_health?: number;
 
-  @ApiPropertyOptional({ example: 'İyi durumda, çizik yok' })
+  @ApiPropertyOptional({ enum: DeviceCondition, default: DeviceCondition.USED })
   @IsOptional()
-  @IsString()
-  condition?: string;
+  @IsEnum(DeviceCondition)
+  device_condition?: DeviceCondition;
 
   @ApiPropertyOptional({ example: 'Ekranda çizikler var' })
   @IsOptional()
   @IsString()
   condition_note?: string;
 
-  @ApiPropertyOptional({ enum: UsedStatus, default: UsedStatus.IN_STOCK })
+  @ApiPropertyOptional({ enum: DeviceStatus, default: DeviceStatus.IN_STOCK })
   @IsOptional()
-  @IsEnum(UsedStatus)
-  status?: UsedStatus;
+  @IsEnum(DeviceStatus)
+  status?: DeviceStatus;
 
   @ApiProperty({ example: 18000.0 })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Type(() => Number)
   purchase_price: number;
-
-  @ApiProperty({ example: 22000.0 })
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Type(() => Number)
-  selling_price: number;
 }

@@ -1,20 +1,21 @@
-import { IsNumber, IsOptional, Min, ValidateIf, IsString } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsNumber, IsOptional, Min, ValidateIf, IsString, IsEnum } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { DeviceCondition } from '@prisma/client';
 import { Type } from 'class-transformer';
 
 export class TradeItemDto {
   @ApiProperty({ example: 5, required: false, description: 'Mevcut ikinci el ürün IDsi' })
   @IsOptional()
   @IsNumber()
-  @ValidateIf((o) => !o.used_product_imei)
+  @ValidateIf((o) => !o.single_device_imei)
   @Type(() => Number)
-  used_product_id?: number;
+  single_device_id?: number;
 
   @ApiProperty({ example: '356789012345678', required: false, description: 'Yeni eklenecek ürünün IMEI numarası' })
   @IsString()
   @IsOptional()
-  @ValidateIf((o) => !o.used_product_id)
-  used_product_imei?: string;
+  @ValidateIf((o) => !o.single_device_id)
+  single_device_imei?: string;
 
   @ApiProperty({ example: 1, description: 'İade/takas edilen miktar' })
   @IsNumber()
@@ -38,10 +39,10 @@ export class TradeItemDto {
   @IsString()
   specs?: string;
 
-  @ApiProperty({ example: 'Sıfır gibi', required: false })
+  @ApiPropertyOptional({ enum: DeviceCondition })
   @IsOptional()
-  @IsString()
-  condition?: string;
+  @IsEnum(DeviceCondition)
+  device_condition?: DeviceCondition;
 
   @ApiProperty({ example: 'Ekranda çizikler var', required: false })
   @IsOptional()

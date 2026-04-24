@@ -99,10 +99,10 @@ export default function SupplierDetailPage() {
         <div className="flex flex-col gap-0.5">
           {(row.items ?? []).slice(0, 2).map((item, i) => (
             <span key={i} className="text-sm">
-              {item.newProduct
-                ? `${item.newProduct.brand} ${item.newProduct.model} ×${item.quantity}`
-                : item.usedProduct
-                ? `${item.usedProduct.name} (${item.usedProduct.imei})`
+              {item.bulkProduct
+                ? `${item.bulkProduct.brand} ${item.bulkProduct.model} ×${item.quantity}`
+                : item.singleDevice
+                ? `${item.singleDevice.name} (${item.singleDevice.imei})`
                 : '—'}
             </span>
           ))}

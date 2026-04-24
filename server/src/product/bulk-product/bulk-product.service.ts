@@ -4,23 +4,23 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateNewProductDto } from './dto/create-new-product.dto';
-import { UpdateNewProductDto } from './dto/update-new-product.dto';
+import { CreateBulkProductDto } from './dto/create-bulk-product.dto';
+import { UpdateBulkProductDto } from './dto/update-bulk-product.dto';
 import { MovementType } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { PaginatedResult } from '../../common/interfaces/pagination.interface';
 
 @Injectable()
-export class NewProductService {
+export class BulkProductService {
   constructor(private prisma: PrismaService) {}
 
-  async create(companyId: number, dto: CreateNewProductDto) {
+  async create(companyId: number, dto: CreateBulkProductDto) {
     let barcode = dto.barcode;
     if (!barcode) {
       barcode = `868${Date.now()}`;
     }
 
-    const existing = await this.prisma.newProduct.findFirst({
+    const existing = await this.prisma.bulkProduct.findFirst({
       where: {
         company_id: companyId,
         barcode: barcode,
@@ -32,7 +32,7 @@ export class NewProductService {
       throw new ConflictException('Bu barkod zaten kayıtlı');
     }
 
-    const product = await this.prisma.newProduct.create({
+    const product = await this.prisma.bulkProduct.create({
       data: {
         company_id: companyId,
         ...dto,
@@ -44,7 +44,7 @@ export class NewProductService {
       await this.prisma.stockMovement.create({
         data: {
           company_id: companyId,
-          new_product_id: product.id,
+          bulk_product_id: product.id,
           type: MovementType.IN,
           quantity: product.quantity,
           reason: 'Başlangıç stoku',
@@ -63,7 +63,7 @@ export class NewProductService {
     const skip = (page - 1) * limit;
 
     const [data, total] = await Promise.all([
-      this.prisma.newProduct.findMany({
+      this.prisma.bulkProduct.findMany({
         where: {
           company_id: companyId,
           deleted_at: null,
@@ -72,7 +72,7 @@ export class NewProductService {
         skip,
         take: limit,
       }),
-      this.prisma.newProduct.count({
+      this.prisma.bulkProduct.count({
         where: {
           company_id: companyId,
           deleted_at: null,
@@ -92,7 +92,7 @@ export class NewProductService {
   }
 
   async findOne(companyId: number, id: number) {
-    const product = await this.prisma.newProduct.findFirst({
+    const product = await this.prisma.bulkProduct.findFirst({
       where: {
         id,
         company_id: companyId,
@@ -113,8 +113,8 @@ export class NewProductService {
     return product;
   }
 
-  async update(companyId: number, id: number, dto: UpdateNewProductDto) {
-    const product = await this.prisma.newProduct.findFirst({
+  async update(companyId: number, id: number, dto: UpdateBulkProductDto) {
+    const product = await this.prisma.bulkProduct.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
 
@@ -123,7 +123,7 @@ export class NewProductService {
     }
 
     if (dto.barcode && dto.barcode !== product.barcode) {
-      const existing = await this.prisma.newProduct.findFirst({
+      const existing = await this.prisma.bulkProduct.findFirst({
         where: {
           company_id: companyId,
           barcode: dto.barcode,
@@ -139,7 +139,7 @@ export class NewProductService {
     const oldQuantity = product.quantity;
     const newQuantity = dto.quantity !== undefined ? dto.quantity : oldQuantity;
 
-    const updated = await this.prisma.newProduct.update({
+    const updated = await this.prisma.bulkProduct.update({
       where: { id },
       data: dto,
     });
@@ -149,7 +149,7 @@ export class NewProductService {
       await this.prisma.stockMovement.create({
         data: {
           company_id: companyId,
-          new_product_id: id,
+          bulk_product_id: id,
           type: diff > 0 ? MovementType.IN : MovementType.OUT,
           quantity: Math.abs(diff),
           reason: 'Manuel stok düzeltmesi',
@@ -161,7 +161,7 @@ export class NewProductService {
   }
 
   async remove(companyId: number, id: number) {
-    const product = await this.prisma.newProduct.findFirst({
+    const product = await this.prisma.bulkProduct.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
 
@@ -169,7 +169,7 @@ export class NewProductService {
       throw new NotFoundException('Ürün bulunamadı');
     }
 
-    return this.prisma.newProduct.update({
+    return this.prisma.bulkProduct.update({
       where: { id },
       data: { deleted_at: new Date() },
     });

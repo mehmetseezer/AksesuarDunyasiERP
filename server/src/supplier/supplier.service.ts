@@ -43,7 +43,7 @@ export class SupplierService {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const [data, total] = await Promise.all([
+    const [data, total, statsData] = await Promise.all([
       this.prisma.supplier.findMany({
         where: {
           company_id: companyId,
@@ -65,6 +65,22 @@ export class SupplierService {
           deleted_at: null,
         },
       }),
+      this.prisma.supplier.aggregate({
+        where: { company_id: companyId, deleted_at: null },
+        _sum: { total_debt: true },
+      }),
+    ]);
+
+    // Pozitif ve negatif bakiyeleri ayrı ayrı hesaplamak için ek sorgular
+    const [debtSum, receivableSum] = await Promise.all([
+      this.prisma.supplier.aggregate({
+        where: { company_id: companyId, deleted_at: null, total_debt: { gt: 0 } },
+        _sum: { total_debt: true },
+      }),
+      this.prisma.supplier.aggregate({
+        where: { company_id: companyId, deleted_at: null, total_debt: { lt: 0 } },
+        _sum: { total_debt: true },
+      }),
     ]);
 
     return {
@@ -75,7 +91,12 @@ export class SupplierService {
         limit,
         totalPages: Math.ceil(total / limit),
       },
-    };
+      stats: {
+        totalDebt: debtSum._sum.total_debt || 0,
+        totalReceivable: Math.abs(Number(receivableSum._sum.total_debt || 0)),
+        balance: statsData._sum.total_debt || 0,
+      },
+    } as any;
   }
 
   async findOne(companyId: number, id: number) {

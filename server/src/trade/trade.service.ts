@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
-import { MovementType, UsedStatus, CashTransactionType } from '@prisma/client';
+import { MovementType, DeviceStatus, CashTransactionType } from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
@@ -53,56 +53,54 @@ export class TradeService {
 
       // Alım kalemleri ve stok güncellemeleri
       for (const item of dto.trade_in_items) {
-        let usedProductId = item.used_product_id;
+        let singleDeviceId = item.single_device_id;
 
         // Yeni IMEI girilmişse ürünü oluştur - DÜZELTİLDİ (company_id_imei kontrolü)
-        if (!usedProductId && item.used_product_imei) {
-          const existing = await tx.usedProduct.findUnique({
+        if (!singleDeviceId && item.single_device_imei) {
+          const existing = await tx.singleDevice.findUnique({
             where: {
               company_id_imei: {
                 company_id: companyId,
-                imei: item.used_product_imei,
+                imei: item.single_device_imei,
               },
             },
           });
           if (existing) {
-            throw new BadRequestException(`IMEI ${item.used_product_imei} zaten kayıtlı`);
+            throw new BadRequestException(`IMEI ${item.single_device_imei} zaten kayıtlı`);
           }
 
-          const newUsed = await tx.usedProduct.create({
+          const newUsed = await tx.singleDevice.create({
             data: {
               company_id: companyId,
-              imei: item.used_product_imei,
+              imei: item.single_device_imei,
               name: item.name || 'İsimsiz Cihaz',
               specs: item.specs,
-              condition: item.condition,
+              device_condition: item.device_condition,
               purchase_price: item.unit_cost,
-              selling_price: item.unit_cost, // Takas bedeli satış fiyatı olsun (kafa karışıklığı önleme)
-              status: UsedStatus.IN_STOCK,
+              status: DeviceStatus.IN_STOCK,
               condition_note: item.condition_note,
-            },
+            } as any,
           });
-          usedProductId = newUsed.id;
-        } else if (usedProductId) {
+          singleDeviceId = newUsed.id;
+        } else if (singleDeviceId) {
           // Mevcut ürün ise durumunu ve fiyatlarını güncelle (takas bedeline göre)
-          await tx.usedProduct.update({
-            where: { id: usedProductId },
+          await tx.singleDevice.update({
+            where: { id: singleDeviceId },
             data: {
-              status: UsedStatus.IN_STOCK,
+              status: DeviceStatus.IN_STOCK,
               purchase_price: item.unit_cost,
-              selling_price: item.unit_cost,
             },
           });
         }
 
-        if (!usedProductId) {
+        if (!singleDeviceId) {
           throw new BadRequestException('Geçersiz ikinci el ürün bilgisi');
         }
 
         await tx.purchaseItem.create({
           data: {
             purchase_id: purchase.id,
-            used_product_id: usedProductId,
+            single_device_id: singleDeviceId,
             quantity: item.quantity,
             unit_cost: item.unit_cost,
           },
@@ -111,7 +109,7 @@ export class TradeService {
         await tx.stockMovement.create({
           data: {
             company_id: companyId,
-            used_product_id: usedProductId,
+            single_device_id: singleDeviceId,
             type: MovementType.IN,
             quantity: item.quantity,
             reason: `Takas Alım #${purchase.id}`,
@@ -120,39 +118,39 @@ export class TradeService {
       }
 
       // ========== B. SATIŞ (SALE) İŞLEMİ ==========
-      const newProductIds = dto.sale_items
-        .filter((i) => i.new_product_id)
-        .map((i) => i.new_product_id);
-      const usedProductIds = dto.sale_items
-        .filter((i) => i.used_product_id)
-        .map((i) => i.used_product_id);
+      const bulkProductIds = dto.sale_items
+        .filter((i) => i.bulk_product_id)
+        .map((i) => i.bulk_product_id);
+      const singleDeviceIds = dto.sale_items
+        .filter((i) => i.single_device_id)
+        .map((i) => i.single_device_id);
 
-      const [newProducts, usedProducts] = await Promise.all([
-        newProductIds.length > 0
-          ? tx.newProduct.findMany({
-              where: { id: { in: newProductIds }, company_id: companyId, deleted_at: null },
+      const [bulkProducts, singleDevices] = await Promise.all([
+        bulkProductIds.length > 0
+          ? tx.bulkProduct.findMany({
+              where: { id: { in: bulkProductIds }, company_id: companyId, deleted_at: null },
             })
           : [],
-        usedProductIds.length > 0
-          ? tx.usedProduct.findMany({
-              where: { id: { in: usedProductIds }, company_id: companyId, deleted_at: null },
+        singleDeviceIds.length > 0
+          ? tx.singleDevice.findMany({
+              where: { id: { in: singleDeviceIds }, company_id: companyId, deleted_at: null },
             })
           : [],
       ]);
 
       for (const item of dto.sale_items) {
-        if (item.new_product_id) {
-          const product = newProducts.find((p) => p.id === item.new_product_id);
-          if (!product) throw new NotFoundException(`Ürün bulunamadı: ${item.new_product_id}`);
+        if (item.bulk_product_id) {
+          const product = bulkProducts.find((p) => p.id === item.bulk_product_id);
+          if (!product) throw new NotFoundException(`Ürün bulunamadı: ${item.bulk_product_id}`);
           if (product.quantity < item.quantity) {
             throw new BadRequestException(
               `${product.brand} ${product.model} için yetersiz stok`,
             );
           }
-        } else if (item.used_product_id) {
-          const product = usedProducts.find((p) => p.id === item.used_product_id);
-          if (!product) throw new NotFoundException(`Ürün bulunamadı: ${item.used_product_id}`);
-          if (product.status !== UsedStatus.IN_STOCK) {
+        } else if (item.single_device_id) {
+          const product = singleDevices.find((p) => p.id === item.single_device_id);
+          if (!product) throw new NotFoundException(`Ürün bulunamadı: ${item.single_device_id}`);
+          if (product.status !== DeviceStatus.IN_STOCK) {
             throw new BadRequestException(
               `${product.name} stokta değil`,
             );
@@ -176,11 +174,11 @@ export class TradeService {
       for (const item of dto.sale_items) {
         let cost = 0;
 
-        if (item.new_product_id) {
-          const product = newProducts.find((p) => p.id === item.new_product_id);
+        if (item.bulk_product_id) {
+          const product = bulkProducts.find((p) => p.id === item.bulk_product_id);
           cost = Number(product.purchase_price) * item.quantity;
 
-          await tx.newProduct.update({
+          await tx.bulkProduct.update({
             where: { id: product.id },
             data: { quantity: { decrement: item.quantity } },
           });
@@ -188,25 +186,25 @@ export class TradeService {
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
-              new_product_id: product.id,
+              bulk_product_id: product.id,
               type: MovementType.OUT,
               quantity: item.quantity,
               reason: `Takas Satış #${sale.id}`,
             },
           });
-        } else if (item.used_product_id) {
-          const product = usedProducts.find((p) => p.id === item.used_product_id);
+        } else if (item.single_device_id) {
+          const product = singleDevices.find((p) => p.id === item.single_device_id);
           cost = Number(product.purchase_price);
 
-          await tx.usedProduct.update({
+          await tx.singleDevice.update({
             where: { id: product.id },
-            data: { status: UsedStatus.SOLD },
+            data: { status: DeviceStatus.SOLD },
           });
 
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
-              used_product_id: product.id,
+              single_device_id: product.id,
               type: MovementType.OUT,
               quantity: 1,
               reason: `Takas Satış #${sale.id}`,
@@ -217,8 +215,8 @@ export class TradeService {
         await tx.saleItem.create({
           data: {
             sale_id: sale.id,
-            new_product_id: item.new_product_id,
-            used_product_id: item.used_product_id,
+            bulk_product_id: item.bulk_product_id,
+            single_device_id: item.single_device_id,
             quantity: item.quantity,
             unit_price: item.unit_price,
           },
@@ -375,8 +373,8 @@ export class TradeService {
               total_amount: true,
               items: {
                 include: {
-                  newProduct: { select: { brand: true, model: true } },
-                  usedProduct: { select: { name: true, imei: true } },
+                  bulkProduct: { select: { brand: true, model: true } },
+                  singleDevice: { select: { name: true, imei: true } },
                 },
               },
             },
@@ -387,7 +385,7 @@ export class TradeService {
               total_amount: true,
               items: {
                 include: {
-                  usedProduct: { select: { name: true, imei: true } },
+                  singleDevice: { select: { name: true, imei: true } },
                 },
               },
             },
@@ -413,8 +411,8 @@ export class TradeService {
           include: {
             items: {
               include: {
-                newProduct: { select: { brand: true, model: true } },
-                usedProduct: { select: { name: true, imei: true } },
+                bulkProduct: { select: { brand: true, model: true } },
+                singleDevice: { select: { name: true, imei: true } },
               },
             },
           },
@@ -423,7 +421,7 @@ export class TradeService {
           include: {
             items: {
               include: {
-                usedProduct: { select: { name: true, imei: true } },
+                singleDevice: { select: { name: true, imei: true } },
               },
             },
           },

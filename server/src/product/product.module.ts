@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { NewProductController } from './new-product/new-product.controller';
-import { NewProductService } from './new-product/new-product.service';
-import { UsedProductController } from './used-product/used-product.controller';
-import { UsedProductService } from './used-product/used-product.service';
+import { BulkProductController } from './bulk-product/bulk-product.controller';
+import { BulkProductService } from './bulk-product/bulk-product.service';
+import { SingleDeviceController } from './single-device/single-device.controller';
+import { SingleDeviceService } from './single-device/single-device.service';
 
 @Module({
-  controllers: [NewProductController, UsedProductController],
-  providers: [NewProductService, UsedProductService]
+  controllers: [BulkProductController, SingleDeviceController],
+  providers: [BulkProductService, SingleDeviceService]
 })
 export class ProductModule {}

@@ -28,8 +28,8 @@ async function main() {
   await prisma.auditLog.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.cashRegister.deleteMany();
-  await prisma.usedProduct.deleteMany();
-  await prisma.newProduct.deleteMany();
+  await prisma.singleDevice.deleteMany();
+  await prisma.bulkProduct.deleteMany();
   await prisma.customer.deleteMany();
   await prisma.supplier.deleteMany();
   await prisma.employee.deleteMany();

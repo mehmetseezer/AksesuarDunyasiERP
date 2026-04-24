@@ -1,27 +1,28 @@
-import { IsNumber, IsOptional, Min, ValidateIf, IsString } from 'class-validator';
+import { IsNumber, IsOptional, Min, ValidateIf, IsString, IsEnum } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { DeviceCondition } from '@prisma/client';
 import { Type } from 'class-transformer';
 
 export class PurchaseItemDto {
   @ApiProperty({ example: 1, required: false })
   @IsOptional()
   @IsNumber()
-  @ValidateIf((o) => !o.used_product_id && o.used_product_imei === undefined)
+  @ValidateIf((o) => !o.single_device_id && o.single_device_imei === undefined)
   @Type(() => Number)
-  new_product_id?: number;
+  bulk_product_id?: number;
 
   @ApiProperty({ example: 5, required: false })
   @IsOptional()
   @IsNumber()
-  @ValidateIf((o) => !o.new_product_id)
+  @ValidateIf((o) => !o.bulk_product_id)
   @Type(() => Number)
-  used_product_id?: number;
+  single_device_id?: number;
 
   @ApiProperty({ example: '356789012345678', required: false })
   @IsString()
   @IsOptional()
-  @ValidateIf((o) => !o.new_product_id && !o.used_product_id)
-  used_product_imei?: string; // Yeni ikinci el ürün eklemek için IMEI
+  @ValidateIf((o) => !o.bulk_product_id && !o.single_device_id)
+  single_device_imei?: string; // Yeni ikinci el ürün eklemek için IMEI
 
   @ApiPropertyOptional({ example: 'iPhone 13' })
   @IsOptional()
@@ -33,10 +34,10 @@ export class PurchaseItemDto {
   @IsString()
   specs?: string;
 
-  @ApiPropertyOptional({ example: 'Sıfır gibi' })
+  @ApiPropertyOptional({ enum: DeviceCondition })
   @IsOptional()
-  @IsString()
-  condition?: string;
+  @IsEnum(DeviceCondition)
+  device_condition?: DeviceCondition;
 
   @ApiPropertyOptional({ example: 'Kılcal çizikler mevcut' })
   @IsOptional()
@@ -54,13 +55,6 @@ export class PurchaseItemDto {
   @Min(0)
   @Type(() => Number)
   unit_cost: number;
-
-  @ApiPropertyOptional({ example: 18000.0 })
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Type(() => Number)
-  selling_price?: number;
 
   @ApiPropertyOptional({ example: 90 })
   @IsOptional()

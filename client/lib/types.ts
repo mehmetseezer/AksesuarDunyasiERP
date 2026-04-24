@@ -27,7 +27,7 @@ export interface Employee {
 }
 
 // ==================== PRODUCTS ====================
-export interface NewProduct {
+export interface BulkProduct {
   id: number;
   company_id: number;
   barcode: string | null;
@@ -41,19 +41,20 @@ export interface NewProduct {
   updated_at: string;
 }
 
-export type UsedStatus = 'IN_STOCK' | 'SOLD' | 'REPAIR' | 'RETURNED';
+export type DeviceStatus = 'IN_STOCK' | 'SOLD' | 'REPAIR' | 'RETURNED';
+export type DeviceCondition = 'NEW' | 'USED' | 'DISPLAY';
 
-export interface UsedProduct {
+export interface SingleDevice {
   id: number;
   company_id: number;
-  imei: string;
+  imei: string | null;
   name: string;
   specs: string | null;
   battery_health: number | null;
-  condition: string | null;
-  status: UsedStatus;
+  device_condition: DeviceCondition;
+  condition_note: string | null;
+  status: DeviceStatus;
   purchase_price: string;
-  selling_price: string;
   created_at: string;
   updated_at: string;
 }
@@ -84,12 +85,12 @@ export interface Supplier {
 export interface SaleItem {
   id: number;
   sale_id: number;
-  new_product_id: number | null;
-  used_product_id: number | null;
+  bulk_product_id: number | null;
+  single_device_id: number | null;
   quantity: number;
   unit_price: string;
-  newProduct?: { brand: string; model: string; barcode?: string | null } | null;
-  usedProduct?: { name: string; imei: string } | null;
+  bulkProduct?: { brand: string; model: string; barcode?: string | null } | null;
+  singleDevice?: { name: string; imei: string } | null;
 }
 
 export interface Commission {
@@ -114,6 +115,8 @@ export interface Sale {
   trade_id: string | null;
   created_at: string;
   updated_at: string;
+  supplier_id: number | null;
+  supplier_amount: string | null;
   customer?: { name: string; phone?: string } | null;
   employee?: { name: string } | null;
   items?: SaleItem[];
@@ -123,12 +126,12 @@ export interface Sale {
 export interface PurchaseItem {
   id: number;
   purchase_id: number;
-  new_product_id: number | null;
-  used_product_id: number | null;
+  bulk_product_id: number | null;
+  single_device_id: number | null;
   quantity: number;
   unit_cost: string;
-  newProduct?: { brand: string; model: string; barcode?: string | null } | null;
-  usedProduct?: { name: string; imei: string } | null;
+  bulkProduct?: { brand: string; model: string; barcode?: string | null } | null;
+  singleDevice?: { name: string; imei: string } | null;
 }
 
 export interface Purchase {
@@ -152,12 +155,12 @@ export interface ReturnItem {
   id: number;
   return_id: number;
   sale_item_id: number;
-  new_product_id: number | null;
-  used_product_id: number | null;
+  bulk_product_id: number | null;
+  single_device_id: number | null;
   quantity: number;
   unit_price: string;
-  newProduct?: { brand: string; model: string; barcode?: string | null } | null;
-  usedProduct?: { name: string; imei: string } | null;
+  bulkProduct?: { brand: string; model: string; barcode?: string | null } | null;
+  singleDevice?: { name: string; imei: string } | null;
 }
 
 export interface Return {
@@ -202,7 +205,7 @@ export interface Trade {
   purchase?: {
     id: number;
     total_amount: string;
-    items?: Array<{ usedProduct?: { name: string; imei: string } | null }>;
+    items?: Array<{ singleDevice?: { name: string; imei: string } | null }>;
   } | null;
 }
 

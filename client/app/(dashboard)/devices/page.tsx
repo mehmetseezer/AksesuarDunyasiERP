@@ -42,7 +42,7 @@ import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { useRole } from '@/hooks/useRole';
 import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
-import { NewProduct, UsedProduct } from '@/lib/types';
+import { BulkProduct, SingleDevice, DeviceCondition } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 function fmt(n: string | number) {
@@ -58,24 +58,24 @@ export default function DevicesPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Cihazlar & Stok</h1>
-          <p className="page-description">Sıfır ürünler ve ikinci el cihaz envanteri</p>
+          <p className="page-description">Toptan ürünler ve tekil cihaz envanteri</p>
         </div>
       </div>
 
       <Tabs defaultValue="new">
         <TabsList>
           <TabsTrigger value="new" className="gap-1.5">
-            <Package className="h-3.5 w-3.5" />Sıfır Ürünler
+            <Package className="h-3.5 w-3.5" />Toptan Ürünler
           </TabsTrigger>
           <TabsTrigger value="used" className="gap-1.5">
-            <Smartphone className="h-3.5 w-3.5" />İkinci El Cihazlar
+            <Smartphone className="h-3.5 w-3.5" />Tekil Cihazlar
           </TabsTrigger>
         </TabsList>
         <TabsContent value="new" className="mt-4">
-          <NewProductsTab canEdit={canEdit} isAdmin={isAdmin} />
+          <BulkProductsTab canEdit={canEdit} isAdmin={isAdmin} />
         </TabsContent>
         <TabsContent value="used" className="mt-4">
-          <UsedProductsTab canEdit={canEdit} isAdmin={isAdmin} />
+          <SingleDevicesTab canEdit={canEdit} isAdmin={isAdmin} />
         </TabsContent>
       </Tabs>
     </div>
@@ -85,14 +85,14 @@ export default function DevicesPage() {
 // ══════════════════════════════════════════════════════════════
 //  NEW PRODUCTS TAB
 // ══════════════════════════════════════════════════════════════
-function NewProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
+function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [editTarget, setEditTarget] = useState<NewProduct | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<NewProduct | null>(null);
+  const [editTarget, setEditTarget] = useState<BulkProduct | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<BulkProduct | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<NewProduct>('/new-products', {}, { initialLimit: 15 });
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<BulkProduct>('/bulk-products', {}, { initialLimit: 15 });
 
   const filtered = data.filter(
     (p) =>
@@ -107,11 +107,11 @@ function NewProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boole
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setIsDeleting(true);
-    try { await api.delete(`/new-products/${deleteTarget.id}`); refetch(); setDeleteTarget(null); }
+    try { await api.delete(`/bulk-products/${deleteTarget.id}`); refetch(); setDeleteTarget(null); }
     finally { setIsDeleting(false); }
   };
 
-  const columns: ColumnDef<NewProduct>[] = [
+  const columns: ColumnDef<BulkProduct>[] = [
     {
       key: 'product',
       header: 'Ürün',
@@ -214,10 +214,10 @@ function NewProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boole
         emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
       />
-      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
       {showForm && (
-        <NewProductFormModal
+        <BulkProductFormModal
           product={editTarget}
           onClose={() => { setShowForm(false); setEditTarget(null); }}
           onSuccess={() => { refetch(); setShowForm(false); setEditTarget(null); }}
@@ -245,18 +245,18 @@ function NewProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boole
 // ══════════════════════════════════════════════════════════════
 //  USED PRODUCTS TAB
 // ══════════════════════════════════════════════════════════════
-function UsedProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
+function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('');
-  const [editTarget, setEditTarget] = useState<UsedProduct | null>(null);
+  const [editTarget, setEditTarget] = useState<SingleDevice | null>(null);
   const [showForm, setShowForm] = useState(false);
 
-  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<UsedProduct>('/used-products', statusFilter ? { status: statusFilter } : {}, { initialLimit: 15 });
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<SingleDevice>('/single-devices', statusFilter ? { status: statusFilter } : {}, { initialLimit: 15 });
 
   const filtered = data.filter(
     (p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.imei.includes(search),
+      (p.imei && p.imei.includes(search)),
   );
 
   const statusCounts = {
@@ -265,7 +265,7 @@ function UsedProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
     RETURNED: data.filter((p) => p.status === 'RETURNED').length,
   };
 
-  const columns: ColumnDef<UsedProduct>[] = [
+  const columns: ColumnDef<SingleDevice>[] = [
     {
       key: 'device',
       header: 'Cihaz',
@@ -292,20 +292,16 @@ function UsedProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
         : <span className="text-muted-foreground text-sm">—</span>,
     },
     {
-      key: 'condition',
+      key: 'condition_note',
       header: 'Durum Notu',
-      render: (row) => <span className="text-sm text-muted-foreground truncate max-w-xs">{row.condition ?? '—'}</span>,
+      render: (row) => <span className="text-sm text-muted-foreground truncate max-w-xs">{row.condition_note ?? '—'}</span>,
     },
     {
       key: 'purchase_price',
       header: 'Alış',
       render: (row) => <span className="text-sm text-muted-foreground">{fmt(row.purchase_price)}</span>,
     },
-    {
-      key: 'selling_price',
-      header: 'Satış',
-      render: (row) => <span className="font-semibold">{fmt(row.selling_price)}</span>,
-    },
+
     {
       key: 'status',
       header: 'Stok Durumu',
@@ -371,10 +367,10 @@ function UsedProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
         emptyIcon={<Smartphone className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
       />
-      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
       {showForm && (
-        <UsedProductFormModal
+        <SingleDeviceFormModal
           product={editTarget}
           onClose={() => { setShowForm(false); setEditTarget(null); }}
           onSuccess={() => { refetch(); setShowForm(false); setEditTarget(null); }}
@@ -385,12 +381,12 @@ function UsedProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
 }
 
 // ─── New Product Form ─────────────────────────────────────────
-function NewProductFormModal({
+function BulkProductFormModal({
   product,
   onClose,
   onSuccess,
 }: {
-  product: NewProduct | null;
+  product: BulkProduct | null;
   onClose: () => void;
   onSuccess: () => void;
 }) {
@@ -409,7 +405,7 @@ function NewProductFormModal({
     setIsSubmitting(true); setError(null);
     try {
       const body = {
-        brand, 
+        brand,
         model: model || undefined,
         category: category || undefined,
         barcode: barcode || undefined,
@@ -418,9 +414,9 @@ function NewProductFormModal({
         quantity: parseInt(quantity) || 0,
       };
       if (product) {
-        await api.patch(`/new-products/${product.id}`, body);
+        await api.patch(`/bulk-products/${product.id}`, body);
       } else {
-        await api.post('/new-products', body);
+        await api.post('/bulk-products', body);
       }
       onSuccess();
     } catch (e: any) {
@@ -474,44 +470,44 @@ function NewProductFormModal({
 }
 
 // ─── Used Product Form Modal ──────────────────────────────────
-function UsedProductFormModal({
+function SingleDeviceFormModal({
   product,
   onClose,
   onSuccess,
 }: {
-  product: UsedProduct | null;
+  product: SingleDevice | null;
   onClose: () => void;
   onSuccess: () => void;
 }) {
   const [name, setName] = useState(product?.name ?? '');
   const [imei, setImei] = useState(product?.imei ?? '');
-  const [condition, setCondition] = useState(product?.condition ?? '');
+  const [deviceCondition, setDeviceCondition] = useState(product?.device_condition ?? 'USED');
+  const [conditionNote, setConditionNote] = useState(product?.condition_note ?? '');
   const [batteryHealth, setBatteryHealth] = useState(product?.battery_health ? String(product.battery_health) : '');
   const [purchasePrice, setPurchasePrice] = useState(product ? String(product.purchase_price) : '');
-  const [sellingPrice, setSellingPrice] = useState(product ? String(product.selling_price) : '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
-    if (!name || (!product && !imei) || !purchasePrice || !sellingPrice) {
-      setError('İsim, IMEI ve fiyatlar zorunludur.');
+    if (!name || !purchasePrice) {
+      setError('İsim ve alış fiyatı zorunludur.');
       return;
     }
     setIsSubmitting(true); setError(null);
     try {
       const body = {
         name,
-        imei: product ? undefined : imei, // IMEI genelde değişmez ama yaratırken zorunlu
-        condition: condition || undefined,
+        imei: imei || undefined,
+        device_condition: deviceCondition,
+        condition_note: conditionNote || undefined,
         battery_health: batteryHealth ? parseInt(batteryHealth) : undefined,
         purchase_price: parseFloat(purchasePrice),
-        selling_price: parseFloat(sellingPrice),
       };
-      
+
       if (product) {
-        await api.patch(`/used-products/${product.id}`, body);
+        await api.patch(`/single-devices/${product.id}`, body);
       } else {
-        await api.post(`/used-products`, body);
+        await api.post(`/single-devices`, body);
       }
       onSuccess();
     } catch (e: any) {
@@ -526,28 +522,37 @@ function UsedProductFormModal({
           <DialogTitle>{product ? 'Cihaz Düzenle' : 'Yeni İkinci El Cihaz'}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">
-          {product ? (
+          {product && product.imei && (
             <div className="rounded-xl bg-muted/30 p-3 text-sm">
               <p className="font-medium">{product.name}</p>
               <p className="text-xs font-mono text-muted-foreground">IMEI: {product.imei}</p>
             </div>
-          ) : (
+          )}
+          {!product && (
             <div className="form-field">
-              <Label>IMEI *</Label>
-              <Input value={imei} onChange={(e) => setImei(e.target.value)} placeholder="15 haneli IMEI" />
+              <Label>IMEI / Seri Numarası (Opsiyonel)</Label>
+              <Input value={imei} onChange={(e) => setImei(e.target.value)} placeholder="IMEI / Seri Numarası" />
             </div>
           )}
-          <div className="form-field"><Label>Cihaz Adı *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="iPhone 13 (İkinci El)" /></div>
+          <div className="form-field"><Label>Cihaz Adı / Model *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Airpods Pro 2 veya iPhone 13" /></div>
           
+          <div className="form-field">
+            <Label>Kozmetik Durum</Label>
+            <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background" value={deviceCondition} onChange={(e) => setDeviceCondition(e.target.value as DeviceCondition)}>
+              <option value="NEW">Sıfır</option>
+              <option value="USED">İkinci El</option>
+              <option value="DISPLAY">Teşhir</option>
+            </select>
+          </div>
+
           {!product && (
             <div className="form-field"><Label>Alış Fiyatı (₺) *</Label><Input type="number" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} /></div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             <div className="form-field"><Label>Batarya (%)</Label><Input type="number" value={batteryHealth} onChange={(e) => setBatteryHealth(e.target.value)} /></div>
-            <div className="form-field"><Label>Satış Fiyatı (₺) *</Label><Input type="number" value={sellingPrice} onChange={(e) => setSellingPrice(e.target.value)} /></div>
           </div>
-          <div className="form-field"><Label>Durum Notu</Label><Input value={condition} onChange={(e) => setCondition(e.target.value)} placeholder="İyi durum, ekran sıfır..." /></div>
+          <div className="form-field"><Label>Durum Notu (Çizik, tamir vs.)</Label><Input value={conditionNote} onChange={(e) => setConditionNote(e.target.value)} placeholder="İyi durum, ekran sıfır..." /></div>
           {error && <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive"><AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}</div>}
         </div>
         <DialogFooter className="gap-2">

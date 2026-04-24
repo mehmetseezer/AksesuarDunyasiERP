@@ -1,19 +1,19 @@
 /// <reference types="jest" />
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { UsedProductController } from './used-product.controller';
-import { UsedProductService } from './used-product.service';
+import { SingleDeviceController } from './single-device.controller';
+import { SingleDeviceService } from './single-device.service';
 import { PaginationDto } from '../../common/dto/pagination.dto';
-import { CreateUsedProductDto } from './dto/create-used-product.dto';
-import { UpdateUsedProductDto } from './dto/update-used-product.dto';
-import { UsedStatus } from '@prisma/client';
+import { CreateSingleDeviceDto } from './dto/create-single-device.dto';
+import { UpdateSingleDeviceDto } from './dto/update-single-device.dto';
+import { DeviceStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { CompanyId } from '../../auth/decorators/company.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 
 // Servis mock'u
-const mockUsedProductService = () => ({
+const mockSingleDeviceService = () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findByStatus: jest.fn(),
@@ -22,15 +22,15 @@ const mockUsedProductService = () => ({
   remove: jest.fn(),
 });
 
-describe('UsedProductController', () => {
-  let controller: UsedProductController;
+describe('SingleDeviceController', () => {
+  let controller: SingleDeviceController;
   let service: any;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      controllers: [UsedProductController],
+      controllers: [SingleDeviceController],
       providers: [
-        { provide: UsedProductService, useFactory: mockUsedProductService },
+        { provide: SingleDeviceService, useFactory: mockSingleDeviceService },
       ],
     })
       // Guard'ları bypass etmek için override
@@ -40,8 +40,8 @@ describe('UsedProductController', () => {
       .useValue({ canActivate: () => true })
       .compile();
 
-    controller = module.get<UsedProductController>(UsedProductController);
-    service = module.get<UsedProductService>(UsedProductService);
+    controller = module.get<SingleDeviceController>(SingleDeviceController);
+    service = module.get<SingleDeviceService>(SingleDeviceService);
   });
 
   it('should be defined', () => {
@@ -51,7 +51,7 @@ describe('UsedProductController', () => {
   describe('create', () => {
     it('should create a used product', async () => {
       const companyId = 1;
-      const dto: CreateUsedProductDto = {
+      const dto: CreateSingleDeviceDto = {
         imei: '123456789012345',
         name: 'Test Telefon',
         purchase_price: 1000,
@@ -87,7 +87,7 @@ describe('UsedProductController', () => {
     it('should filter by status when status query is provided', async () => {
       const companyId = 1;
       const pagination: PaginationDto = { page: 1, limit: 10 };
-      const status = UsedStatus.IN_STOCK;
+      const status = DeviceStatus.IN_STOCK;
       const expectedResult = { data: [], meta: { total: 0, page: 1, limit: 10, totalPages: 0 } };
 
       service.findByStatus.mockResolvedValue(expectedResult);
@@ -119,7 +119,7 @@ describe('UsedProductController', () => {
     it('should update a used product', async () => {
       const companyId = 1;
       const productId = 1;
-      const dto: UpdateUsedProductDto = { name: 'Güncellenmiş İsim' };
+      const dto: UpdateSingleDeviceDto = { name: 'Güncellenmiş İsim' };
       const expectedResult = { id: productId, name: 'Güncellenmiş İsim' };
 
       service.update.mockResolvedValue(expectedResult);

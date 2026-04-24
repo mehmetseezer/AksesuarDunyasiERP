@@ -86,7 +86,7 @@ export class ReportService {
         where: { company_id: companyId, deleted_at: null },
         _sum: { total_debt: true },
       }),
-      this.prisma.newProduct.count({
+      this.prisma.bulkProduct.count({
         where: {
           company_id: companyId,
           deleted_at: null,
@@ -110,7 +110,7 @@ export class ReportService {
 
     const salesCount = await this.prisma.sale.count({ where });
 
-    const usedStockCount = await this.prisma.usedProduct.count({
+    const usedStockCount = await this.prisma.singleDevice.count({
       where: {
         company_id: companyId,
         deleted_at: null,
@@ -254,55 +254,55 @@ export class ReportService {
     }
 
 
-    const newProducts = await this.prisma.saleItem.groupBy({
-      by: ['new_product_id'],
+    const bulkProducts = await this.prisma.saleItem.groupBy({
+      by: ['bulk_product_id'],
       where: {
         ...where,
-        new_product_id: { not: null },
+        bulk_product_id: { not: null },
       },
       _sum: { quantity: true },
       orderBy: { _sum: { quantity: 'desc' } },
     });
 
-    const usedProducts = await this.prisma.saleItem.groupBy({
-      by: ['used_product_id'],
+    const singleDevices = await this.prisma.saleItem.groupBy({
+      by: ['single_device_id'],
       where: {
         ...where,
-        used_product_id: { not: null },
+        single_device_id: { not: null },
       },
       _count: true,
-      orderBy: { _count: { used_product_id: 'desc' } },
+      orderBy: { _count: { single_device_id: 'desc' } },
     });
 
 
-    const newProductIds = newProducts
-      .map((p) => p.new_product_id)
+    const bulkProductIds = bulkProducts
+      .map((p) => p.bulk_product_id)
       .filter((id): id is number => id !== null);
-    const usedProductIds = usedProducts
-      .map((p) => p.used_product_id)
+    const singleDeviceIds = singleDevices
+      .map((p) => p.single_device_id)
       .filter((id): id is number => id !== null);
 
     const [newDetails, usedDetails] = await Promise.all([
-      newProductIds.length > 0
-        ? this.prisma.newProduct.findMany({
-          where: { id: { in: newProductIds } },
+      bulkProductIds.length > 0
+        ? this.prisma.bulkProduct.findMany({
+          where: { id: { in: bulkProductIds } },
           select: { id: true, brand: true, model: true },
         })
         : [],
-      usedProductIds.length > 0
-        ? this.prisma.usedProduct.findMany({
-          where: { id: { in: usedProductIds } },
+      singleDeviceIds.length > 0
+        ? this.prisma.singleDevice.findMany({
+          where: { id: { in: singleDeviceIds } },
           select: { id: true, name: true, imei: true }, // ← brand/model yerine name
         })
         : [],
     ]);
 
-    const topNew = newProducts
+    const topNew = bulkProducts
       .map((p) => {
-        const detail = newDetails.find((d) => d.id === p.new_product_id);
+        const detail = newDetails.find((d) => d.id === p.bulk_product_id);
         return {
           type: 'new' as const,
-          id: p.new_product_id!,
+          id: p.bulk_product_id!,
           brand: detail?.brand,
           model: detail?.model,
           quantitySold: p._sum.quantity ?? 0,
@@ -310,12 +310,12 @@ export class ReportService {
       })
       .filter((item) => item.quantitySold > 0);
 
-    const topUsed = usedProducts
+    const topUsed = singleDevices
       .map((p) => {
-        const detail = usedDetails.find((d) => d.id === p.used_product_id);
+        const detail = usedDetails.find((d) => d.id === p.single_device_id);
         return {
           type: 'used' as const,
-          id: p.used_product_id!,
+          id: p.single_device_id!,
           name: detail?.name, // ← brand/model yerine name
           imei: detail?.imei,
           quantitySold: p._count,
@@ -433,12 +433,12 @@ export class ReportService {
 
   // ------------------- Stok Değeri (Sayfalama Yok) -------------------
   async getInventoryValue(companyId: number) {
-    const newProductsData = await this.prisma.newProduct.findMany({
+    const bulkProductsData = await this.prisma.bulkProduct.findMany({
       where: { company_id: companyId, deleted_at: null },
       select: { quantity: true, purchase_price: true },
     });
 
-    const usedProductsData = await this.prisma.usedProduct.findMany({
+    const singleDevicesData = await this.prisma.singleDevice.findMany({
       where: {
         company_id: companyId,
         deleted_at: null,
@@ -447,27 +447,27 @@ export class ReportService {
       select: { purchase_price: true },
     });
 
-    const newTotalCost = newProductsData.reduce(
+    const newTotalCost = bulkProductsData.reduce(
       (sum, p) => sum + p.quantity * Number(p.purchase_price),
       0,
     );
-    const usedTotalCost = usedProductsData.reduce(
+    const usedTotalCost = singleDevicesData.reduce(
       (sum, p) => sum + Number(p.purchase_price),
       0,
     );
 
-    const newProductCount = await this.prisma.newProduct.count({
+    const bulkProductCount = await this.prisma.bulkProduct.count({
       where: { company_id: companyId, deleted_at: null },
     });
-    const usedProductCount = await this.prisma.usedProduct.count({
+    const singleDeviceCount = await this.prisma.singleDevice.count({
       where: { company_id: companyId, deleted_at: null, status: 'IN_STOCK' },
     });
 
     return {
-      newProductCount,
-      usedProductCount,
-      newProductValue: newTotalCost,
-      usedProductValue: usedTotalCost,
+      bulkProductCount,
+      singleDeviceCount,
+      bulkProductValue: newTotalCost,
+      singleDeviceValue: usedTotalCost,
       totalInventoryValue: newTotalCost + usedTotalCost,
     };
   }

@@ -31,4 +31,17 @@ export class CreateSaleDto {
   @IsOptional()
   @IsString()
   description?: string;
+
+  @ApiPropertyOptional({ example: 1, description: 'Ödemenin aktarılacağı tedarikçi ID' })
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  supplier_id?: number;
+
+  @ApiPropertyOptional({ example: 5000.0, description: 'Tedarikçiye aktarılacak tutar' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Type(() => Number)
+  supplier_amount?: number;
 }

@@ -58,10 +58,10 @@ interface DashboardData {
 }
 
 interface InventoryData {
-  newProductCount: number;
-  usedProductCount: number;
-  newProductValue: number;
-  usedProductValue: number;
+  bulkProductCount: number;
+  singleDeviceCount: number;
+  bulkProductValue: number;
+  singleDeviceValue: number;
   totalInventoryValue: number;
 }
 
@@ -156,7 +156,7 @@ export default function ReportsPage() {
     {
       label: "Stok Değeri",
       value: isLoading ? '...' : fmt(inventory?.totalInventoryValue ?? 0),
-      sub: `${inventory?.newProductCount ?? 0} sıfır + ${inventory?.usedProductCount ?? 0} 2.el`,
+      sub: `${inventory?.bulkProductCount ?? 0} sıfır + ${inventory?.singleDeviceCount ?? 0} 2.el`,
       icon: Package,
       color: 'text-foreground',
       bg: 'bg-muted',
@@ -583,9 +583,9 @@ function CashFlowTab({ startDate, endDate }: { startDate?: string; endDate?: str
   );
 }
 
-// ─── Stock Status (from /new-products) ───────────────────────
+// ─── Stock Status (from /bulk-products) ───────────────────────
 function StockReportTab() {
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<any>('/new-products', {}, { initialLimit: 20 });
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<any>('/bulk-products', {}, { initialLimit: 20 });
 
   const columns: ColumnDef<any>[] = [
     {

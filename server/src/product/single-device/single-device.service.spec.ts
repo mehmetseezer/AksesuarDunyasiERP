@@ -1,14 +1,14 @@
-// src/product/used-product/used-product.service.spec.ts
+// src/product/single-device/single-device.service.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
-import { UsedProductService } from './used-product.service';
+import { SingleDeviceService } from './single-device.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { MovementType, UsedStatus } from '@prisma/client';
+import { MovementType, DeviceStatus } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 
 // PrismaService için mock
 const mockPrismaService = () => ({
-  usedProduct: {
+  singleDevice: {
     findUnique: jest.fn(),
     findFirst: jest.fn(),
     findMany: jest.fn(),
@@ -21,19 +21,19 @@ const mockPrismaService = () => ({
   },
 });
 
-describe('UsedProductService', () => {
-  let service: UsedProductService;
+describe('SingleDeviceService', () => {
+  let service: SingleDeviceService;
   let prisma: any;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        UsedProductService,
+        SingleDeviceService,
         { provide: PrismaService, useFactory: mockPrismaService },
       ],
     }).compile();
 
-    service = module.get<UsedProductService>(UsedProductService);
+    service = module.get<SingleDeviceService>(SingleDeviceService);
     prisma = module.get<PrismaService>(PrismaService);
   });
 
@@ -48,27 +48,27 @@ describe('UsedProductService', () => {
       name: 'Test Phone',
       purchase_price: 1000,
       selling_price: 1500,
-      status: UsedStatus.IN_STOCK,
+      status: DeviceStatus.IN_STOCK,
     };
 
     it('should create a new used product and add stock movement if status is IN_STOCK', async () => {
       const createdProduct = { id: 1, ...dto, company_id: companyId };
-      prisma.usedProduct.findUnique.mockResolvedValue(null);
-      prisma.usedProduct.create.mockResolvedValue(createdProduct);
+      prisma.singleDevice.findUnique.mockResolvedValue(null);
+      prisma.singleDevice.create.mockResolvedValue(createdProduct);
       prisma.stockMovement.create.mockResolvedValue({});
 
       const result = await service.create(companyId, dto as any);
 
-      expect(prisma.usedProduct.findUnique).toHaveBeenCalledWith({
+      expect(prisma.singleDevice.findUnique).toHaveBeenCalledWith({
         where: { imei: dto.imei },
       });
-      expect(prisma.usedProduct.create).toHaveBeenCalledWith({
+      expect(prisma.singleDevice.create).toHaveBeenCalledWith({
         data: { company_id: companyId, ...dto },
       });
       expect(prisma.stockMovement.create).toHaveBeenCalledWith({
         data: {
           company_id: companyId,
-          used_product_id: createdProduct.id,
+          single_device_id: createdProduct.id,
           type: MovementType.IN,
           quantity: 1,
           reason: 'Ürün stoğa eklendi',
@@ -78,18 +78,18 @@ describe('UsedProductService', () => {
     });
 
     it('should throw ConflictException if IMEI already exists', async () => {
-      prisma.usedProduct.findUnique.mockResolvedValue({ id: 1 });
+      prisma.singleDevice.findUnique.mockResolvedValue({ id: 1 });
 
       await expect(service.create(companyId, dto as any)).rejects.toThrow(
         ConflictException,
       );
-      expect(prisma.usedProduct.create).not.toHaveBeenCalled();
+      expect(prisma.singleDevice.create).not.toHaveBeenCalled();
     });
 
     it('should not create stock movement if status is not IN_STOCK', async () => {
-      const dtoNotInStock = { ...dto, status: UsedStatus.SOLD };
-      prisma.usedProduct.findUnique.mockResolvedValue(null);
-      prisma.usedProduct.create.mockResolvedValue({ id: 2, ...dtoNotInStock });
+      const dtoNotInStock = { ...dto, status: DeviceStatus.SOLD };
+      prisma.singleDevice.findUnique.mockResolvedValue(null);
+      prisma.singleDevice.create.mockResolvedValue({ id: 2, ...dtoNotInStock });
 
       await service.create(companyId, dtoNotInStock as any);
 
@@ -105,12 +105,12 @@ describe('UsedProductService', () => {
       const mockData = [{ id: 1, name: 'Product A' }];
       const mockTotal = 12;
 
-      prisma.usedProduct.findMany.mockResolvedValue(mockData);
-      prisma.usedProduct.count.mockResolvedValue(mockTotal);
+      prisma.singleDevice.findMany.mockResolvedValue(mockData);
+      prisma.singleDevice.count.mockResolvedValue(mockTotal);
 
       const result = await service.findAll(companyId, pagination);
 
-      expect(prisma.usedProduct.findMany).toHaveBeenCalledWith({
+      expect(prisma.singleDevice.findMany).toHaveBeenCalledWith({
         where: { company_id: companyId, deleted_at: null },
         orderBy: { name: 'asc' },
         skip: 5, // (2-1)*5
@@ -130,19 +130,19 @@ describe('UsedProductService', () => {
 
   describe('findByStatus', () => {
     const companyId = 1;
-    const status = UsedStatus.IN_STOCK;
+    const status = DeviceStatus.IN_STOCK;
     const pagination: PaginationDto = { page: 1, limit: 10 };
 
     it('should return paginated products filtered by status', async () => {
       const mockData = [{ id: 1, name: 'Product A', status }];
       const mockTotal = 5;
 
-      prisma.usedProduct.findMany.mockResolvedValue(mockData);
-      prisma.usedProduct.count.mockResolvedValue(mockTotal);
+      prisma.singleDevice.findMany.mockResolvedValue(mockData);
+      prisma.singleDevice.count.mockResolvedValue(mockTotal);
 
       const result = await service.findByStatus(companyId, status, pagination);
 
-      expect(prisma.usedProduct.findMany).toHaveBeenCalledWith({
+      expect(prisma.singleDevice.findMany).toHaveBeenCalledWith({
         where: { company_id: companyId, status, deleted_at: null },
         orderBy: { name: 'asc' },
         skip: 0,
@@ -159,11 +159,11 @@ describe('UsedProductService', () => {
 
     it('should return a product with stock movements', async () => {
       const mockProduct = { id: productId, name: 'Product' };
-      prisma.usedProduct.findFirst.mockResolvedValue(mockProduct);
+      prisma.singleDevice.findFirst.mockResolvedValue(mockProduct);
 
       const result = await service.findOne(companyId, productId);
 
-      expect(prisma.usedProduct.findFirst).toHaveBeenCalledWith({
+      expect(prisma.singleDevice.findFirst).toHaveBeenCalledWith({
         where: { id: productId, company_id: companyId, deleted_at: null },
         include: {
           stockMovements: {
@@ -176,7 +176,7 @@ describe('UsedProductService', () => {
     });
 
     it('should throw NotFoundException if product not found', async () => {
-      prisma.usedProduct.findFirst.mockResolvedValue(null);
+      prisma.singleDevice.findFirst.mockResolvedValue(null);
 
       await expect(service.findOne(companyId, productId)).rejects.toThrow(
         NotFoundException,
@@ -191,14 +191,14 @@ describe('UsedProductService', () => {
       id: productId,
       imei: '111',
       name: 'Old',
-      status: UsedStatus.IN_STOCK,
+      status: DeviceStatus.IN_STOCK,
     };
 
     it('should update product and create stock movement when status changes', async () => {
-      const dto = { status: UsedStatus.SOLD };
-      prisma.usedProduct.findFirst.mockResolvedValue(existingProduct);
-      prisma.usedProduct.findUnique.mockResolvedValue(null); // IMEI çakışması yok
-      prisma.usedProduct.update.mockResolvedValue({
+      const dto = { status: DeviceStatus.SOLD };
+      prisma.singleDevice.findFirst.mockResolvedValue(existingProduct);
+      prisma.singleDevice.findUnique.mockResolvedValue(null); // IMEI çakışması yok
+      prisma.singleDevice.update.mockResolvedValue({
         ...existingProduct,
         ...dto,
       });
@@ -206,17 +206,17 @@ describe('UsedProductService', () => {
 
       const result = await service.update(companyId, productId, dto as any);
 
-      expect(prisma.usedProduct.update).toHaveBeenCalledWith({
+      expect(prisma.singleDevice.update).toHaveBeenCalledWith({
         where: { id: productId },
         data: dto,
       });
       expect(prisma.stockMovement.create).toHaveBeenCalledWith({
         data: {
           company_id: companyId,
-          used_product_id: productId,
+          single_device_id: productId,
           type: MovementType.OUT,
           quantity: 1,
-          reason: `Ürün durumu değişti: ${UsedStatus.SOLD}`,
+          reason: `Ürün durumu değişti: ${DeviceStatus.SOLD}`,
         },
       });
       expect(result).toBeDefined();
@@ -224,19 +224,19 @@ describe('UsedProductService', () => {
 
     it('should throw ConflictException if new IMEI already exists', async () => {
       const dto = { imei: '222' };
-      prisma.usedProduct.findFirst.mockResolvedValue(existingProduct);
-      prisma.usedProduct.findUnique.mockResolvedValue({ id: 2 });
+      prisma.singleDevice.findFirst.mockResolvedValue(existingProduct);
+      prisma.singleDevice.findUnique.mockResolvedValue({ id: 2 });
 
       await expect(service.update(companyId, productId, dto as any)).rejects.toThrow(
         ConflictException,
       );
-      expect(prisma.usedProduct.update).not.toHaveBeenCalled();
+      expect(prisma.singleDevice.update).not.toHaveBeenCalled();
     });
 
     it('should update without stock movement if status unchanged', async () => {
       const dto = { name: 'New Name' };
-      prisma.usedProduct.findFirst.mockResolvedValue(existingProduct);
-      prisma.usedProduct.update.mockResolvedValue({ ...existingProduct, ...dto });
+      prisma.singleDevice.findFirst.mockResolvedValue(existingProduct);
+      prisma.singleDevice.update.mockResolvedValue({ ...existingProduct, ...dto });
 
       await service.update(companyId, productId, dto as any);
 
@@ -249,15 +249,15 @@ describe('UsedProductService', () => {
     const productId = 1;
 
     it('should soft delete the product', async () => {
-      prisma.usedProduct.findFirst.mockResolvedValue({ id: productId });
-      prisma.usedProduct.update.mockResolvedValue({
+      prisma.singleDevice.findFirst.mockResolvedValue({ id: productId });
+      prisma.singleDevice.update.mockResolvedValue({
         id: productId,
         deleted_at: new Date(),
       });
 
       const result = await service.remove(companyId, productId);
 
-      expect(prisma.usedProduct.update).toHaveBeenCalledWith({
+      expect(prisma.singleDevice.update).toHaveBeenCalledWith({
         where: { id: productId },
         data: { deleted_at: expect.any(Date) },
       });
@@ -265,7 +265,7 @@ describe('UsedProductService', () => {
     });
 
     it('should throw NotFoundException if product not found', async () => {
-      prisma.usedProduct.findFirst.mockResolvedValue(null);
+      prisma.singleDevice.findFirst.mockResolvedValue(null);
 
       await expect(service.remove(companyId, productId)).rejects.toThrow(
         NotFoundException,

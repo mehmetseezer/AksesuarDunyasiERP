@@ -19,78 +19,74 @@ import {
   ApiResponse,
   ApiQuery,
 } from '@nestjs/swagger';
-import { UsedProductService } from './used-product.service';
-import { CreateUsedProductDto } from './dto/create-used-product.dto';
-import { UpdateUsedProductDto } from './dto/update-used-product.dto';
-import { UsedProductQueryDto } from './dto/used-product-query.dto';
+import { BulkProductService } from './bulk-product.service';
+import { CreateBulkProductDto } from './dto/create-bulk-product.dto';
+import { UpdateBulkProductDto } from './dto/update-bulk-product.dto';
+import { PaginationDto } from '../../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CompanyId } from '../../auth/decorators/company.decorator';
-import { Role, UsedStatus } from '@prisma/client';
+import { Role } from '@prisma/client';
 
 @ApiTags('products')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller('used-products')
-export class UsedProductController {
-  constructor(private readonly usedProductService: UsedProductService) {}
+@Controller('bulk-products')
+export class BulkProductController {
+  constructor(private readonly bulkProductService: BulkProductService) {}
 
   @Post()
   @Roles(Role.ADMIN, Role.MANAGER)
-  @ApiOperation({ summary: 'Yeni ikinci el ürün ekle (Admin/Manager)' })
+  @ApiOperation({ summary: 'Yeni toptan ürün ekle (Admin/Manager)' })
   @ApiResponse({ status: 201, description: 'Ürün oluşturuldu' })
-  @ApiResponse({ status: 409, description: 'IMEI zaten kayıtlı' })
+  @ApiResponse({ status: 409, description: 'Barkod zaten kayıtlı' })
   create(
     @CompanyId() companyId: number,
-    @Body() dto: CreateUsedProductDto,
+    @Body() dto: CreateBulkProductDto,
   ) {
-    return this.usedProductService.create(companyId, dto);
+    return this.bulkProductService.create(companyId, dto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Tüm ikinci el ürünleri listele (sayfalama)' })
+  @ApiOperation({ summary: 'Tüm toptan ürünleri listele (sayfalama)' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
-  @ApiQuery({ name: 'status', enum: UsedStatus, required: false })
   findAll(
     @CompanyId() companyId: number,
-    @Query() query: UsedProductQueryDto,
+    @Query() pagination: PaginationDto,
   ) {
-    if (query.status) {
-      return this.usedProductService.findByStatus(companyId, query.status, query);
-    }
-    return this.usedProductService.findAll(companyId, query);
+    return this.bulkProductService.findAll(companyId, pagination);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'ID ile ikinci el ürün getir' })
+  @ApiOperation({ summary: 'ID ile toptan ürün getir' })
   @ApiResponse({ status: 404, description: 'Ürün bulunamadı' })
   findOne(
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
   ) {
-    return this.usedProductService.findOne(companyId, id);
+    return this.bulkProductService.findOne(companyId, id);
   }
 
   @Patch(':id')
   @Roles(Role.ADMIN, Role.MANAGER)
-  @ApiOperation({ summary: 'İkinci el ürün bilgilerini güncelle (Admin/Manager)' })
+  @ApiOperation({ summary: 'Toptan ürün bilgilerini güncelle (Admin/Manager)' })
   @ApiResponse({ status: 200, description: 'Güncelleme başarılı' })
   @ApiResponse({ status: 404, description: 'Ürün bulunamadı' })
-  @ApiResponse({ status: 409, description: 'IMEI çakışması' })
+  @ApiResponse({ status: 409, description: 'Barkod çakışması' })
   update(
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateUsedProductDto,
+    @Body() dto: UpdateBulkProductDto,
   ) {
-    return this.usedProductService.update(companyId, id, dto);
+    return this.bulkProductService.update(companyId, id, dto);
   }
 
   @Delete(':id')
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'İkinci el ürünü sil (soft delete) - Sadece Admin' })
+  @ApiOperation({ summary: 'Toptan ürünü sil (soft delete) - Sadece Admin' })
   @ApiResponse({ status: 204, description: 'Silme başarılı' })
   @ApiResponse({ status: 403, description: 'Yetkisiz erişim' })
   @ApiResponse({ status: 404, description: 'Ürün bulunamadı' })
@@ -98,6 +94,6 @@ export class UsedProductController {
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
   ) {
-    await this.usedProductService.remove(companyId, id);
+    await this.bulkProductService.remove(companyId, id);
   }
 }

@@ -12,7 +12,7 @@ import { PurchaseItemDto } from './purchase-item.dto';
 
 export class CreatePurchaseDto {
   @ApiPropertyOptional({ example: 1 })
-  @ValidateIf((o) => o.hasNewProduct()) // Eğer yeni ürün varsa zorunlu
+  @ValidateIf((o) => o.hasBulkProduct()) // Eğer yeni ürün varsa zorunlu
   @IsNumber()
   @Type(() => Number)
   supplier_id?: number;
@@ -46,7 +46,7 @@ export class CreatePurchaseDto {
   description?: string;
 
   // Yardımcı metod (validasyon için)
-  private hasNewProduct(): boolean {
-    return this.items?.some(item => !!item.new_product_id) ?? false;
+  private hasBulkProduct(): boolean {
+    return this.items?.some(item => !!item.bulk_product_id) ?? false;
   }
 }
