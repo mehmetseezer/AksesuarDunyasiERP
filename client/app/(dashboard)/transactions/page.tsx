@@ -16,6 +16,9 @@ import {
   Loader2,
   X,
   ChevronRight,
+  Building2,
+  Plus,
+  Smartphone
 } from 'lucide-react';
 import {
   Card,
@@ -48,8 +51,9 @@ import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import { useRole } from '@/hooks/useRole';
 import api from '@/lib/axios';
-import { Sale, Purchase, Return, Trade } from '@/lib/types';
+import { Sale, Purchase, Return, Trade, SupplierReturn, SaleItem, PurchaseItem, SupplierReturnItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
 
 function fmt(n: string | number) {
   return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
@@ -71,16 +75,18 @@ export default function TransactionsPage() {
       </div>
 
       <Tabs defaultValue="sales">
-        <TabsList className="grid w-full grid-cols-4 max-w-lg">
+        <TabsList className="grid w-full grid-cols-5 max-w-2xl gap-2 h-auto p-1">
           <TabsTrigger value="sales" className="gap-1.5"><ShoppingCart className="h-3.5 w-3.5" />Satışlar</TabsTrigger>
           <TabsTrigger value="purchases" className="gap-1.5"><ShoppingBag className="h-3.5 w-3.5" />Alımlar</TabsTrigger>
           <TabsTrigger value="returns" className="gap-1.5"><RotateCcw className="h-3.5 w-3.5" />İadeler</TabsTrigger>
+          <TabsTrigger value="supplier-returns" className="gap-1.5"><Building2 className="h-3.5 w-3.5" />Tedarikçi İadeleri</TabsTrigger>
           <TabsTrigger value="trades" className="gap-1.5"><ArrowRightLeft className="h-3.5 w-3.5" />Takaslar</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sales"><SalesTab /></TabsContent>
         <TabsContent value="purchases"><PurchasesTab /></TabsContent>
         <TabsContent value="returns"><ReturnsTab /></TabsContent>
+        <TabsContent value="supplier-returns"><SupplierReturnsTab /></TabsContent>
         <TabsContent value="trades"><TradesTab /></TabsContent>
       </Tabs>
     </div>
@@ -192,6 +198,7 @@ function SalesTab() {
 // ═══ PURCHASES ════════════════════════════════════════════════
 function PurchasesTab() {
   const [selected, setSelected] = useState<Purchase | null>(null);
+  const [returnPurchase, setReturnPurchase] = useState<Purchase | null>(null);
   const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<Purchase>('/purchases', {}, { initialLimit: 15 });
 
   const columns: ColumnDef<Purchase>[] = [
@@ -237,11 +244,24 @@ function PurchasesTab() {
     {
       key: 'view',
       header: '',
-      headerClassName: 'w-10',
+      headerClassName: 'w-20',
       render: (row) => (
-        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setSelected(row)}>
-          <Eye className="h-3.5 w-3.5" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setSelected(row)}>
+            <Eye className="h-3.5 w-3.5" />
+          </Button>
+          {(row.supplier_id) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 w-7 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+              title="İade Et"
+              onClick={() => setReturnPurchase(row)}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
       ),
     },
   ];
@@ -262,6 +282,17 @@ function PurchasesTab() {
         <PurchaseDetailModal
           purchase={selected}
           onClose={() => setSelected(null)}
+        />
+      )}
+
+      {returnPurchase && (
+        <CreateSupplierReturnModal
+          initialPurchase={returnPurchase}
+          onClose={() => setReturnPurchase(null)}
+          onSuccess={() => {
+            setReturnPurchase(null);
+            // Alımlar sayfasını yenilemeye gerek yok çünkü iade farklı bir tablo
+          }}
         />
       )}
     </div>
@@ -443,7 +474,7 @@ function SaleDetailModal({ sale, onClose, onReturn }: { sale: Sale; onClose: () 
 
           {(sale.items?.length ?? 0) > 0 && (
             <div className="rounded-xl border border-border/60 divide-y divide-border/40">
-              {sale.items?.map((item, i) => (
+              {sale.items?.map((item: SaleItem, i: number) => (
                 <div key={i} className="flex justify-between p-3 text-sm">
                   <span>{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'} {item.quantity > 1 ? `×${item.quantity}` : ''}</span>
                   <span className="font-semibold">{fmt(Number(item.unit_price) * item.quantity)}</span>
@@ -486,7 +517,7 @@ function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClos
 
           {(purchase.items?.length ?? 0) > 0 && (
             <div className="rounded-xl border border-border/60 divide-y divide-border/40">
-              {purchase.items?.map((item, i) => (
+              {purchase.items?.map((item: PurchaseItem, i: number) => (
                 <div key={i} className="flex flex-col p-3 text-sm">
                   <div className="flex justify-between font-medium">
                     <span>
@@ -559,8 +590,8 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
   };
 
   const totalReturn = (saleData?.items ?? [])
-    .filter((item) => selectedItems[item.id] !== undefined)
-    .reduce((s, item) => s + Number(item.unit_price) * (selectedItems[item.id] ?? 0), 0);
+    .filter((item: SaleItem) => selectedItems[item.id] !== undefined)
+    .reduce((s: number, item: SaleItem) => s + Number(item.unit_price) * (selectedItems[item.id] ?? 0), 0);
 
   // Sync refundAmount with totalReturn by default
   useEffect(() => {
@@ -627,7 +658,7 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
               <div>
                 <Label className="mb-2 block">İade Edilecek Ürünler</Label>
                 <div className="rounded-xl border border-border/60 divide-y divide-border/40">
-                  {saleData.items?.map((item) => {
+                  {saleData.items?.map((item: SaleItem) => {
                     const isSelected = selectedItems[item.id] !== undefined;
                     return (
                       <div key={item.id} className={cn('flex items-center justify-between p-3 text-sm cursor-pointer transition-colors hover:bg-muted/30', isSelected && 'bg-primary/5')}
@@ -689,6 +720,163 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
             İadeyi Onayla
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ═══ SUPPLIER RETURNS ══════════════════════════════════════════
+function SupplierReturnsTab() {
+  const [selected, setSelected] = useState<SupplierReturn | null>(null);
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<SupplierReturn>('/supplier-return', {}, { initialLimit: 15 });
+
+  const columns: ColumnDef<SupplierReturn>[] = [
+    {
+      key: 'created_at',
+      header: 'Tarih',
+      render: (row) => <span className="text-sm text-muted-foreground">{dateStr(row.created_at)}</span>,
+    },
+    {
+      key: 'supplier',
+      header: 'Tedarikçi',
+      render: (row) => (
+        <div className="flex items-center gap-2">
+          <div className="h-7 w-7 rounded-lg bg-indigo-500/10 flex items-center justify-center">
+            <Building2 className="h-3.5 w-3.5 text-indigo-500" />
+          </div>
+          <span className="text-sm font-semibold">{row.supplier?.name ?? '—'}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'total_amount',
+      header: 'Toplam Tutar',
+      render: (row) => <span className="font-bold text-destructive">{fmt(row.total_amount)}</span>,
+    },
+    {
+      key: 'received_amount',
+      header: 'Alınan Nakit',
+      render: (row) => Number(row.received_amount) > 0 
+        ? <span className="badge-rose">{fmt(row.received_amount)}</span> 
+        : <span className="text-muted-foreground text-xs">Borçtan Düşüldü</span>,
+    },
+    {
+      key: 'employee',
+      header: 'Personel',
+      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+    },
+    {
+      key: 'actions',
+      header: '',
+      headerClassName: 'w-12',
+      render: (row) => (
+        <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setSelected(row)}>
+          <Eye className="h-4 w-4" />
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4 mt-4">
+      <DataTable
+        columns={columns}
+        data={data}
+        isLoading={isLoading}
+        emptyText="Henüz bir tedarikçi iadesi bulunmuyor"
+        emptyIcon={<RotateCcw className="h-12 w-12 text-muted-foreground/30" />}
+        rowKey={(r) => r.id}
+      />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
+
+      {selected && (
+        <SupplierReturnDetailModal
+          data={selected}
+          onClose={() => setSelected(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>İade Detayı #{data.id}</DialogTitle>
+        </DialogHeader>
+        
+        <div className="space-y-6 py-4">
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="space-y-1">
+              <p className="text-muted-foreground">Tedarikçi</p>
+              <p className="font-semibold">{data.supplier?.name}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground">Tarih</p>
+              <p className="font-semibold">{dateStr(data.created_at)}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground">Personel</p>
+              <p className="font-semibold">{data.employee?.name}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground">İade Sebebi</p>
+              <p className="font-semibold">{data.reason || '—'}</p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">İade Edilen Ürünler</h3>
+             <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+                {data.items?.map((item: SupplierReturnItem) => (
+                  <div key={item.id} className="p-3 text-sm hover:bg-muted/5 transition-colors">
+                    <div className="flex justify-between items-start mb-1">
+                      <div className="flex items-center gap-2">
+                        {item.bulk_product_id ? <Package className="h-4 w-4 text-indigo-500" /> : <Smartphone className="h-4 w-4 text-amber-500" />}
+                        <span className="font-bold">
+                          {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                          {item.quantity > 1 ? ` ×${item.quantity}` : ''}
+                        </span>
+                      </div>
+                      <span className="font-black text-primary">{fmt(Number(item.unit_price) * item.quantity)}</span>
+                    </div>
+                    {item.purchaseItem && (
+                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-1">
+                         <ShoppingCart className="h-3 w-3" />
+                         <span>Alım #{item.purchaseItem.purchase.id} ({new Date(item.purchaseItem.purchase.created_at).toLocaleDateString()})</span>
+                      </div>
+                    )}
+                    {item.singleDevice?.imei && (
+                      <p className="text-[10px] font-mono text-muted-foreground mt-0.5 ml-6">IMEI: {item.singleDevice.imei}</p>
+                    )}
+                  </div>
+                ))}
+             </div>
+          </div>
+
+          <div className="bg-muted/20 rounded-2xl p-4 border border-border/40 space-y-2">
+             <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Toplam İade Değeri</span>
+                <span className="font-bold">{fmt(data.total_amount)}</span>
+             </div>
+             <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground text-success font-medium">Alınan Nakit</span>
+                <span className="font-bold text-success">{fmt(data.received_amount)}</span>
+             </div>
+             <div className="flex justify-between items-center pt-2 border-t border-border/40">
+                <span className="text-sm font-bold">Borçtan Düşülen</span>
+                <span className="text-xl font-black text-destructive">
+                   {fmt(Number(data.total_amount) - Number(data.received_amount))}
+                </span>
+             </div>
+          </div>
+        </div>
+        
+        <div className="flex justify-end">
+           <Button variant="outline" onClick={onClose}>Kapat</Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

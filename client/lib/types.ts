@@ -121,6 +121,7 @@ export interface Sale {
   employee?: { name: string } | null;
   items?: SaleItem[];
   commission?: Commission | null;
+  supplierReturns?: SupplierReturn[];
 }
 
 export interface PurchaseItem {
@@ -149,6 +150,7 @@ export interface Purchase {
   customer?: { name: string } | null;
   employee?: { name: string } | null;
   items?: PurchaseItem[];
+  supplierReturns?: SupplierReturn[];
 }
 
 export interface ReturnItem {
@@ -267,4 +269,38 @@ export interface DashboardSummary {
     time: string;
     positive: boolean;
   }[];
+}
+
+// ==================== TEDARİKÇİ İADELERİ ====================
+
+export interface SupplierReturnItem {
+  id: number;
+  supplier_return_id: number;
+  purchase_item_id: number | null;
+  bulk_product_id: number | null;
+  single_device_id: number | null;
+  quantity: number;
+  unit_price: string;
+  bulkProduct?: { brand: string; model: string; barcode?: string | null } | null;
+  singleDevice?: { name: string; imei: string } | null;
+  purchaseItem?: {
+    purchase: { id: number; created_at: string };
+  } | null;
+}
+
+export interface SupplierReturn {
+  id: number;
+  company_id: number;
+  supplier_id: number;
+  employee_id: number;
+  purchase_id: number | null;
+  total_amount: string;
+  received_amount: string;
+  reason: string | null;
+  created_at: string;
+  updated_at: string;
+  supplier?: { name: string } | null;
+  employee?: { name: string } | null;
+  purchase?: { id: number } | null;
+  items?: SupplierReturnItem[];
 }

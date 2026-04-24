@@ -15,9 +15,10 @@ import { TradeModule } from './trade/trade.module';
 import { EmployeeModule } from './employee/employee.module';
 import { CommissionModule } from './commission/commission.module';
 import { AuditModule } from './audit/audit.module';
+import { SupplierReturnModule } from './supplier-return/supplier-return.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, CustomerModule, SupplierModule, ProductModule, SaleModule, PurchaseModule, ExpenseModule, ReportModule, ReturnModule, TradeModule, EmployeeModule, CommissionModule, AuditModule],
+  imports: [PrismaModule, AuthModule, CustomerModule, SupplierModule, ProductModule, SaleModule, PurchaseModule, ExpenseModule, ReportModule, ReturnModule, TradeModule, EmployeeModule, CommissionModule, AuditModule, SupplierReturnModule],
   controllers: [AppController],
   providers: [AppService],
 })

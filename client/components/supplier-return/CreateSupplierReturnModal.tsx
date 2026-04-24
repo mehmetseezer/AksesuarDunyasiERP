@@ -1,0 +1,208 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { RotateCcw, Loader2, AlertCircle, ShoppingBag, Plus, X } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import api from '@/lib/axios';
+import { Purchase, Supplier } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+interface Props {
+  initialPurchase?: Purchase;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export default function CreateSupplierReturnModal({ initialPurchase, onClose, onSuccess }: Props) {
+  const [purchaseId, setPurchaseId] = useState(initialPurchase?.id.toString() ?? '');
+  const [reason, setReason] = useState('');
+  const [purchaseData, setPurchaseData] = useState<Purchase | null>(initialPurchase ?? null);
+  const [selectedItems, setSelectedItems] = useState<Record<number, number>>({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [receivedAmount, setReceivedAmount] = useState<string>('');
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchPurchase = async () => {
+    if (!purchaseId) return;
+    setIsLoading(true); setError(null);
+    try {
+      const { data } = await api.get<Purchase>(`/purchases/${purchaseId}`);
+      if (!data.supplier_id) {
+        setError('Sadece tedarikçi alımları iade edilebilir');
+        setPurchaseData(null);
+      } else {
+        setPurchaseData(data);
+        setSelectedItems({});
+      }
+    } catch (e: any) {
+      setError('Alım bulunamadı');
+      setPurchaseData(null);
+    } finally { setIsLoading(false); }
+  };
+
+  const toggleItem = (itemId: number, qty: number) => {
+    setSelectedItems((prev) =>
+      prev[itemId] !== undefined
+        ? Object.fromEntries(Object.entries(prev).filter(([k]) => Number(k) !== itemId))
+        : { ...prev, [itemId]: qty },
+    );
+  };
+
+  const totalReturn = (purchaseData?.items ?? [])
+    .filter((item) => selectedItems[item.id] !== undefined)
+    .reduce((s, item) => s + Number(item.unit_cost) * (selectedItems[item.id] ?? 0), 0);
+
+  // Sync receivedAmount with 0 by default (assuming debt deduction)
+  useEffect(() => {
+    setReceivedAmount('0');
+  }, [totalReturn]);
+
+  const handleSubmit = async () => {
+    if (!purchaseData || Object.keys(selectedItems).length === 0) { setError('İade için ürün seçin'); return; }
+    setIsSubmitting(true); setError(null);
+    try {
+      await api.post('/supplier-return', {
+        supplier_id: purchaseData.supplier_id,
+        purchase_id: purchaseData.id,
+        reason: reason || undefined,
+        total_amount: totalReturn,
+        received_amount: parseFloat(receivedAmount) || 0,
+        items: Object.entries(selectedItems).map(([id, qty]) => {
+            const item = purchaseData.items?.find(i => i.id === parseInt(id));
+            return {
+                purchase_item_id: parseInt(id),
+                bulk_product_id: item?.bulk_product_id,
+                single_device_id: item?.single_device_id,
+                quantity: qty,
+                unit_price: Number(item?.unit_cost)
+            };
+        }),
+      });
+      onSuccess();
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'İade oluşturulamadı');
+    } finally { setIsSubmitting(false); }
+  };
+
+  const fmt = (n: string | number) => `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <RotateCcw className="h-5 w-5 text-destructive" />
+            Tedarikçi İadesi Oluştur
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4 py-2">
+          {!initialPurchase && (
+            <div className="form-field">
+              <Label>Alım ID</Label>
+              <div className="flex gap-2">
+                <Input
+                  type="number"
+                  placeholder="Alım numarasını girin"
+                  value={purchaseId}
+                  onChange={(e) => setPurchaseId(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && fetchPurchase()}
+                />
+                <Button variant="outline" onClick={fetchPurchase} disabled={isLoading || !purchaseId}>
+                  {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Ara'}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {purchaseData && (
+            <>
+              <div className="rounded-xl bg-muted/30 p-3 text-sm flex flex-col gap-1">
+                <div className="flex justify-between"><span className="text-muted-foreground">Tedarikçi</span><span>{purchaseData.supplier?.name ?? '—'}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Tarih</span><span>{new Date(purchaseData.created_at).toLocaleDateString('tr-TR')}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Toplam Tutar</span><span className="font-bold">{fmt(purchaseData.total_amount)}</span></div>
+              </div>
+
+              <div>
+                <Label className="mb-2 block">İade Edilecek Ürünler</Label>
+                <div className="rounded-xl border border-border/60 divide-y divide-border/40 max-h-[200px] overflow-y-auto">
+                  {purchaseData.items?.map((item) => {
+                    const isSelected = selectedItems[item.id] !== undefined;
+                    return (
+                      <div key={item.id} className={cn('flex items-center justify-between p-3 text-sm cursor-pointer transition-colors hover:bg-muted/30', isSelected && 'bg-primary/5')}
+                        onClick={() => toggleItem(item.id, item.quantity)}>
+                        <div className="flex items-center gap-2">
+                          <div className={cn('h-4 w-4 rounded border-2 transition-colors', isSelected ? 'bg-primary border-primary' : 'border-border')} />
+                          <div className="flex flex-col">
+                            <span>{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}</span>
+                            <span className="text-[10px] text-muted-foreground">{item.singleDevice?.imei || item.bulkProduct?.barcode}</span>
+                          </div>
+                          <span className="text-muted-foreground">×{item.quantity}</span>
+                        </div>
+                        <span className="font-semibold">{fmt(Number(item.unit_cost) * item.quantity)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="form-field">
+                <Label>İade Sebebi (Opsiyonel)</Label>
+                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Arızalı ürün, yanlış gönderim..." />
+              </div>
+
+              {Object.keys(selectedItems).length > 0 && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="form-field">
+                    <Label>İade Bedeli</Label>
+                    <div className="h-9 flex items-center px-3 rounded-lg bg-muted/50 text-sm font-semibold">
+                      {fmt(totalReturn)}
+                    </div>
+                  </div>
+                  <div className="form-field">
+                    <Label>Alınan Nakit</Label>
+                    <Input
+                      type="number"
+                      value={receivedAmount}
+                      onChange={(e) => setReceivedAmount(e.target.value)}
+                      placeholder="0"
+                      className="font-mono text-success font-bold"
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">Geri kalanı tedarikçi borcundan düşülür.</p>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {error && (
+            <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}
+            </div>
+          )}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>İptal</Button>
+          <Button
+            variant="destructive"
+            onClick={handleSubmit}
+            disabled={isSubmitting || !purchaseData || Object.keys(selectedItems).length === 0}
+            className="gap-2"
+          >
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+            İadeyi Tamamla
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

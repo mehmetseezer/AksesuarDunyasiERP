@@ -100,6 +100,7 @@ model Company {
   stockMovements   StockMovement[]
   returns          Return[]
   trades           Trade[]
+  supplierReturns  SupplierReturn[]
 
   @@map("companies")
 }
@@ -125,6 +126,7 @@ model Employee {
   auditLogs     AuditLog[]
   returns       Return[]
   trades          Trade[]
+  supplierReturns SupplierReturn[]
   refreshTokens   RefreshToken[]
   commissionRules CommissionRule[]
 
@@ -167,6 +169,7 @@ model BulkProduct {
   purchaseItems  PurchaseItem[]
   stockMovements StockMovement[]
   returnItems    ReturnItem[]
+  supplierReturnItems SupplierReturnItem[]
 
   @@unique([company_id, barcode])
   @@index([company_id, brand, model])
@@ -194,6 +197,7 @@ model SingleDevice {
   purchaseItems  PurchaseItem[]
   stockMovements StockMovement[]
   returnItems    ReturnItem[]
+  supplierReturnItems SupplierReturnItem[]
 
   @@unique([company_id, imei])
   @@index([company_id, status])
@@ -250,6 +254,7 @@ model Purchase {
   customer Customer?      @relation(fields: [customer_id], references: [id])
   items    PurchaseItem[]
   trade    Trade?
+  supplierReturns SupplierReturn[]
 
   @@index([company_id, created_at])
   @@index([supplier_id])
@@ -285,6 +290,7 @@ model PurchaseItem {
   purchase     Purchase      @relation(fields: [purchase_id], references: [id])
   bulkProduct  BulkProduct?  @relation(fields: [bulk_product_id], references: [id])
   singleDevice SingleDevice? @relation(fields: [single_device_id], references: [id])
+  supplierReturnItems SupplierReturnItem[]
 
   @@index([purchase_id])
   @@map("purchase_items")
@@ -488,6 +494,7 @@ model Supplier {
   company   Company    @relation(fields: [company_id], references: [id])
   purchases Purchase[]
   sales     Sale[]
+  supplierReturns SupplierReturn[]
 
   @@index([company_id, name])
   @@map("suppliers")
@@ -532,4 +539,46 @@ model StockMovement {
   @@index([bulk_product_id])
   @@index([single_device_id])
   @@map("stock_movements")
+}
+
+// ==================== TEDARİKÇİ İADELERİ ====================
+
+model SupplierReturn {
+  id              Int      @id @default(autoincrement())
+  company_id      Int
+  supplier_id     Int
+  employee_id     Int
+  purchase_id     Int?
+  total_amount    Decimal  @db.Decimal(12, 2)
+  received_amount Decimal  @db.Decimal(12, 2)
+  reason          String?
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  company  Company              @relation(fields: [company_id], references: [id])
+  supplier Supplier             @relation(fields: [supplier_id], references: [id])
+  employee Employee             @relation(fields: [employee_id], references: [id])
+  purchase Purchase?            @relation(fields: [purchase_id], references: [id])
+  items    SupplierReturnItem[]
+
+  @@index([company_id])
+  @@index([supplier_id])
+  @@map("supplier_returns")
+}
+
+model SupplierReturnItem {
+  id                 Int     @id @default(autoincrement())
+  supplier_return_id Int
+  purchase_item_id   Int?
+  bulk_product_id    Int?
+  single_device_id   Int?
+  quantity           Int     @default(1)
+  unit_price         Decimal @db.Decimal(12, 2)
+
+  supplierReturn  SupplierReturn @relation(fields: [supplier_return_id], references: [id])
+  purchaseItem    PurchaseItem?  @relation(fields: [purchase_item_id], references: [id])
+  bulkProduct     BulkProduct?   @relation(fields: [bulk_product_id], references: [id])
+  singleDevice    SingleDevice?  @relation(fields: [single_device_id], references: [id])
+
+  @@map("supplier_return_items")
 }
