@@ -42,6 +42,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 import api from '@/lib/axios';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 function fmt(n: string | number) {
   return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
@@ -250,8 +251,11 @@ export default function ReportsPage() {
         ))}
       </div>
 
-      <Tabs defaultValue="sales" className="space-y-4">
+      <Tabs defaultValue="end-of-day" className="space-y-4">
         <TabsList className="flex w-full overflow-x-auto justify-start md:inline-flex md:w-auto h-auto p-1 gap-1 scrollbar-hide">
+          <TabsTrigger value="end-of-day" className="gap-1.5 whitespace-nowrap">
+            <Calendar className="h-3.5 w-3.5" />Gün Sonu Raporu
+          </TabsTrigger>
           <TabsTrigger value="sales" className="gap-1.5 whitespace-nowrap">
             <BarChart3 className="h-3.5 w-3.5" />Satış Raporu
           </TabsTrigger>
@@ -269,12 +273,198 @@ export default function ReportsPage() {
           </TabsTrigger>
         </TabsList>
 
+        <TabsContent value="end-of-day" className="mt-4"><EndOfDayTab /></TabsContent>
         <TabsContent value="sales" className="mt-4"><SalesReportTab startDate={startDate} endDate={endDate} /></TabsContent>
         <TabsContent value="productivity" className="mt-4"><EmployeeProductivityTab startDate={startDate} endDate={endDate} /></TabsContent>
         <TabsContent value="top" className="mt-4"><TopProductsTab startDate={startDate} endDate={endDate} /></TabsContent>
         <TabsContent value="cashflow" className="mt-4"><CashFlowTab startDate={startDate} endDate={endDate} /></TabsContent>
         <TabsContent value="stock" className="mt-4"><StockReportTab /></TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+// ─── End of Day Report ────────────────────────────────────────
+function EndOfDayTab() {
+  const [data, setData] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const res = await api.get(`/reports/end-of-day?date=${date}`);
+      setData(res.data);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [date]);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
+  if (isLoading && !data) return <div className="py-20 flex justify-center"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center gap-4">
+        <div className="relative">
+          <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Input
+            type="date"
+            className="w-48 pl-9"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </div>
+        <Button onClick={loadData} disabled={isLoading} variant="outline" className="gap-2">
+          <RefreshCcw className={cn("h-4 w-4", isLoading && "animate-spin")} />
+          Yenile
+        </Button>
+      </div>
+
+      {data && (
+        <>
+          {/* Summary Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card className="bg-primary/5 border-primary/20 shadow-sm overflow-hidden group hover:border-primary/40 transition-all">
+              <CardContent className="p-4 text-center">
+                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satış Toplamı</p>
+                <p className="text-2xl font-black text-primary">{fmt(data.summary.totalSales)}</p>
+              </CardContent>
+            </Card>
+            <Card className="bg-success/5 border-success/20 shadow-sm overflow-hidden group hover:border-success/40 transition-all">
+              <CardContent className="p-4 text-center">
+                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satış Kârı</p>
+                <p className="text-2xl font-black text-success">{fmt(data.summary.salesProfit)}</p>
+              </CardContent>
+            </Card>
+            <Card className="bg-destructive/5 border-destructive/20 shadow-sm overflow-hidden group hover:border-destructive/40 transition-all">
+              <CardContent className="p-4 text-center">
+                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Giderler</p>
+                <p className="text-2xl font-black text-destructive">{fmt(data.summary.totalExpenses)}</p>
+              </CardContent>
+            </Card>
+            <Card className="bg-warning/5 border-warning/20 shadow-sm overflow-hidden group hover:border-warning/40 transition-all">
+              <CardContent className="p-4 text-center">
+                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Net Kâr</p>
+                <p className={cn("text-2xl font-black", data.summary.netProfit >= 0 ? "text-success" : "text-destructive")}>
+                  {fmt(data.summary.netProfit)}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6">
+            <Card className="border-border/60 shadow-md overflow-hidden">
+              <CardHeader className="pb-3 border-b border-border/40 bg-muted/5">
+                <CardTitle className="text-lg flex items-center gap-2 font-bold">
+                  <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <ShoppingCart className="h-4 w-4 text-primary" />
+                  </div>
+                  Bugünkü Satışlar
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b bg-muted/30 text-left text-[10px] uppercase text-muted-foreground font-black tracking-widest">
+                        <th className="px-6 py-4">Müşteri</th>
+                        <th className="px-6 py-4">Ürünler</th>
+                        <th className="px-6 py-4">Açıklama</th>
+                        <th className="px-6 py-4 text-right">Tutar</th>
+                        <th className="px-6 py-4 text-right">Kâr</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {data.details.sales.map((s: any) => (
+                        <tr key={s.id} className="hover:bg-muted/10 transition-colors">
+                          <td className="px-6 py-4 font-bold">{s.customer?.name || 'Genel Müşteri'}</td>
+                          <td className="px-6 py-4">
+                            <div className="flex flex-wrap gap-1 max-w-md">
+                              {s.items.map((it: any, i: number) => (
+                                <Badge key={i} variant="outline" className="text-[10px] bg-background">
+                                  {it.quantity}x {it.bulkProduct ? `${it.bulkProduct.brand} ${it.bulkProduct.model}` : it.singleDevice?.name}
+                                </Badge>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                             {s.description ? (
+                               <span className="text-xs bg-amber-50 text-amber-700 px-2 py-1 rounded border border-amber-100 italic">{s.description}</span>
+                             ) : <span className="text-muted-foreground/40">—</span>}
+                          </td>
+                          <td className="px-6 py-4 text-right font-black text-primary">{fmt(s.total_amount)}</td>
+                          <td className="px-6 py-4 text-right text-success font-bold">{fmt(s.profit)}</td>
+                        </tr>
+                      ))}
+                      {data.details.sales.length === 0 && (
+                        <tr><td colSpan={5} className="py-20 text-center text-muted-foreground">Bugün henüz satış yapılmadı.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="border-border/60 shadow-sm overflow-hidden">
+                <CardHeader className="pb-3 border-b border-border/40 bg-destructive/5">
+                  <CardTitle className="text-base flex items-center gap-2 font-bold text-destructive">
+                    <ArrowDownRight className="h-4 w-4" /> Giderler
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <tbody className="divide-y divide-border/40">
+                        {data.details.expenses.map((e: any) => (
+                          <tr key={e.id} className="hover:bg-muted/5 transition-colors">
+                            <td className="px-6 py-3 font-bold">{e.title}</td>
+                            <td className="px-6 py-3 text-xs uppercase tracking-tighter text-muted-foreground font-black">{e.category}</td>
+                            <td className="px-6 py-3 text-right font-black text-destructive">{fmt(e.amount)}</td>
+                          </tr>
+                        ))}
+                        {data.details.expenses.length === 0 && (
+                          <tr><td className="py-12 text-center text-muted-foreground">Gider kaydı bulunamadı.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/60 shadow-sm overflow-hidden">
+                <CardHeader className="pb-3 border-b border-border/40 bg-success/5">
+                  <CardTitle className="text-base flex items-center gap-2 font-bold text-success">
+                    <ArrowUpRight className="h-4 w-4" /> Ek Gelirler
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                   <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <tbody className="divide-y divide-border/40">
+                        {data.details.incomes.map((i: any) => (
+                          <tr key={i.id} className="hover:bg-muted/5 transition-colors">
+                            <td className="px-6 py-3 font-bold">{i.title}</td>
+                            <td className="px-4 py-3 text-xs uppercase tracking-tighter text-muted-foreground font-black">{i.category}</td>
+                            <td className="px-6 py-3 text-right font-black text-success">{fmt(i.amount)}</td>
+                          </tr>
+                        ))}
+                        {data.details.incomes.length === 0 && (
+                          <tr><td className="py-12 text-center text-muted-foreground">Ek gelir kaydı bulunamadı.</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

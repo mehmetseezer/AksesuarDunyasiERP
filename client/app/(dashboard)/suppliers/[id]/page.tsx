@@ -412,7 +412,7 @@ function SupplierPaymentModal({
 
   const handleSubmit = async () => {
     const val = parseFloat(amount);
-    if (!amount || isNaN(val) || val <= 0) {
+    if (amount === '' || isNaN(val) || val < 0) {
       setError('Geçerli bir tutar girin');
       return;
     }

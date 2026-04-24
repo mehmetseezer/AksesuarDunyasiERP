@@ -234,6 +234,7 @@ model Sale {
   supplier_id     Int?
   supplier_amount Decimal? @db.Decimal(12, 2)
   status          TransactionStatus @default(COMPLETED)
+  description     String?  @db.Text
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 

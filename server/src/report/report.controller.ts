@@ -22,6 +22,15 @@ export class ReportController {
     return this.reportService.getDashboardSummary(companyId, filter.startDate, filter.endDate);
   }
 
+  @Get('end-of-day')
+  @ApiOperation({ summary: 'Gün sonu raporu' })
+  getEndOfDayReport(
+    @CompanyId() companyId: number,
+    @Query('date') date?: string,
+  ) {
+    return this.reportService.getEndOfDayReport(companyId, date);
+  }
+
   @Get('sales')
   @ApiOperation({ summary: 'Satış raporu (günlük detay, sayfalama)' })
   getSalesReport(

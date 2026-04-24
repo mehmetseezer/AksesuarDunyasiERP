@@ -149,6 +149,7 @@ function SaleTab() {
   const [showRedirectModal, setShowRedirectModal] = useState(false);
   const [redirectSupplierId, setRedirectSupplierId] = useState<string>('');
   const [redirectAmount, setRedirectAmount] = useState('');
+  const [description, setDescription] = useState('');
 
   // Toplam tutarı takip etmek için ref
   const prevTotalRef = useRef<number>(0);
@@ -255,12 +256,12 @@ function SaleTab() {
 
   // Otomatik ödeme tutarı güncellemesi
   useEffect(() => {
-    // Eğer paidAmount boşsa veya daha önceki toplam değere eşitse (kullanıcı değiştirmemiş demek)
-    if (paidAmount === '' || parseFloat(paidAmount) === prevTotalRef.current) {
+    // Sadece toplam değiştiğinde ve kullanıcı müdahale etmemişse
+    if (parseFloat(paidAmount) === prevTotalRef.current) {
       setPaidAmount(total.toFixed(2));
     }
     prevTotalRef.current = total;
-  }, [total, paidAmount]);
+  }, [total]);
 
   const handleSubmitClick = () => {
     if (cart.length === 0) { setError('Sepet boş'); return; }
@@ -287,6 +288,7 @@ function SaleTab() {
         customer_id: customer?.id ?? null,
         employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
         paid_amount: paid,
+        description: description,
         supplier_id: sId,
         supplier_amount: sAmount,
       });
@@ -294,6 +296,7 @@ function SaleTab() {
       setCart([]);
       setCustomer(null);
       setPaidAmount('');
+      setDescription('');
       setRedirectSupplierId('');
       setRedirectAmount('');
       setShowRedirectModal(false);
@@ -470,7 +473,10 @@ function SaleTab() {
               <span className="font-bold text-lg">{fmt(total)}</span>
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label className="text-xs">Alınan Ödeme (₺)</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs">Alınan Ödeme (₺)</Label>
+                <Button variant="link" size="sm" className="h-auto text-[10px] p-0" onClick={() => setPaidAmount(total.toFixed(2))}>Tamamını Öde</Button>
+              </div>
               <Input
                 type="number"
                 value={paidAmount}
@@ -486,6 +492,15 @@ function SaleTab() {
                   {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="form-field mb-2">
+              <Label className="text-xs">Satış Notu / Açıklama</Label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Örn: 3 taksit yapıldı, hediye paketi..."
+                className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-xs ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              />
             </div>
 
             {paid > 0 && (
@@ -667,11 +682,11 @@ function PurchaseTab() {
 
   // Otomatik ödeme tutarı güncellemesi
   useEffect(() => {
-    if (paidAmount === '' || parseFloat(paidAmount) === prevTotalRef.current) {
+    if (parseFloat(paidAmount) === prevTotalRef.current) {
       setPaidAmount(currentTotal.toFixed(2));
     }
     prevTotalRef.current = currentTotal;
-  }, [currentTotal, paidAmount]);
+  }, [currentTotal]);
 
   const handleSubmit = async () => {
     if (!sourceType || (sourceType === 'supplier' && !supplierId) || (sourceType === 'customer' && !customerId)) {
@@ -866,7 +881,10 @@ function PurchaseTab() {
           </div>
 
           <div className="form-field">
-            <Label>Ödenen Tutar (₺)</Label>
+            <div className="flex items-center justify-between">
+              <Label>Ödenen Tutar (₺)</Label>
+              <Button variant="link" size="sm" className="h-auto text-[10px] p-0" onClick={() => setPaidAmount(currentTotal.toFixed(2))}>Tamamını Öde</Button>
+            </div>
             <Input
               type="number"
               value={paidAmount}
@@ -995,18 +1013,18 @@ function TradeTab() {
   const diff = saleTotal - tradeInTotal;
   const paid = parseFloat(paidAmount) || 0;
 
-  // Otomatik ödeme tutarı güncellemesi (sadece müşteri ödeyecekse)
+  // Otomatik ödeme tutarı güncellemesi
   useEffect(() => {
     if (diff > 0) {
-      if (paidAmount === '' || parseFloat(paidAmount) === prevDiffRef.current) {
-        setPaidAmount(diff.toFixed(2));
+      if (parseFloat(paidAmount) === prevDiffRef.current) {
+        setPaidAmount(Math.abs(diff).toFixed(2));
       }
-      prevDiffRef.current = diff;
+      prevDiffRef.current = Math.abs(diff);
     } else {
       setPaidAmount('');
       prevDiffRef.current = 0;
     }
-  }, [diff, paidAmount]);
+  }, [diff]);
 
   const handleSubmit = async () => {
     if (!customerId) { setError('Müşteri seçin'); return; }
@@ -1224,7 +1242,10 @@ function TradeTab() {
 
           {diff > 0 && (
             <div className="form-field">
-              <Label>Alınan Ödeme (₺)</Label>
+              <div className="flex items-center justify-between">
+                <Label>Alınan Ödeme (₺)</Label>
+                <Button variant="link" size="sm" className="h-auto text-[10px] p-0" onClick={() => setPaidAmount(Math.abs(diff).toFixed(2))}>Tamamını Öde</Button>
+              </div>
               <Input
                 type="number"
                 value={paidAmount}

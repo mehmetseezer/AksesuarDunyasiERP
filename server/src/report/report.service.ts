@@ -191,6 +191,97 @@ export class ReportService {
     };
   }
 
+  // ------------------- Gün Sonu Raporu -------------------
+  async getEndOfDayReport(companyId: number, date?: string) {
+    const targetDate = date ? new Date(date) : new Date();
+    targetDate.setHours(0, 0, 0, 0);
+    const nextDay = new Date(targetDate);
+    nextDay.setDate(nextDay.getDate() + 1);
+
+    const where = {
+      company_id: companyId,
+      created_at: { gte: targetDate, lt: nextDay },
+    };
+
+    const [
+      sales,
+      purchases,
+      expenses,
+      incomes,
+      returns,
+      cashRegister,
+    ] = await Promise.all([
+      this.prisma.sale.findMany({
+        where,
+        include: { 
+          customer: { select: { name: true } },
+          employee: { select: { name: true } },
+          items: { include: { bulkProduct: true, singleDevice: true } }
+        },
+        orderBy: { created_at: 'desc' },
+      }),
+      this.prisma.purchase.findMany({
+        where,
+        include: { 
+          supplier: { select: { name: true } },
+          employee: { select: { name: true } },
+          items: { include: { bulkProduct: true, singleDevice: true } }
+        },
+        orderBy: { created_at: 'desc' },
+      }),
+      this.prisma.expense.findMany({
+        where,
+        include: { employee: { select: { name: true } } },
+        orderBy: { created_at: 'desc' },
+      }),
+      this.prisma.income.findMany({
+        where,
+        include: { employee: { select: { name: true } } },
+        orderBy: { created_at: 'desc' },
+      }),
+      this.prisma.return.findMany({
+        where,
+        include: { 
+          customer: { select: { name: true } },
+          employee: { select: { name: true } }
+        },
+        orderBy: { created_at: 'desc' },
+      }),
+      this.prisma.cashRegister.findUnique({
+        where: { company_id: companyId },
+      }),
+    ]);
+
+    const totalSales = sales.reduce((s, x) => s + Number(x.total_amount), 0);
+    const totalPurchases = purchases.reduce((s, x) => s + Number(x.total_amount), 0);
+    const totalExpenses = expenses.reduce((s, x) => s + Number(x.amount), 0);
+    const totalIncomes = incomes.reduce((s, x) => s + Number(x.amount), 0);
+    const totalReturns = returns.reduce((s, x) => s + Number(x.refund_amount), 0);
+    const salesProfit = sales.reduce((s, x) => s + Number(x.profit), 0);
+    const generalExpenses = expenses.filter(e => e.category !== 'ALIM').reduce((s, x) => s + Number(x.amount), 0);
+
+    return {
+      summary: {
+        totalSales,
+        totalPurchases,
+        totalExpenses,
+        totalIncomes,
+        totalReturns,
+        salesProfit,
+        netProfit: salesProfit + totalIncomes - generalExpenses,
+        netCash: totalSales + totalIncomes - totalPurchases - totalExpenses - totalReturns,
+        cashBalance: cashRegister ? Number(cashRegister.balance) : 0,
+      },
+      details: {
+        sales,
+        purchases,
+        expenses,
+        incomes,
+        returns,
+      },
+    };
+  }
+
 
   // ------------------- Satış Raporu (Sayfalama Destekli) -------------------
   async getSalesReport(

@@ -550,9 +550,7 @@ function SingleDeviceFormModal({
             </select>
           </div>
 
-          {!product && (
-            <div className="form-field"><Label>Alış Fiyatı (₺) *</Label><Input type="number" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} /></div>
-          )}
+          <div className="form-field"><Label>Alış Fiyatı (₺) *</Label><Input type="number" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} /></div>
 
           <div className="grid grid-cols-1 gap-3">
             <div className="form-field"><Label>Batarya (%)</Label><Input type="number" value={batteryHealth} onChange={(e) => setBatteryHealth(e.target.value)} /></div>

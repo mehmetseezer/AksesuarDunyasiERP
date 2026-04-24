@@ -82,6 +82,7 @@ export class SaleService {
           total_amount: totalAmount,
           paid_amount: dto.paid_amount,
           profit: profit,
+          description: dto.description,
         },
       });
 
