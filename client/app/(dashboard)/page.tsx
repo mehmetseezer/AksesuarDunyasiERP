@@ -48,7 +48,11 @@ interface DashboardSummary {
     salesCount: number;
     purchasesTotal: number;
     expensesTotal: number;
+    incomeTotal: number;
     profit: number;
+    netProfit: number;
+    returnsTotal: number;
+    supplierReturnsTotal: number;
   };
   cashBalance: number;
   totalReceivable: number;
@@ -76,7 +80,9 @@ export default function DashboardPage() {
       .finally(() => setIsLoadingSummary(false));
   }, []);
 
-  const kpis = [
+    const labelPrefix = 'Bugünkü';
+
+    const kpis = [
     {
       label: 'Bugünkü Satış',
       value: isLoadingSummary ? '...' : fmt(summary?.today.salesTotal ?? 0),
@@ -87,9 +93,9 @@ export default function DashboardPage() {
       trend: null,
     },
     {
-      label: 'Bugünkü Kâr',
-      value: isLoadingSummary ? '...' : fmt(summary?.today.profit ?? 0),
-      sub: `Gider: ${fmt(summary?.today.expensesTotal ?? 0)}`,
+      label: `${labelPrefix} Net Kâr`,
+      value: isLoadingSummary ? '...' : fmt(summary?.today.netProfit ?? 0),
+      sub: `Gelir: ${fmt(summary?.today.incomeTotal ?? 0)}`,
       icon: TrendingUp,
       color: 'text-success',
       bg: 'bg-success/8',
@@ -175,6 +181,9 @@ export default function DashboardPage() {
               {summary.usedStockCount} adet 2. el stokta
             </div>
           )}
+          <div className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-[11px] font-semibold text-primary">
+            İadeler: {fmt(summary.today.returnsTotal)} | Ted. İade: {fmt(summary.today.supplierReturnsTotal)}
+          </div>
         </div>
       )}
 
@@ -195,6 +204,39 @@ export default function DashboardPage() {
           </Card>
         ))}
       </section>
+
+      {/* ── Financial Details Breakdown ── */}
+      {!isLoadingSummary && summary && (
+        <section className="grid gap-4 sm:grid-cols-3">
+          <Card className="border-border/60 bg-muted/20 shadow-sm">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Brüt Satışlar</p>
+                <p className="text-lg font-bold">{fmt(summary.today.salesTotal)}</p>
+              </div>
+              <ShoppingCart className="h-5 w-5 text-muted-foreground/40" />
+            </CardContent>
+          </Card>
+          <Card className="border-border/60 bg-destructive/5 shadow-sm">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-destructive/70">Müşteri İadeleri</p>
+                <p className="text-lg font-bold text-destructive">{fmt(summary.today.returnsTotal)}</p>
+              </div>
+              <RotateCcw className="h-5 w-5 text-destructive/40" />
+            </CardContent>
+          </Card>
+          <Card className="border-border/60 bg-success/5 shadow-sm">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-success/70">Tedarikçi İadeleri</p>
+                <p className="text-lg font-bold text-success">{fmt(summary.today.supplierReturnsTotal)}</p>
+              </div>
+              <Building2 className="h-5 w-5 text-success/40" />
+            </CardContent>
+          </Card>
+        </section>
+      )}
 
       {/* ── Bottom row ── */}
       <section className="grid gap-4 xl:grid-cols-[1fr_320px]">

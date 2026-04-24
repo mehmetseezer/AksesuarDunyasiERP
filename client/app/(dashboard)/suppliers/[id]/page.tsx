@@ -14,6 +14,8 @@ import {
   AlertCircle,
   CreditCard,
   CheckCircle2,
+  RotateCcw,
+  Eye,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,8 +39,10 @@ import { PaginationBar } from '@/components/ui/pagination';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
-import { Supplier, Purchase } from '@/lib/types';
+import { Supplier, Purchase, PurchaseItem, BulkProduct, SingleDevice } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useRole } from '@/hooks/useRole';
+import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
 
 function fmt(n: string | number) {
   return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
@@ -50,18 +54,54 @@ function dateStr(d: string) {
   });
 }
 
+function ItemStatusBadge({ status, returnedQty, totalQty }: { status: string; returnedQty: number; totalQty: number }) {
+  if (status === 'NORMAL') return null;
+  if (status === 'RETURNED') {
+    return (
+      <Badge variant="destructive" className="ml-2 bg-red-500/10 text-red-500 border-red-500/20 text-[10px] h-4 px-1.5">
+        İade Edildi
+      </Badge>
+    );
+  }
+  if (status === 'PARTIALLY_RETURNED') {
+    return (
+      <Badge variant="secondary" className="ml-2 bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px] h-4 px-1.5">
+        {returnedQty}/{totalQty} İade
+      </Badge>
+    );
+  }
+  return null;
+}
+
+function TransactionStatusBadge({ status }: { status: string }) {
+  const cls: Record<string, string> = {
+    COMPLETED: 'badge-emerald',
+    RETURNED: 'badge-rose',
+    PARTIALLY_RETURNED: 'badge-amber',
+  };
+  const lbl: Record<string, string> = {
+    COMPLETED: 'Tamamlandı',
+    RETURNED: 'İade Edildi',
+    PARTIALLY_RETURNED: 'Kısmi İade',
+  };
+  return <span className={cls[status] ?? 'badge-slate'}>{lbl[status] ?? status}</span>;
+}
+
 export default function SupplierDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [supplier, setSupplier] = useState<Supplier & { purchases?: Purchase[] } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [selectedPurchase, setSelectedPurchase] = useState<Purchase | null>(null);
+  const [returnPurchase, setReturnPurchase] = useState<Purchase | null>(null);
+  const { isAdmin, isManager } = useRole();
 
   const { data: purchases,
     meta,
     page,
     isLoading: purchasesLoading,
-    goToPage, limit, changeLimit } = usePagination<Purchase>('/purchases', {}, { initialLimit: 10 });
+    goToPage, limit, changeLimit, refetch: refetchPurchases } = usePagination<Purchase>('/purchases', { supplier_id: id }, { initialLimit: 10 });
 
   const loadSupplier = () => {
     if (!id) return;
@@ -134,6 +174,35 @@ export default function SupplierDetailPage() {
       key: 'employee',
       header: 'Personel',
       render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+    },
+    {
+      key: 'status',
+      header: 'Durum',
+      render: (row) => <TransactionStatusBadge status={row.status} />,
+    },
+    {
+      key: 'actions',
+      header: '',
+      headerClassName: 'w-20',
+      render: (row) => (
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="İncele" onClick={() => setSelectedPurchase(row)}>
+            <Eye className="h-3.5 w-3.5" />
+          </Button>
+          {(isAdmin || isManager) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 w-7 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+              title="İade Et"
+              onClick={() => setReturnPurchase(row)}
+              disabled={row.status === 'RETURNED'}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+      ),
     },
   ];
 
@@ -219,7 +288,7 @@ export default function SupplierDetailPage() {
         <CardContent className="p-0">
           <DataTable
             columns={columns}
-            data={purchases.filter((p) => String(p.supplier?.name ?? '') !== '' || true)}
+            data={purchases}
             isLoading={purchasesLoading}
             emptyText="Henüz alım kaydı yok"
             emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
@@ -239,7 +308,89 @@ export default function SupplierDetailPage() {
           }}
         />
       )}
+
+      {selectedPurchase && (
+        <PurchaseDetailModal
+          purchase={selectedPurchase}
+          onClose={() => setSelectedPurchase(null)}
+        />
+      )}
+
+      {returnPurchase && (
+        <CreateSupplierReturnModal
+          initialPurchase={returnPurchase}
+          onClose={() => setReturnPurchase(null)}
+          onSuccess={() => {
+            setReturnPurchase(null);
+            refetchPurchases();
+            loadSupplier();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+// ─── Purchase Detail Modal ────────────────────────────────────
+function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <div className="flex items-center gap-2">
+            <DialogTitle>Alım #{purchase.id}</DialogTitle>
+            <TransactionStatusBadge status={purchase.status} />
+          </div>
+        </DialogHeader>
+        <div className="flex flex-col gap-4 py-2">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div><p className="text-muted-foreground">Tarih</p><p className="font-medium">{dateStr(purchase.created_at)}</p></div>
+            <div><p className="text-muted-foreground">Kaynak</p><p className="font-medium">{purchase.supplier?.name ?? purchase.customer?.name ?? '—'}</p></div>
+            <div><p className="text-muted-foreground">Personel</p><p className="font-medium">{purchase.employee?.name ?? '—'}</p></div>
+            <div>
+              <p className="text-muted-foreground">Tip</p>
+              <p className="font-medium">
+                {purchase.supplier ? <span className="badge-indigo">Tedarikçi</span> : <span className="badge-amber">Müşteri</span>}
+              </p>
+            </div>
+          </div>
+
+          {(purchase.items?.length ?? 0) > 0 && (
+            <div className="rounded-xl border border-border/60 divide-y divide-border/40">
+              {purchase.items?.map((item: PurchaseItem, i: number) => (
+                <div key={i} className="flex flex-col p-3 text-sm">
+                  <div className="flex justify-between font-medium">
+                    <div className="flex items-center">
+                      <span>
+                        {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                        {item.quantity > 1 ? ` ×${item.quantity}` : ''}
+                      </span>
+                      <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+                    </div>
+                    <span>{fmt(Number(item.unit_cost) * item.quantity)}</span>
+                  </div>
+                  {item.singleDevice && (
+                    <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
+                      <span>IMEI: {item.singleDevice.imei}</span>
+                    </div>
+                  )}
+                  {item.bulkProduct?.barcode && (
+                    <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
+                      <span>Barkod: {item.bulkProduct.barcode}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1 bg-muted/30 rounded-xl p-3 text-sm">
+            <div className="flex justify-between"><span className="text-muted-foreground">Toplam</span><span className="font-bold">{fmt(purchase.total_amount)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Ödenen</span><span className="font-semibold text-success">{fmt(purchase.paid_amount)}</span></div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

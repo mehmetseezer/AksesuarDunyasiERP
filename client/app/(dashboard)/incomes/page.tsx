@@ -55,7 +55,7 @@ interface Income {
   employee: { name: string } | null;
 }
 
-const CATEGORIES = ["Satış", "Alım İadesi", "Hizmet", "Diğer"];
+const CATEGORIES = ["SATIS", "ALIM İADESİ", "HİZMET", "DİĞER"];
 
 function fmt(n: string | number) {
   return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
@@ -130,6 +130,11 @@ export default function IncomesPage() {
       key: 'employee',
       header: 'Personel',
       render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name || '—'}</span>,
+    },
+    {
+      key: 'description',
+      header: 'Açıklama',
+      render: (row) => <span className="text-xs text-muted-foreground line-clamp-1 max-w-[200px]">{row.description || '—'}</span>,
     },
     {
       key: 'actions',

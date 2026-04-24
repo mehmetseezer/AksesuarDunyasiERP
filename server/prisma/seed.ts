@@ -26,6 +26,7 @@ async function main() {
   await prisma.stockMovement.deleteMany();
   await prisma.cashTransaction.deleteMany();
   await prisma.expense.deleteMany();
+  await prisma.income.deleteMany();
   await prisma.commissionRule.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.refreshToken.deleteMany();

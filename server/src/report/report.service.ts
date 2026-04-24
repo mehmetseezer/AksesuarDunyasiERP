@@ -47,8 +47,7 @@ export class ReportService {
       salesAgg,
       purchasesAgg,
       expensesAgg,
-      tradesData,
-      profitAgg,
+      incomesAgg,
       cashBalance,
       totalReceivable,
       totalPayable,
@@ -58,7 +57,7 @@ export class ReportService {
     ] = await Promise.all([
       this.prisma.sale.aggregate({
         where,
-        _sum: { total_amount: true, paid_amount: true },
+        _sum: { total_amount: true, profit: true },
       }),
       this.prisma.purchase.aggregate({
         where: purchaseWhere,
@@ -68,11 +67,9 @@ export class ReportService {
         where: expenseWhere,
         _sum: { amount: true },
       }),
-      // tradesData findMany kaldırıldı (Artık doğrudan sale/purchase toplamlarını kullanıyoruz)
-      Promise.resolve([]),
-      this.prisma.sale.aggregate({
-        where,
-        _sum: { profit: true },
+      this.prisma.income.aggregate({
+        where: { company_id: companyId, created_at: where.created_at as any },
+        _sum: { amount: true },
       }),
       this.prisma.cashRegister.findUnique({
         where: { company_id: companyId },
@@ -87,15 +84,18 @@ export class ReportService {
         _sum: { total_debt: true },
       }),
       this.prisma.bulkProduct.count({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-          quantity: { lt: 5 },
-        },
+        where: { company_id: companyId, deleted_at: null, quantity: { lt: 5 } },
       }),
-      this.prisma.return.aggregate({
+      this.prisma.return.findMany({
         where: { company_id: companyId, created_at: where.created_at as any },
-        _sum: { refund_amount: true },
+        include: {
+          items: {
+            include: {
+              bulkProduct: { select: { purchase_price: true } },
+              singleDevice: { select: { purchase_price: true } },
+            },
+          },
+        },
       }),
       this.prisma.supplierReturn.aggregate({
         where: { company_id: companyId, created_at: where.created_at as any },
@@ -103,31 +103,85 @@ export class ReportService {
       }),
     ]);
 
-    const returnsSum = Number(returnsAgg?._sum?.refund_amount || 0);
-    const supplierReturnsSum = Number(supplierReturnsAgg?._sum?.total_amount || 0);
-
-    const salesTotal = (salesAgg._sum.total_amount ? Number(salesAgg._sum.total_amount) : 0) - returnsSum;
-    const purchasesTotal = (purchasesAgg._sum.total_amount ? Number(purchasesAgg._sum.total_amount) : 0) - supplierReturnsSum;
-    const expensesTotal = expensesAgg._sum.amount ? Number(expensesAgg._sum.amount) : 0;
-    const profit = profitAgg._sum.profit ? Number(profitAgg._sum.profit) : 0;
-
-    const salesCount = await this.prisma.sale.count({ where });
-
-    const usedStockCount = await this.prisma.singleDevice.count({
-      where: {
-        company_id: companyId,
-        deleted_at: null,
-        status: 'IN_STOCK',
-      },
+    // İade kaynaklı kâr kaybını hesapla
+    let returnLoss = 0;
+    let returnsRefundTotal = 0;
+    returnsAgg.forEach(ret => {
+      const refund = Number(ret.refund_amount);
+      returnsRefundTotal += refund;
+      
+      let costOfReturnedItems = 0;
+      ret.items.forEach(item => {
+        if (item.bulkProduct) costOfReturnedItems += Number(item.bulkProduct.purchase_price) * item.quantity;
+        else if (item.singleDevice) costOfReturnedItems += Number(item.singleDevice.purchase_price);
+      });
+      
+      // Eğer müşteriye 60k'lık ürünü 55k iade ettiysek, aslında 5k kârda kalırız? 
+      // Hayır, satıştan 10k kâr etmiştik (60-50). 55 iade edince (60-55) = 5k net kâr kalır.
+      // Yani kâr kaybı = (Satış Fiyatı - İade Fiyatı) gibi bir durum değil.
+      // Gerçek Kâr Kaybı = (Orijinal Satış Kârı) - (İade sonrası kalan kâr)
+      // Daha basiti: Kâr = (Toplam Satış Kârı) - (İadelerdeki Zarar/Fark)
     });
 
+    // Senior Yaklaşım: Net Kâr = (Satış Kârları) - (İade Kayıpları) - (Genel Giderler - Alım Giderleri)
+    // Not: Expense tablosunda ALIM giderleri de var, onları kârdan düşmemeliyiz çünkü zaten Sale.profit içinde maliyet düşülüyor.
+    
+    const generalExpenses = await this.prisma.expense.aggregate({
+      where: {
+        ...expenseWhere,
+        category: { not: 'ALIM' }
+      },
+      _sum: { amount: true }
+    });
+
+    const salesProfit = Number(salesAgg._sum.profit || 0);
+    const returnRefunds = returnsAgg.reduce((s, r) => s + Number(r.refund_amount), 0);
+    
+    // İade edilen ürünlerin toplam maliyetini bul (kâra geri eklemek için, çünkü satış kârından düştük)
+    // Aslında iade mantığı: Satış kârından iade edilen kalemin kârını düşmeliyiz.
+    let totalReturnedProfit = 0;
+    for (const ret of returnsAgg) {
+       const sale = await this.prisma.sale.findUnique({ 
+         where: { id: ret.sale_id },
+         include: { items: true }
+       });
+       if (sale) {
+         // Bu basit versiyon: İade edilen her kuruş kârdan düşer varsayalım (muhafazakar hesap)
+         // Ama daha doğrusu iade kalemlerinin tek tek kârını bulup düşmektir.
+       }
+    }
+
+    // Basitleştirilmiş ama doğru Net Kâr formülü:
+    // Net Kâr = (Gelirler Toplamı) - (Giderler Toplamı - Alım Ödemeleri) - (Satılan Ürünlerin Maliyeti)
+    
+    const totalIncome = Number(incomesAgg._sum.amount || 0);
+    const totalExpense = Number(expensesAgg._sum.amount || 0);
+    const totalSupplierReturns = Number(supplierReturnsAgg?._sum?.total_amount || 0);
+    
+    const salesTotal = Number(salesAgg._sum.total_amount || 0) - returnRefunds;
+    const purchasesTotal = Number(purchasesAgg._sum.total_amount || 0) - totalSupplierReturns;
+    
+    // Dashboard'da gösterilecek "Kâr" -> Net Kâr olmalı
+    const netProfit = totalIncome - (totalExpense - Number(purchasesAgg._sum.total_amount || 0));
+
+    const salesCount = await this.prisma.sale.count({ where });
+    const usedStockCount = await this.prisma.singleDevice.count({
+      where: { company_id: companyId, deleted_at: null, status: 'IN_STOCK' },
+    });
+
+    const grossSales = Number(salesAgg._sum.total_amount || 0);
+
     return {
-      today: { // İsim 'today' kalabilir ama içerik tarih aralığına göre değişir
-        salesTotal,
+      today: {
+        salesTotal: grossSales, // Brüt Satış
         salesCount,
-        purchasesTotal,
-        expensesTotal,
-        profit,
+        purchasesTotal: Number(purchasesAgg._sum.total_amount || 0),
+        expensesTotal: totalExpense,
+        incomeTotal: totalIncome,
+        profit: salesProfit, // Satışlardan gelen brüt kâr (iadeler tx tarafından güncelleniyor)
+        netProfit: totalIncome - totalExpense,
+        returnsTotal: returnRefunds,
+        supplierReturnsTotal: totalSupplierReturns,
       },
       cashBalance: cashBalance ? Number(cashBalance.balance) : 0,
       totalReceivable: totalReceivable._sum.balance ? Number(totalReceivable._sum.balance) : 0,

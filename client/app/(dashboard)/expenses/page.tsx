@@ -58,7 +58,7 @@ interface Expense {
   employee: { name: string } | null;
 }
 
-const CATEGORIES = ["Alım", "Satış İadesi", "Fatura", "Maaş", "Yemek", "Kira", "Ulaşım", "Kargo", "Vergi", "Diğer"];
+const CATEGORIES = ["ALIM", "SATIŞ İADESİ", "FATURA", "MAAŞ", "YEMEK", "KİRA", "ULAŞIM", "KARGO", "VERGİ", "DİĞER"];
 
 function fmt(n: string | number) {
   return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
@@ -133,6 +133,11 @@ export default function ExpensesPage() {
       key: 'employee',
       header: 'Personel',
       render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name || '—'}</span>,
+    },
+    {
+      key: 'description',
+      header: 'Açıklama',
+      render: (row) => <span className="text-xs text-muted-foreground line-clamp-1 max-w-[200px]">{row.description || '—'}</span>,
     },
     {
       key: 'actions',
