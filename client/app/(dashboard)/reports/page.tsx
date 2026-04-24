@@ -251,20 +251,20 @@ export default function ReportsPage() {
       </div>
 
       <Tabs defaultValue="sales" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="sales" className="gap-1.5">
+        <TabsList className="flex w-full overflow-x-auto justify-start md:inline-flex md:w-auto h-auto p-1 gap-1 scrollbar-hide">
+          <TabsTrigger value="sales" className="gap-1.5 whitespace-nowrap">
             <BarChart3 className="h-3.5 w-3.5" />Satış Raporu
           </TabsTrigger>
-          <TabsTrigger value="productivity" className="gap-1.5">
+          <TabsTrigger value="productivity" className="gap-1.5 whitespace-nowrap">
             <Users className="h-3.5 w-3.5" />Çalışan Verimliliği
           </TabsTrigger>
-          <TabsTrigger value="top" className="gap-1.5">
+          <TabsTrigger value="top" className="gap-1.5 whitespace-nowrap">
             <TrendingUp className="h-3.5 w-3.5" />En Çok Satanlar
           </TabsTrigger>
-          <TabsTrigger value="cashflow" className="gap-1.5">
+          <TabsTrigger value="cashflow" className="gap-1.5 whitespace-nowrap">
             <LineChart className="h-3.5 w-3.5" />Nakit Akışı
           </TabsTrigger>
-          <TabsTrigger value="stock" className="gap-1.5">
+          <TabsTrigger value="stock" className="gap-1.5 whitespace-nowrap">
             <Package className="h-3.5 w-3.5" />Stok Durumu
           </TabsTrigger>
         </TabsList>
@@ -438,31 +438,33 @@ function EmployeeProductivityTab({ startDate, endDate }: { startDate?: string; e
         </Card>
       </div>
 
-      <Card className="border-border/60 shadow-sm">
+      <Card className="border-border/60 shadow-sm overflow-hidden">
         <CardContent className="p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border/40 text-muted-foreground text-left text-xs uppercase tracking-wider">
-                <th className="px-6 py-4 font-medium">Personel</th>
-                <th className="px-6 py-4 font-medium text-right">İşlem Sayısı</th>
-                <th className="px-6 py-4 font-medium text-right">Toplam Satış</th>
-                <th className="px-6 py-4 font-medium text-right">Toplam Kâr</th>
-                <th className="px-6 py-4 font-medium text-right">Kazanılan Komisyon</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/40">
-              {data.map((row) => (
-                <tr key={row.employee_id}>
-                  <td className="px-6 py-4 font-semibold">{row.employee_name}</td>
-                  <td className="px-6 py-4 text-right">{row.salesCount}</td>
-                  <td className="px-6 py-4 text-right font-medium text-primary">{fmt(row.totalSales)}</td>
-                  <td className="px-6 py-4 text-right font-medium text-success">{fmt(row.totalProfit)}</td>
-                  <td className="px-6 py-4 text-right font-bold text-amber-500">{fmt(row.totalCommission)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[600px]">
+              <thead>
+                <tr className="border-b border-border/40 text-muted-foreground text-left text-xs uppercase tracking-wider">
+                  <th className="px-6 py-4 font-medium">Personel</th>
+                  <th className="px-6 py-4 font-medium text-right">İşlem Sayısı</th>
+                  <th className="px-6 py-4 font-medium text-right">Toplam Satış</th>
+                  <th className="px-6 py-4 font-medium text-right">Toplam Kâr</th>
+                  <th className="px-6 py-4 font-medium text-right">Kazanılan Komisyon</th>
                 </tr>
-              ))}
-              {data.length === 0 && <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">Veri bulunamadı</td></tr>}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {data.map((row) => (
+                  <tr key={row.employee_id}>
+                    <td className="px-6 py-4 font-semibold">{row.employee_name}</td>
+                    <td className="px-6 py-4 text-right">{row.salesCount}</td>
+                    <td className="px-6 py-4 text-right font-medium text-primary">{fmt(row.totalSales)}</td>
+                    <td className="px-6 py-4 text-right font-medium text-success">{fmt(row.totalProfit)}</td>
+                    <td className="px-6 py-4 text-right font-bold text-amber-500">{fmt(row.totalCommission)}</td>
+                  </tr>
+                ))}
+                {data.length === 0 && <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">Veri bulunamadı</td></tr>}
+              </tbody>
+            </table>
+          </div>
         </CardContent>
       </Card>
     </div>

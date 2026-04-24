@@ -621,6 +621,10 @@ function PurchaseTab() {
   const [paidAmount, setPaidAmount] = useState('');
 
   const [selectedBulkProductId, setSelectedBulkProductId] = useState('');
+  const [isNewBulk, setIsNewBulk] = useState(false);
+  const [newBulkBrand, setNewBulkBrand] = useState('');
+  const [newBulkModel, setNewBulkModel] = useState('');
+  const [newBulkCategory, setNewBulkCategory] = useState('');
   const [newQty, setNewQty] = useState('1');
   const [newUnitCost, setNewUnitCost] = useState('');
 
@@ -701,10 +705,18 @@ function PurchaseTab() {
         };
         await api.post('/purchases', body);
       } else {
-        if (!selectedBulkProductId || !newUnitCost) { setError('Ürün ve alış fiyatı zorunludur'); setIsSubmitting(false); return; }
+        if (!isNewBulk && !selectedBulkProductId) { setError('Lütfen bir ürün seçin'); setIsSubmitting(false); return; }
+        if (isNewBulk && !newBulkBrand) { setError('Ürün markası zorunludur'); setIsSubmitting(false); return; }
+        if (!newUnitCost) { setError('Alış fiyatı zorunludur'); setIsSubmitting(false); return; }
+
         const body: any = {
           items: [{
-            bulk_product_id: parseInt(selectedBulkProductId),
+            bulk_product_id: isNewBulk ? undefined : parseInt(selectedBulkProductId),
+            brand: isNewBulk ? newBulkBrand : undefined,
+            model: isNewBulk ? newBulkModel : undefined,
+            category: isNewBulk ? newBulkCategory : undefined,
+            is_new_product: isNewBulk || undefined,
+            type: 'bulk',
             quantity: parseInt(newQty),
             unit_cost: parseFloat(newUnitCost),
           }],
@@ -715,8 +727,10 @@ function PurchaseTab() {
         await api.post('/purchases', body);
       }
       setSuccess(true);
-      setImei(''); setDeviceName(''); setCondition(''); setBatteryHealth(''); setUnitCost(''); setPaidAmount('');
+      setImei(''); setDeviceName(''); setCondition('USED'); setBatteryHealth(''); setUnitCost(''); setPaidAmount('');
       setSelectedBulkProductId(''); setNewQty('1'); setNewUnitCost('');
+      setNewBulkBrand(''); setNewBulkModel(''); setNewBulkCategory(''); setIsNewBulk(false);
+      reloadLists();
     } catch (e: any) {
       setError(e?.response?.data?.message ?? 'Alım oluşturulamadı');
     } finally {
@@ -802,11 +816,25 @@ function PurchaseTab() {
             </>
           ) : (
             <>
-              <div className="form-field"><Label>Ürün Seç *</Label>
-                <Select value={selectedBulkProductId} onValueChange={setSelectedBulkProductId}>
-                  <SelectTrigger><SelectValue placeholder="Ürün seçin" /></SelectTrigger>
-                  <SelectContent>{bulkProducts.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.brand} {p.model}</SelectItem>)}</SelectContent>
-                </Select>
+              <div className="form-field">
+                <div className="flex items-center justify-between mb-1">
+                  <Label>Ürün Seç *</Label>
+                  <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2" onClick={() => setIsNewBulk(!isNewBulk)}>
+                    {isNewBulk ? 'Mevcut Ürünlerden Seç' : '+ Yeni Ürün Ekle'}
+                  </Button>
+                </div>
+                {isNewBulk ? (
+                  <div className="grid grid-cols-3 gap-2 border rounded-xl p-3 bg-muted/20">
+                    <div className="form-field-sm"><Label className="text-[10px]">Marka *</Label><Input size={1} className="h-8 text-xs" value={newBulkBrand} onChange={(e) => setNewBulkBrand(e.target.value)} placeholder="Apple" /></div>
+                    <div className="form-field-sm"><Label className="text-[10px]">Model</Label><Input size={1} className="h-8 text-xs" value={newBulkModel} onChange={(e) => setNewBulkModel(e.target.value)} placeholder="Şarj Kablosu" /></div>
+                    <div className="form-field-sm"><Label className="text-[10px]">Kategori</Label><Input size={1} className="h-8 text-xs" value={newBulkCategory} onChange={(e) => setNewBulkCategory(e.target.value)} placeholder="Aksesuar" /></div>
+                  </div>
+                ) : (
+                  <Select value={selectedBulkProductId} onValueChange={setSelectedBulkProductId}>
+                    <SelectTrigger><SelectValue placeholder="Ürün seçin" /></SelectTrigger>
+                    <SelectContent>{bulkProducts.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.brand} {p.model}</SelectItem>)}</SelectContent>
+                  </Select>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="form-field"><Label>Adet *</Label><Input type="number" min="1" value={newQty} onChange={(e) => setNewQty(e.target.value)} /></div>

@@ -108,12 +108,12 @@ export default function TransactionsPage() {
       </div>
 
       <Tabs defaultValue="sales">
-        <TabsList className="grid w-full grid-cols-5 max-w-2xl gap-2 h-auto p-1">
-          <TabsTrigger value="sales" className="gap-1.5"><ShoppingCart className="h-3.5 w-3.5" />Satışlar</TabsTrigger>
-          <TabsTrigger value="purchases" className="gap-1.5"><ShoppingBag className="h-3.5 w-3.5" />Alımlar</TabsTrigger>
-          <TabsTrigger value="returns" className="gap-1.5"><RotateCcw className="h-3.5 w-3.5" />İadeler</TabsTrigger>
-          <TabsTrigger value="supplier-returns" className="gap-1.5"><Building2 className="h-3.5 w-3.5" />Tedarikçi İadeleri</TabsTrigger>
-          <TabsTrigger value="trades" className="gap-1.5"><ArrowRightLeft className="h-3.5 w-3.5" />Takaslar</TabsTrigger>
+        <TabsList className="flex w-full overflow-x-auto justify-start md:grid md:grid-cols-5 max-w-4xl gap-2 h-auto p-1 bg-muted/20 border border-border/40 scrollbar-hide">
+          <TabsTrigger value="sales" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><ShoppingCart className="h-3.5 w-3.5" />Satışlar</TabsTrigger>
+          <TabsTrigger value="purchases" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><ShoppingBag className="h-3.5 w-3.5" />Alımlar</TabsTrigger>
+          <TabsTrigger value="returns" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><RotateCcw className="h-3.5 w-3.5" />İadeler</TabsTrigger>
+          <TabsTrigger value="supplier-returns" className="gap-1.5 whitespace-nowrap min-w-[160px] md:min-w-0"><Building2 className="h-3.5 w-3.5" />Tedarikçi İadeleri</TabsTrigger>
+          <TabsTrigger value="trades" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><ArrowRightLeft className="h-3.5 w-3.5" />Takaslar</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sales"><SalesTab /></TabsContent>
