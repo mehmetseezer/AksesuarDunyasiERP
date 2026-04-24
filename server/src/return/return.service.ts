@@ -105,6 +105,9 @@ export class ReturnService {
       refundToCustomer = dto.refund_amount;
     }
 
+    const totalValueActuallyReturned = Math.abs(balanceAdjustment) + refundToCustomer;
+    const refundRatio = totalReturnAmount > 0 ? totalValueActuallyReturned / totalReturnAmount : 0;
+
     // 4. Transaction ile tüm işlemleri gerçekleştir
     return this.prisma.$transaction(async (tx) => {
       // a. Kâr revizesi ve Komisyon kontrolü
@@ -194,9 +197,14 @@ export class ReturnService {
             },
           });
         } else if (data.singleDeviceId) {
+          const newItemPurchasePrice = data.unitPrice * refundRatio;
+
           await tx.singleDevice.update({
             where: { id: data.singleDeviceId },
-            data: { status: DeviceStatus.IN_STOCK },
+            data: { 
+              status: DeviceStatus.IN_STOCK,
+              purchase_price: newItemPurchasePrice,
+            },
           });
 
           await tx.stockMovement.create({
