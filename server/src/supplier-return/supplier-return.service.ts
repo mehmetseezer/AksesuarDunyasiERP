@@ -33,7 +33,7 @@ export class SupplierReturnService {
         if (item.single_device_id) {
           const device = await tx.singleDevice.findUnique({ where: { id: item.single_device_id } });
           if (!device || device.status !== DeviceStatus.IN_STOCK) {
-            throw new BadRequestException(`Cihaz (${device?.name || item.single_device_id}) stokta değil, tedarikçiye iade edilemez. Satılan ürünler önce müşteriden iade alınmalıdır.`);
+            throw new BadRequestException(`Cihaz (${device?.name || item.single_device_id}) stokta değil (Durum: ${device?.status || 'Bilinmiyor'}). Tedarikçiye iade edilemez. Satılan ürünler önce müşteriden iade alınmalıdır.`);
           }
         }
 
@@ -127,10 +127,23 @@ export class SupplierReturnService {
           data: {
             company_id: companyId,
             cash_register_id: cashRegister.id,
-            type: CashTransactionType.SUPPLIER_PAYMENT,
+            type: CashTransactionType.OTHER_INCOME,
             amount: dto.received_amount,
             reference_id: supplierReturn.id,
             description: `Tedarikçi İadesi #${supplierReturn.id} Nakit Girişi`,
+          },
+        });
+
+        // Alım Giderini Dengele (Opsiyonel: Gider tablosuna negatif kayıt atarak toplam gideri düşürür)
+        // Gelir Kaydı Oluştur
+        await tx.income.create({
+          data: {
+            company_id: companyId,
+            employee_id: employeeId,
+            title: `Tedarikçi İadesi #${supplierReturn.id}`,
+            amount: dto.received_amount,
+            category: 'ALIM İADESİ',
+            description: `Tedarikçi ID: ${dto.supplier_id}`,
           },
         });
       }

@@ -140,7 +140,7 @@ export interface PurchaseItem {
   unit_cost: string;
   status: ItemStatus;
   bulkProduct?: { brand: string; model: string; barcode?: string | null; quantity: number } | null;
-  singleDevice?: { name: string; imei: string; status: string } | null;
+  singleDevice?: { name: string; imei: string; status: DeviceStatus } | null;
 }
 
 export interface Purchase {

@@ -691,6 +691,8 @@ function PurchaseTab() {
             quantity: 1,
             unit_cost: unitCostNum,
             battery_health: batteryHealth ? parseInt(batteryHealth) : undefined,
+            is_new_product: true,
+            type: 'single'
           }],
           supplier_id: sourceType === 'supplier' ? parseInt(supplierId) : undefined,
           customer_id: sourceType === 'customer' ? parseInt(customerId) : undefined,

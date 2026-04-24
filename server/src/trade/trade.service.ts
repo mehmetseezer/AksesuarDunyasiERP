@@ -117,6 +117,18 @@ export class TradeService {
         });
       }
 
+      // ========== A2. GİDER KAYDI (TAKAS ALIM) ==========
+      await tx.expense.create({
+        data: {
+          company_id: companyId,
+          employee_id: targetEmployeeId,
+          title: `Takas Alım Bedeli #${purchase.id}`,
+          amount: tradeInValue,
+          category: 'ALIM',
+          description: `Müşteri ID: ${customer.id} üzerinden yapılan takas alımı`,
+        },
+      });
+
       // ========== B. SATIŞ (SALE) İŞLEMİ ==========
       const bulkProductIds = dto.sale_items
         .filter((i) => i.bulk_product_id)
@@ -334,6 +346,17 @@ export class TradeService {
               value: rule.value.toString(),
             },
             amount: commissionAmount,
+          },
+        });
+
+        await tx.expense.create({
+          data: {
+            company_id: companyId,
+            employee_id: targetEmployeeId,
+            title: `Satış Komisyonu #${sale.id}`,
+            amount: commissionAmount,
+            category: 'KOMİSYON',
+            description: `Personel ID: ${targetEmployeeId} için #${sale.id} numaralı takas satışından doğan komisyon`,
           },
         });
       }

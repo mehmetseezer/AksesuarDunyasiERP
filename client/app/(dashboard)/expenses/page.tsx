@@ -58,7 +58,7 @@ interface Expense {
   employee: { name: string } | null;
 }
 
-const CATEGORIES = ["Fatura", "Maaş", "Yemek", "Kira", "Ulaşım", "Kargo", "Vergi", "Diğer"];
+const CATEGORIES = ["Alım", "Satış İadesi", "Fatura", "Maaş", "Yemek", "Kira", "Ulaşım", "Kargo", "Vergi", "Diğer"];
 
 function fmt(n: string | number) {
   return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
@@ -127,7 +127,7 @@ export default function ExpensesPage() {
     {
       key: 'amount',
       header: 'Tutar',
-      render: (row) => <span className="font-bold text-destructive">{fmt(row.amount)}</span>,
+      render: (row) => <span className="font-bold text-destructive">- {fmt(row.amount)}</span>,
     },
     {
       key: 'employee',

@@ -53,23 +53,23 @@ export class ReportService {
       totalReceivable,
       totalPayable,
       lowStockCount,
+      returnsAgg,
+      supplierReturnsAgg,
     ] = await Promise.all([
       this.prisma.sale.aggregate({
-        where: { ...where, trade_id: null },
+        where,
         _sum: { total_amount: true, paid_amount: true },
       }),
       this.prisma.purchase.aggregate({
-        where: { ...purchaseWhere, trade_id: null },
+        where: purchaseWhere,
         _sum: { total_amount: true },
       }),
       this.prisma.expense.aggregate({
         where: expenseWhere,
         _sum: { amount: true },
       }),
-      this.prisma.trade.findMany({
-        where: { company_id: companyId, created_at: where.created_at as any },
-        select: { remaining_amount: true },
-      }),
+      // tradesData findMany kaldırıldı (Artık doğrudan sale/purchase toplamlarını kullanıyoruz)
+      Promise.resolve([]),
       this.prisma.sale.aggregate({
         where,
         _sum: { profit: true },
@@ -93,18 +93,21 @@ export class ReportService {
           quantity: { lt: 5 },
         },
       }),
+      this.prisma.return.aggregate({
+        where: { company_id: companyId, created_at: where.created_at as any },
+        _sum: { refund_amount: true },
+      }),
+      this.prisma.supplierReturn.aggregate({
+        where: { company_id: companyId, created_at: where.created_at as any },
+        _sum: { total_amount: true },
+      }),
     ]);
 
-    let tradeIncome = 0;
-    let tradeExpense = 0;
-    (tradesData as any[]).forEach(t => {
-      const amt = Number(t.remaining_amount);
-      if (amt > 0) tradeIncome += amt;
-      else if (amt < 0) tradeExpense += Math.abs(amt);
-    });
+    const returnsSum = Number(returnsAgg?._sum?.refund_amount || 0);
+    const supplierReturnsSum = Number(supplierReturnsAgg?._sum?.total_amount || 0);
 
-    const salesTotal = (salesAgg._sum.total_amount ? Number(salesAgg._sum.total_amount) : 0) + tradeIncome;
-    const purchasesTotal = (purchasesAgg._sum.total_amount ? Number(purchasesAgg._sum.total_amount) : 0) + tradeExpense;
+    const salesTotal = (salesAgg._sum.total_amount ? Number(salesAgg._sum.total_amount) : 0) - returnsSum;
+    const purchasesTotal = (purchasesAgg._sum.total_amount ? Number(purchasesAgg._sum.total_amount) : 0) - supplierReturnsSum;
     const expensesTotal = expensesAgg._sum.amount ? Number(expensesAgg._sum.amount) : 0;
     const profit = profitAgg._sum.profit ? Number(profitAgg._sum.profit) : 0;
 
@@ -172,10 +175,33 @@ export class ReportService {
       orderBy: { created_at: 'asc' },
     });
 
+    const returns = await this.prisma.return.findMany({
+      where: {
+        company_id: companyId,
+        created_at: where.created_at as any,
+      },
+      include: {
+        items: {
+          include: {
+            bulkProduct: { select: { purchase_price: true } },
+            singleDevice: { select: { purchase_price: true } },
+          },
+        },
+      },
+    });
+
     const aggregate = await this.prisma.sale.aggregate({
       where,
       _sum: { total_amount: true, paid_amount: true, profit: true },
       _count: true,
+    });
+
+    const returnsAgg = await this.prisma.return.aggregate({
+      where: {
+        company_id: companyId,
+        created_at: where.created_at as any,
+      },
+      _sum: { refund_amount: true },
     });
 
     const dailyMap = new Map<string, { total: number; profit: number; count: number }>();
@@ -188,18 +214,47 @@ export class ReportService {
       dailyMap.set(date, entry);
     });
 
+    returns.forEach(ret => {
+      const date = ret.created_at.toISOString().split('T')[0];
+      const entry = dailyMap.get(date) || { total: 0, profit: 0, count: 0 };
+      
+      const refundAmt = Number(ret.refund_amount);
+      let returnCost = 0;
+      ret.items.forEach(item => {
+        if (item.bulkProduct) returnCost += Number(item.bulkProduct.purchase_price) * item.quantity;
+        else if (item.singleDevice) returnCost += Number(item.singleDevice.purchase_price);
+      });
+
+      const profitLoss = refundAmt - returnCost;
+      
+      entry.total -= refundAmt;
+      entry.profit -= profitLoss;
+      // İade bir satış işlemi değildir, o yüzden count düşülmüyor (veya istenirse düşülebilir)
+      dailyMap.set(date, entry);
+    });
+
     const daily = Array.from(dailyMap.entries()).map(([date, val]) => ({
       date,
       ...val
     }));
 
 
-    const totalSales = aggregate._sum.total_amount
-      ? Number(aggregate._sum.total_amount)
-      : 0;
-    const totalProfit = aggregate._sum.profit
-      ? Number(aggregate._sum.profit)
-      : 0;
+    const returnsSum = Number(returnsAgg?._sum?.refund_amount || 0);
+    
+    // Toplam kâr kaybını hesapla
+    let totalReturnProfitLoss = 0;
+    returns.forEach(ret => {
+      const refundAmt = Number(ret.refund_amount);
+      let returnCost = 0;
+      ret.items.forEach(item => {
+        if (item.bulkProduct) returnCost += Number(item.bulkProduct.purchase_price) * item.quantity;
+        else if (item.singleDevice) returnCost += Number(item.singleDevice.purchase_price);
+      });
+      totalReturnProfitLoss += (refundAmt - returnCost);
+    });
+
+    const totalSales = (aggregate._sum.total_amount ? Number(aggregate._sum.total_amount) : 0) - returnsSum;
+    const totalProfit = (aggregate._sum.profit ? Number(aggregate._sum.profit) : 0) - totalReturnProfitLoss;
     const totalCount = aggregate._count;
 
     const totalDaily = daily.length;
@@ -260,7 +315,7 @@ export class ReportService {
         ...where,
         bulk_product_id: { not: null },
       },
-      _sum: { quantity: true },
+      _sum: { quantity: true, returned_quantity: true },
       orderBy: { _sum: { quantity: 'desc' } },
     });
 
@@ -300,12 +355,15 @@ export class ReportService {
     const topNew = bulkProducts
       .map((p) => {
         const detail = newDetails.find((d) => d.id === p.bulk_product_id);
+        const totalSold = p._sum.quantity ?? 0;
+        // İade miktarını bulmak için SaleItem'ları tekrar sorgulamak yerine net rakamı hesaplayabiliriz
+        // Ancak groupBy içinde returned_quantity'yi de sum'layabiliriz
         return {
           type: 'new' as const,
           id: p.bulk_product_id!,
           brand: detail?.brand,
           model: detail?.model,
-          quantitySold: p._sum.quantity ?? 0,
+          quantitySold: (p._sum.quantity ?? 0) - (p._sum.returned_quantity ?? 0),
         };
       })
       .filter((item) => item.quantitySold > 0);
@@ -386,12 +444,13 @@ export class ReportService {
       const entry = dailyMap.get(date) || { income: 0, expense: 0 };
       const amount = t._sum.amount ? Number(t._sum.amount) : 0;
 
-      if (t.type === 'SALE_INCOME' || t.type === 'CUSTOMER_PAYMENT') {
+      if (t.type === 'SALE_INCOME' || t.type === 'CUSTOMER_PAYMENT' || t.type === 'OTHER_INCOME') {
         entry.income += amount;
       } else if (
         t.type === 'PURCHASE_PAYMENT' ||
         t.type === 'EXPENSE_OUT' ||
-        t.type === 'SUPPLIER_PAYMENT'
+        t.type === 'SUPPLIER_PAYMENT' ||
+        t.type === 'REFUND_OUT'
       ) {
         entry.expense += amount;
       }
@@ -515,13 +574,22 @@ export class ReportService {
       select: { id: true, name: true },
     });
 
+    const returns = await this.prisma.return.findMany({
+      where: { sale: saleWhere },
+      select: { refund_amount: true, sale: { select: { employee_id: true } } }
+    });
+
     const result = sales.map((s) => {
       const emp = employees.find((e) => e.id === s.employee_id);
       const comm = commissions.find((c) => c.employee_id === s.employee_id);
+      
+      const empReturns = returns.filter(r => r.sale?.employee_id === s.employee_id);
+      const totalRefunds = empReturns.reduce((sum, r) => sum + Number(r.refund_amount), 0);
+
       return {
         employee_id: s.employee_id,
         employee_name: emp?.name || 'Bilinmiyor',
-        totalSales: Number(s._sum.total_amount || 0),
+        totalSales: Number(s._sum.total_amount || 0) - totalRefunds,
         totalProfit: Number(s._sum.profit || 0),
         totalCommission: Number(comm?._sum.amount || 0),
         salesCount: s._count,

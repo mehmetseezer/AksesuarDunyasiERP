@@ -5,145 +5,111 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
-import { MovementType, DeviceStatus, AuditAction, CashTransactionType } from '@prisma/client';
-import { v4 as uuidv4 } from 'uuid';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResult } from '../common/interfaces/pagination.interface';
+import { DeviceStatus, MovementType, CashTransactionType, ItemStatus, AuditAction } from '@prisma/client';
 
 @Injectable()
 export class PurchaseService {
   constructor(private prisma: PrismaService) {}
 
   async create(companyId: number, employeeId: number, dto: CreatePurchaseDto) {
-    // ---------- 1. İş Kuralı Validasyonları ----------
-    const hasBulkProduct = dto.items.some((item) => !!item.bulk_product_id);
-    const hasSingleDevice = dto.items.some(
-      (item) => !!item.single_device_id || !!item.single_device_imei,
-    );
-
-    // Sıfır ürün varsa tedarikçi zorunlu, müşteri olamaz
-    if (hasBulkProduct) {
-      if (!dto.supplier_id) {
-        throw new BadRequestException(
-          'Sıfır ürün alımlarında tedarikçi (supplier_id) zorunludur',
-        );
-      }
-      if (dto.customer_id) {
-        throw new BadRequestException(
-          'Sıfır ürünler müşteriden alınamaz, sadece tedarikçiden alınabilir',
-        );
-      }
-    }
-
-    // Tedarikçi kontrolü
-    if (dto.supplier_id) {
-      const supplier = await this.prisma.supplier.findFirst({
-        where: {
-          id: dto.supplier_id,
-          company_id: companyId,
-          deleted_at: null,
-        },
-      });
-      if (!supplier) throw new NotFoundException('Tedarikçi bulunamadı');
-    }
-
-    // Müşteri kontrolü
-    if (dto.customer_id) {
-      const customer = await this.prisma.customer.findFirst({
-        where: {
-          id: dto.customer_id,
-          company_id: companyId,
-          deleted_at: null,
-        },
-      });
-      if (!customer) throw new NotFoundException('Müşteri bulunamadı');
-    }
-
-    // ---------- 2. Toplam Tutarı Önceden Hesapla (Validation & Amount) ----------
-    let totalAmount = 0;
-    for (const item of dto.items) {
-      totalAmount += item.unit_cost * item.quantity;
-    }
-
-
     const targetEmployeeId = dto.employee_id || employeeId;
-    const remaining = totalAmount - dto.paid_amount;
 
-    // ---------- 3. Transaction ----------
     return this.prisma.$transaction(async (tx) => {
-      // a. Alım kaydı
+      let totalAmount = 0;
+
       const purchase = await tx.purchase.create({
         data: {
           company_id: companyId,
           employee_id: targetEmployeeId,
           supplier_id: dto.supplier_id,
           customer_id: dto.customer_id,
-          total_amount: totalAmount,
+          total_amount: 0,
           paid_amount: dto.paid_amount,
-          trade_id: uuidv4(),
         },
       });
 
-      // b. Alım kalemleri ve Ürün oluşturma/güncelleme
       for (const item of dto.items) {
-        let finalSingleDeviceId = item.single_device_id;
+        let bulkProductId = item.bulk_product_id;
+        let singleDeviceId = item.single_device_id;
 
-        // Yeni ikinci el ürün ise önce ürünü oluştur
-        if (!finalSingleDeviceId && item.single_device_imei) {
-          const created = await tx.singleDevice.create({
-            data: {
-              company_id: companyId,
-              imei: item.single_device_imei,
-              name: item.name || 'İsimsiz Cihaz',
-              specs: item.specs,
-              device_condition: item.device_condition,
-              condition_note: item.condition_note,
-              purchase_price: item.unit_cost,
-              battery_health: item.battery_health || null,
-              status: DeviceStatus.IN_STOCK,
-            } as any,
-          });
-          finalSingleDeviceId = created.id;
+        // Yeni Ürün Oluşturma Mantığı
+        if (item.is_new_product || (!bulkProductId && !singleDeviceId)) {
+          if (item.type === 'bulk' || (item.brand && !item.single_device_imei)) {
+            // Toptan Ürün Oluştur
+            const bulk = await tx.bulkProduct.create({
+              data: {
+                company_id: companyId,
+                brand: item.brand || 'Bilinmiyor',
+                model: item.model || '',
+                category: item.category || 'Genel',
+                purchase_price: item.unit_cost,
+                selling_price: item.unit_cost, 
+                quantity: 0,
+              },
+            });
+            bulkProductId = bulk.id;
+          } else {
+            // Tekil Cihaz Oluştur
+            const device = await tx.singleDevice.create({
+              data: {
+                company_id: companyId,
+                name: item.name || `${item.brand || ''} ${item.model || ''}`.trim() || 'Bilinmiyor',
+                imei: item.imei || item.single_device_imei || `TEMP-${Date.now()}`,
+                device_condition: item.condition || item.device_condition || 'USED',
+                purchase_price: item.unit_cost,
+                battery_health: item.battery_health,
+                condition_note: item.condition_note,
+                status: DeviceStatus.IN_STOCK,
+              },
+            });
+            singleDeviceId = device.id;
+          }
         }
 
-        // Alım kalemini oluştur
+        // Alım Kalemini Oluştur
         await tx.purchaseItem.create({
           data: {
             purchase_id: purchase.id,
-            bulk_product_id: item.bulk_product_id,
-            single_device_id: finalSingleDeviceId,
+            bulk_product_id: bulkProductId,
+            single_device_id: singleDeviceId,
             quantity: item.quantity,
             unit_cost: item.unit_cost,
+            status: ItemStatus.NORMAL,
           },
         });
 
-        // Stok hareketlerini ve durumları güncelle
-        if (item.bulk_product_id) {
+        totalAmount += Number(item.unit_cost) * item.quantity;
+
+        // Stok Güncelle
+        if (bulkProductId) {
           await tx.bulkProduct.update({
-            where: { id: item.bulk_product_id },
+            where: { id: bulkProductId },
             data: { quantity: { increment: item.quantity } },
           });
+
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
-              bulk_product_id: item.bulk_product_id,
+              bulk_product_id: bulkProductId,
               type: MovementType.IN,
               quantity: item.quantity,
               reason: `Alım #${purchase.id}`,
             },
           });
-        } else if (finalSingleDeviceId) {
+        }
+
+        if (singleDeviceId) {
           await tx.singleDevice.update({
-            where: { id: finalSingleDeviceId },
-            data: {
-              status: DeviceStatus.IN_STOCK,
-              purchase_price: item.unit_cost,
-            },
+            where: { id: singleDeviceId },
+            data: { status: DeviceStatus.IN_STOCK },
           });
+
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
-              single_device_id: finalSingleDeviceId,
+              single_device_id: singleDeviceId,
               type: MovementType.IN,
               quantity: 1,
               reason: `Alım #${purchase.id}`,
@@ -152,8 +118,13 @@ export class PurchaseService {
         }
       }
 
+      await tx.purchase.update({
+        where: { id: purchase.id },
+        data: { total_amount: totalAmount },
+      });
 
-      // e. Tedarikçi borcu
+      const remaining = totalAmount - dto.paid_amount;
+
       if (dto.supplier_id && remaining > 0) {
         await tx.supplier.update({
           where: { id: dto.supplier_id },
@@ -161,7 +132,6 @@ export class PurchaseService {
         });
       }
 
-      // f. Müşteri bakiyesi
       if (dto.customer_id) {
         const balanceChange = dto.paid_amount - totalAmount;
         if (balanceChange !== 0) {
@@ -172,7 +142,6 @@ export class PurchaseService {
         }
       }
 
-      // g. Kasa çıkışı - DÜZELTİLDİ (enum kullanıldı)
       const cashRegister = await tx.cashRegister.upsert({
         where: { company_id: companyId },
         update: {},
@@ -195,7 +164,17 @@ export class PurchaseService {
         },
       });
 
-      // h. Audit log - DÜZELTİLDİ (enum kullanıldı)
+      await tx.expense.create({
+        data: {
+          company_id: companyId,
+          employee_id: targetEmployeeId,
+          title: `Alım Gideri #${purchase.id}`,
+          amount: dto.paid_amount,
+          category: 'ALIM',
+          description: `Tedarikçi ID: ${dto.supplier_id || 'Anonim'}`,
+        },
+      });
+
       await tx.auditLog.create({
         data: {
           company_id: companyId,
@@ -203,21 +182,7 @@ export class PurchaseService {
           action: AuditAction.PURCHASE_CREATE,
           entity: 'Purchase',
           entity_id: purchase.id,
-          new_value: { totalAmount, paidAmount: dto.paid_amount, targetEmployeeId },
-        },
-      });
-
-      // i. Gider tablosuna ALIM olarak yansıt
-      await tx.expense.create({
-        data: {
-          company_id: companyId,
-          employee_id: targetEmployeeId,
-          title: `Alım Bedeli #${purchase.id}`,
-          amount: totalAmount,
-          category: 'ALIM',
-          description: dto.supplier_id
-            ? `Tedarikçi ID: ${dto.supplier_id} üzerinden yapılan ürün alımı`
-            : `Müşteri ID: ${dto.customer_id} üzerinden yapılan cihaz alımı`,
+          new_value: { total_amount: totalAmount },
         },
       });
 
@@ -225,7 +190,6 @@ export class PurchaseService {
     });
   }
 
-  // ==================== LİSTELEME (SAYFALAMA) ====================
   async findAll(
     companyId: number,
     pagination: PaginationDto,
@@ -240,13 +204,13 @@ export class PurchaseService {
         skip,
         take: limit,
         include: {
-          supplier: { select: { name: true } },
-          customer: { select: { name: true } },
-          employee: { select: { name: true } },
+          supplier: { select: { name: true, id: true } },
+          customer: { select: { name: true, id: true } },
+          employee: { select: { name: true, id: true } },
           items: {
             include: {
-              bulkProduct: { select: { brand: true, model: true, barcode: true } },
-              singleDevice: { select: { name: true, imei: true } },
+              bulkProduct: { select: { brand: true, model: true, quantity: true } },
+              singleDevice: { select: { name: true, imei: true, status: true } },
             },
           },
         },
@@ -267,25 +231,24 @@ export class PurchaseService {
     };
   }
 
-  // ==================== DETAY GÖRÜNTÜLEME ====================
   async findOne(companyId: number, id: number) {
     const purchase = await this.prisma.purchase.findFirst({
       where: { id, company_id: companyId },
       include: {
-        supplier: { select: { name: true } },
-        customer: { select: { name: true } },
-        employee: { select: { name: true } },
+        supplier: true,
+        customer: true,
+        employee: { select: { name: true, id: true } },
         items: {
           include: {
-            bulkProduct: { select: { brand: true, model: true, barcode: true } },
-            singleDevice: { select: { name: true, imei: true } },
+            bulkProduct: true,
+            singleDevice: true,
           },
         },
       },
     });
 
     if (!purchase) {
-      throw new NotFoundException('Alım kaydı bulunamadı');
+      throw new NotFoundException('Alım bulunamadı');
     }
 
     return purchase;

@@ -137,9 +137,9 @@ export default function CreateSupplierReturnModal({ initialPurchase, onClose, on
                 <div className="rounded-xl border border-border/60 divide-y divide-border/40 max-h-[200px] overflow-y-auto">
                   {purchaseData.items?.map((item) => {
                     const isSelected = selectedItems[item.id] !== undefined;
-                    const isSold = item.singleDevice && (item.singleDevice as any).status !== 'IN_STOCK';
-                    const availableQty = item.bulkProduct ? (item.bulkProduct as any).quantity : (isSold ? 0 : item.quantity);
-                    const isDisabled = isSold || (item.bulkProduct && (item.bulkProduct as any).quantity <= 0);
+                    const isSold = item.singleDevice && item.singleDevice.status !== 'IN_STOCK';
+                    const availableQty = item.bulkProduct ? item.bulkProduct.quantity : (isSold ? 0 : item.quantity);
+                    const isDisabled = !!isSold || (!!item.bulkProduct && item.bulkProduct.quantity <= 0);
                     
                     return (
                       <div key={item.id} className={cn(

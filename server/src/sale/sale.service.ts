@@ -5,117 +5,87 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSaleDto } from './dto/create-sale.dto';
-import { MovementType, DeviceStatus, AuditAction, CashTransactionType } from '@prisma/client';
-import { v4 as uuidv4 } from 'uuid';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResult } from '../common/interfaces/pagination.interface';
+import {
+  DeviceStatus,
+  MovementType,
+  CashTransactionType,
+  ItemStatus,
+  AuditAction,
+} from '@prisma/client';
+import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class SaleService {
   constructor(private prisma: PrismaService) {}
 
-  // ------------------- SATIŞ OLUŞTURMA -------------------
   async create(companyId: number, employeeId: number, dto: CreateSaleDto) {
     const targetEmployeeId = dto.employee_id || employeeId;
-    // 1. Müşteri kontrolü
-    if (dto.customer_id) {
-      const customer = await this.prisma.customer.findFirst({
-        where: { id: dto.customer_id, company_id: companyId, deleted_at: null },
-      });
-      if (!customer) {
-        throw new NotFoundException('Müşteri bulunamadı');
-      }
-    }
 
-    // 2. Ürünleri gruplandır
-    const bulkProductIds = dto.items
-      .filter(item => item.bulk_product_id)
-      .map(item => item.bulk_product_id);
-    const singleDeviceIds = dto.items
-      .filter(item => item.single_device_id)
-      .map(item => item.single_device_id);
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Ürünleri ve Maliyetleri Hesapla
+      let totalAmount = 0;
+      let totalCost = 0;
 
-    // 3. Veritabanından ürünleri çek
-    const [bulkProducts, singleDevices] = await Promise.all([
-      bulkProductIds.length > 0
-        ? this.prisma.bulkProduct.findMany({
-            where: { id: { in: bulkProductIds }, company_id: companyId, deleted_at: null },
-          })
-        : [],
-      singleDeviceIds.length > 0
-        ? this.prisma.singleDevice.findMany({
-            where: { id: { in: singleDeviceIds }, company_id: companyId, deleted_at: null },
-          })
-        : [],
-    ]);
+      const bulkProductUpdates = [];
+      const singleDeviceUpdates = [];
 
-    if (bulkProducts.length !== bulkProductIds.length || singleDevices.length !== singleDeviceIds.length) {
-      throw new NotFoundException('Bazı ürünler bulunamadı');
-    }
-
-    // 4. Stok kontrolü, toplam tutar ve maliyet hesapla
-    let totalAmount = 0;
-    let totalCost = 0;
-    const bulkProductUpdates: { id: number; newQuantity: number }[] = [];
-    const singleDeviceUpdates: { id: number; newStatus: DeviceStatus }[] = [];
-
-    for (const item of dto.items) {
-      let cost = 0;
-
-      if (item.bulk_product_id) {
-        const product = bulkProducts.find(p => p.id === item.bulk_product_id);
-        if (!product) continue;
-
-        if (product.quantity < item.quantity) {
-          throw new BadRequestException(
-            `${product.brand} ${product.model} için yetersiz stok (Mevcut: ${product.quantity})`,
-          );
-        }
-
-        cost = Number(product.purchase_price) * item.quantity;
-        bulkProductUpdates.push({
-          id: product.id,
-          newQuantity: product.quantity - item.quantity,
+      // Bulk Products
+      for (const item of dto.items.filter((i) => i.bulk_product_id)) {
+        const product = await tx.bulkProduct.findFirst({
+          where: { id: item.bulk_product_id, company_id: companyId },
         });
-      } else if (item.single_device_id) {
-        const product = singleDevices.find(p => p.id === item.single_device_id);
-        if (!product) continue;
 
-        if (product.status !== DeviceStatus.IN_STOCK) {
+        if (!product || product.quantity < item.quantity) {
           throw new BadRequestException(
-            `${product.name} (IMEI: ${product.imei}) şu anda stokta değil (Durum: ${product.status})`,
+            `Yetersiz stok: ${product?.brand} ${product?.model}`,
           );
         }
 
-        cost = Number(product.purchase_price);
+        totalAmount += Number(item.unit_price) * item.quantity;
+        totalCost += Number(product.purchase_price) * item.quantity;
+
+        bulkProductUpdates.push({
+          id: item.bulk_product_id,
+          quantity: item.quantity,
+        });
+      }
+
+      // Single Devices
+      for (const item of dto.items.filter((i) => i.single_device_id)) {
+        const device = await tx.singleDevice.findFirst({
+          where: { id: item.single_device_id, company_id: companyId },
+        });
+
+        if (!device || device.status !== DeviceStatus.IN_STOCK) {
+          throw new BadRequestException(`Cihaz stokta değil: ${device?.name}`);
+        }
+
+        totalAmount += Number(item.unit_price) * item.quantity;
+        totalCost += Number(device.purchase_price) * item.quantity;
+
         singleDeviceUpdates.push({
-          id: product.id,
+          id: item.single_device_id,
           newStatus: DeviceStatus.SOLD,
         });
       }
 
-      totalAmount += item.unit_price * item.quantity;
-      totalCost += cost;
-    }
+      const profit = totalAmount - totalCost;
 
-    const profit = totalAmount - totalCost;
-
-    // 5. Transaction
-    return this.prisma.$transaction(async (tx) => {
+      // 2. Satış Kaydını Oluştur
       const sale = await tx.sale.create({
         data: {
           company_id: companyId,
           employee_id: targetEmployeeId,
           customer_id: dto.customer_id,
-          supplier_id: dto.supplier_id,
-          supplier_amount: dto.supplier_amount,
           total_amount: totalAmount,
           paid_amount: dto.paid_amount,
           profit: profit,
-          trade_id: uuidv4(),
         },
       });
 
+      // 3. Satış Kalemlerini Oluştur
       for (const item of dto.items) {
         await tx.saleItem.create({
           data: {
@@ -124,14 +94,16 @@ export class SaleService {
             single_device_id: item.single_device_id,
             quantity: item.quantity,
             unit_price: item.unit_price,
+            status: ItemStatus.NORMAL,
           },
         });
       }
 
+      // 4. Stok Güncelle
       for (const update of bulkProductUpdates) {
-        const product = await tx.bulkProduct.update({
+        await tx.bulkProduct.update({
           where: { id: update.id },
-          data: { quantity: update.newQuantity },
+          data: { quantity: { decrement: update.quantity } },
         });
 
         await tx.stockMovement.create({
@@ -139,7 +111,7 @@ export class SaleService {
             company_id: companyId,
             bulk_product_id: update.id,
             type: MovementType.OUT,
-            quantity: product.quantity - update.newQuantity,
+            quantity: update.quantity,
             reason: `Satış #${sale.id}`,
           },
         });
@@ -162,6 +134,7 @@ export class SaleService {
         });
       }
 
+      // 5. Müşteri Bakiyesi
       const remaining = totalAmount - dto.paid_amount;
       if (dto.customer_id && remaining !== 0) {
         await tx.customer.update({
@@ -170,6 +143,7 @@ export class SaleService {
         });
       }
 
+      // 6. Kasa İşlemleri
       const cashRegister = await tx.cashRegister.upsert({
         where: { company_id: companyId },
         update: {},
@@ -180,6 +154,7 @@ export class SaleService {
         where: { id: cashRegister.id },
         data: { balance: { increment: dto.paid_amount } },
       });
+
       await tx.cashTransaction.create({
         data: {
           company_id: companyId,
@@ -188,6 +163,18 @@ export class SaleService {
           amount: dto.paid_amount,
           reference_id: sale.id,
           description: `Satış #${sale.id}`,
+        },
+      });
+
+      // Gelir Kaydı Oluştur
+      await tx.income.create({
+        data: {
+          company_id: companyId,
+          employee_id: targetEmployeeId,
+          title: `Satış Geliri #${sale.id}`,
+          amount: dto.paid_amount,
+          category: 'SATIŞ',
+          description: `Müşteri ID: ${dto.customer_id || 'Anonim'}`,
         },
       });
 
@@ -215,6 +202,7 @@ export class SaleService {
         });
       }
 
+      // 8. Komisyon Hesapla
       const rule = await tx.commissionRule.findFirst({
         where: { company_id: companyId, employee_id: targetEmployeeId, is_active: true },
         orderBy: { min_profit: 'desc' },
@@ -248,20 +236,21 @@ export class SaleService {
             employee_id: targetEmployeeId,
             title: `Satış Komisyonu #${sale.id}`,
             amount: commissionAmount,
-            category: 'KOMİSYON',
-            description: `Personel ID: ${targetEmployeeId} için #${sale.id} numaralı satıştan doğan komisyon`,
+            category: 'PERSONEL',
+            description: `Satış #${sale.id} için hak edilen komisyon`,
           },
         });
       }
 
+      // 9. Audit Log
       await tx.auditLog.create({
         data: {
           company_id: companyId,
-          employee_id: employeeId, // Bu token'daki ID olabilir (işlemi asıl tetikleyen)
-          action: AuditAction.SALE_CREATE, // ✅ enum kullanıldı
+          employee_id: employeeId,
+          action: AuditAction.SALE_CREATE,
           entity: 'Sale',
           entity_id: sale.id,
-          new_value: { totalAmount, paidAmount: dto.paid_amount, profit, targetEmployeeId },
+          new_value: { total_amount: totalAmount, profit: profit },
         },
       });
 
@@ -269,7 +258,6 @@ export class SaleService {
     });
   }
 
-  // ------------------- LİSTELEME (SAYFALAMA) -------------------
   async findAll(
     companyId: number,
     pagination: PaginationDto,
@@ -284,15 +272,9 @@ export class SaleService {
         skip,
         take: limit,
         include: {
-          customer: { select: { name: true } },
-          employee: { select: { name: true } },
-          items: {
-            include: {
-              bulkProduct: { select: { brand: true, model: true } },
-              singleDevice: { select: { name: true, imei: true } },
-            },
-          },
-          commission: true,
+          customer: { select: { name: true, id: true } },
+          employee: { select: { name: true, id: true } },
+          items: true,
         },
       }),
       this.prisma.sale.count({
@@ -311,27 +293,24 @@ export class SaleService {
     };
   }
 
-  // ------------------- DETAY GÖRÜNTÜLEME -------------------
   async findOne(companyId: number, id: number) {
     const sale = await this.prisma.sale.findFirst({
       where: { id, company_id: companyId },
       include: {
-        customer: { select: { name: true, phone: true } },
-        employee: { select: { name: true } },
+        customer: true,
+        employee: { select: { name: true, id: true } },
         items: {
           include: {
-            bulkProduct: { select: { brand: true, model: true, barcode: true } },
-            singleDevice: { select: { name: true, imei: true } },
+            bulkProduct: true,
+            singleDevice: true,
           },
         },
-        commission: {
-          include: { rule: { select: { name: true } } },
-        },
+        returns: true,
       },
     });
 
     if (!sale) {
-      throw new NotFoundException('Satış kaydı bulunamadı');
+      throw new NotFoundException('Satış bulunamadı');
     }
 
     return sale;

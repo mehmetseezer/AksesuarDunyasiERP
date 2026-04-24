@@ -57,6 +57,7 @@ const navGroups: NavGroup[] = [
   {
     label: 'Finans',
     items: [
+      { title: 'Gelirler', url: '/incomes', icon: ArrowRightLeft, allowedRoles: ['ADMIN', 'MANAGER'] },
       { title: 'Giderler', url: '/expenses', icon: Receipt, allowedRoles: ['ADMIN', 'MANAGER'] },
     ],
   },

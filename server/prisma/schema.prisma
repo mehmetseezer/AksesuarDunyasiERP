@@ -114,6 +114,7 @@ model Company {
   returns          Return[]
   trades           Trade[]
   supplierReturns  SupplierReturn[]
+  incomes          Income[]
 
   @@map("companies")
 }
@@ -140,6 +141,7 @@ model Employee {
   returns       Return[]
   trades          Trade[]
   supplierReturns SupplierReturn[]
+  incomes         Income[]
   refreshTokens   RefreshToken[]
   commissionRules CommissionRule[]
 
@@ -443,6 +445,25 @@ model Expense {
 
   @@index([company_id, created_at])
   @@map("expenses")
+}
+
+model Income {
+  id          Int      @id @default(autoincrement())
+  company_id  Int
+  employee_id Int?
+  title       String
+  amount      Decimal  @db.Decimal(12, 2)
+  category    String   @default("GENEL")
+  description String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+  deleted_at  DateTime?
+
+  company  Company   @relation(fields: [company_id], references: [id])
+  employee Employee? @relation(fields: [employee_id], references: [id])
+
+  @@index([company_id, created_at])
+  @@map("incomes")
 }
 
 model CashRegister {
