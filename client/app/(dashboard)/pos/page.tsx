@@ -376,6 +376,7 @@ function SaleTab() {
                 </div>
                 <p className="font-bold text-foreground">{p.name}</p>
                 <p className="text-xs text-muted-foreground font-mono">IMEI: {p.imei || '—'}</p>
+                <p className="text-xs text-muted-foreground mt-1">Alış: {fmt(p.purchase_price)}</p>
               </button>
             ))}
             {filteredUsed.length === 0 && (

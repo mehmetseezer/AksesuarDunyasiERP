@@ -29,6 +29,21 @@ export class SupplierReturnService {
 
       // 2. Kalemleri ekle ve stokları güncelle
       for (const item of dto.items) {
+        // 2a. Stok Kontrolü (Satılmış ürünü iade edemez)
+        if (item.single_device_id) {
+          const device = await tx.singleDevice.findUnique({ where: { id: item.single_device_id } });
+          if (!device || device.status !== DeviceStatus.IN_STOCK) {
+            throw new BadRequestException(`Cihaz (${device?.name || item.single_device_id}) stokta değil, tedarikçiye iade edilemez. Satılan ürünler önce müşteriden iade alınmalıdır.`);
+          }
+        }
+
+        if (item.bulk_product_id) {
+          const product = await tx.bulkProduct.findUnique({ where: { id: item.bulk_product_id } });
+          if (!product || product.quantity < item.quantity) {
+            throw new BadRequestException(`${product?.brand} ${product?.model} için stokta sadece ${product?.quantity || 0} adet var. Satılmış ürünler tedarikçiye iade edilemez.`);
+          }
+        }
+
         await tx.supplierReturnItem.create({
           data: {
             supplier_return_id: supplierReturn.id,
@@ -39,6 +54,22 @@ export class SupplierReturnService {
             unit_price: item.unit_price,
           },
         });
+
+        // Alım kalemi durumunu güncelle
+        if (item.purchase_item_id) {
+          const purchaseItem = await tx.purchaseItem.findUnique({ where: { id: item.purchase_item_id } });
+          if (purchaseItem) {
+            const newReturnedQty = Number((purchaseItem as any).returned_quantity) + item.quantity;
+            const status = newReturnedQty >= Number(purchaseItem.quantity) ? 'RETURNED' : 'PARTIALLY_RETURNED';
+            await tx.purchaseItem.update({
+              where: { id: item.purchase_item_id },
+              data: {
+                returned_quantity: newReturnedQty,
+                status: status
+              } as any
+            });
+          }
+        }
 
         if (item.bulk_product_id) {
           await tx.bulkProduct.update({
@@ -101,6 +132,20 @@ export class SupplierReturnService {
             reference_id: supplierReturn.id,
             description: `Tedarikçi İadesi #${supplierReturn.id} Nakit Girişi`,
           },
+        });
+      }
+
+      // 5. Alım durumunu güncelle
+      const allItems = await tx.purchaseItem.findMany({
+        where: { purchase_id: dto.purchase_id }
+      });
+      if (allItems.length > 0) {
+        const allItemsReturned = allItems.every(i => (i as any).status === 'RETURNED');
+        const anyItemReturned = allItems.some(i => (i as any).status === 'RETURNED' || (i as any).status === 'PARTIALLY_RETURNED');
+        const purchaseStatus = allItemsReturned ? 'RETURNED' : (anyItemReturned ? 'PARTIALLY_RETURNED' : 'COMPLETED');
+        await tx.purchase.update({
+          where: { id: dto.purchase_id },
+          data: { status: purchaseStatus } as any
         });
       }
 

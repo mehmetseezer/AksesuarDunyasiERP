@@ -250,23 +250,15 @@ export class TradeService {
 
 
       // ========== D. MÜŞTERİ BAKİYESİ ==========
-      if (remainingAmount > 0) {
-        const stillOwed = remainingAmount - paidAmount;
-        if (stillOwed > 0) {
-          await tx.customer.update({
-            where: { id: customer.id },
-            data: { balance: { increment: stillOwed } },
-          });
-        }
-      } else if (remainingAmount < 0) {
-        const refund = -remainingAmount;
-        if (Number(customer.balance) > 0) {
-          const reduceFromBalance = Math.min(Number(customer.balance), refund);
-          await tx.customer.update({
-            where: { id: customer.id },
-            data: { balance: { decrement: reduceFromBalance } },
-          });
-        }
+      const balanceChange = remainingAmount > 0
+        ? (remainingAmount - paidAmount)
+        : -Math.min(Math.max(Number(customer.balance), 0), -remainingAmount);
+
+      if (balanceChange !== 0) {
+        await tx.customer.update({
+          where: { id: customer.id },
+          data: { balance: { increment: balanceChange } },
+        });
       }
 
       // ========== E. KASA İŞLEMLERİ ========== (enum kullanıldı)

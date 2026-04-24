@@ -137,14 +137,28 @@ export default function CreateSupplierReturnModal({ initialPurchase, onClose, on
                 <div className="rounded-xl border border-border/60 divide-y divide-border/40 max-h-[200px] overflow-y-auto">
                   {purchaseData.items?.map((item) => {
                     const isSelected = selectedItems[item.id] !== undefined;
+                    const isSold = item.singleDevice && (item.singleDevice as any).status !== 'IN_STOCK';
+                    const availableQty = item.bulkProduct ? (item.bulkProduct as any).quantity : (isSold ? 0 : item.quantity);
+                    const isDisabled = isSold || (item.bulkProduct && (item.bulkProduct as any).quantity <= 0);
+                    
                     return (
-                      <div key={item.id} className={cn('flex items-center justify-between p-3 text-sm cursor-pointer transition-colors hover:bg-muted/30', isSelected && 'bg-primary/5')}
-                        onClick={() => toggleItem(item.id, item.quantity)}>
+                      <div key={item.id} className={cn(
+                        'flex items-center justify-between p-3 text-sm transition-colors',
+                        isDisabled ? 'opacity-50 cursor-not-allowed bg-muted/50' : 'cursor-pointer hover:bg-muted/30',
+                        isSelected && 'bg-primary/5'
+                      )}
+                        onClick={() => !isDisabled && toggleItem(item.id, Math.min(item.quantity, availableQty))}>
                         <div className="flex items-center gap-2">
-                          <div className={cn('h-4 w-4 rounded border-2 transition-colors', isSelected ? 'bg-primary border-primary' : 'border-border')} />
+                          {!isDisabled && <div className={cn('h-4 w-4 rounded border-2 transition-colors', isSelected ? 'bg-primary border-primary' : 'border-border')} />}
+                          {isDisabled && <AlertCircle className="h-4 w-4 text-muted-foreground" />}
                           <div className="flex flex-col">
-                            <span>{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}</span>
-                            <span className="text-[10px] text-muted-foreground">{item.singleDevice?.imei || item.bulkProduct?.barcode}</span>
+                            <span className={cn(isDisabled && 'text-muted-foreground line-through')}>
+                              {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                            </span>
+                            <div className="flex items-center gap-2">
+                               <span className="text-[10px] text-muted-foreground">{item.singleDevice?.imei || item.bulkProduct?.barcode}</span>
+                               {isDisabled && <span className="text-[10px] font-bold text-destructive">SATILMIŞ / STOK YOK</span>}
+                            </div>
                           </div>
                           <span className="text-muted-foreground">×{item.quantity}</span>
                         </div>

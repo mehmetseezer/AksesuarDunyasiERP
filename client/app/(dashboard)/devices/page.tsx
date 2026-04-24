@@ -271,7 +271,12 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
       header: 'Cihaz',
       render: (row) => (
         <div>
-          <p className="font-semibold">{row.name}</p>
+          <div className="flex items-center gap-2">
+            <p className="font-semibold">{row.name}</p>
+            {row.device_condition === 'NEW' && <span className="badge-emerald text-[10px] h-4 px-1.5 py-0">Sıfır</span>}
+            {row.device_condition === 'USED' && <span className="badge-slate text-[10px] h-4 px-1.5 py-0">İkinci El</span>}
+            {row.device_condition === 'DISPLAY' && <span className="badge-amber text-[10px] h-4 px-1.5 py-0">Teşhir</span>}
+          </div>
           <p className="text-xs font-mono text-muted-foreground">IMEI: {row.imei}</p>
         </div>
       ),

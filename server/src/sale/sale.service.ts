@@ -163,7 +163,7 @@ export class SaleService {
       }
 
       const remaining = totalAmount - dto.paid_amount;
-      if (dto.customer_id && remaining > 0) {
+      if (dto.customer_id && remaining !== 0) {
         await tx.customer.update({
           where: { id: dto.customer_id },
           data: { balance: { increment: remaining } },

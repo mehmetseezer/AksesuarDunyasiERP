@@ -37,6 +37,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       subdomain: payload.subdomain,
       company_name: payload.company_name,
       role: payload.role,
+      name: payload.name || user.name,
     };
   }
 }

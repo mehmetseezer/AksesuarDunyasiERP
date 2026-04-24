@@ -81,6 +81,9 @@ export interface Supplier {
   updated_at: string;
 }
 
+export type ItemStatus = 'NORMAL' | 'RETURNED' | 'PARTIALLY_RETURNED';
+export type TransactionStatus = 'COMPLETED' | 'RETURNED' | 'PARTIALLY_RETURNED';
+
 // ==================== TİCARİ HAREKETLER ====================
 export interface SaleItem {
   id: number;
@@ -88,7 +91,9 @@ export interface SaleItem {
   bulk_product_id: number | null;
   single_device_id: number | null;
   quantity: number;
+  returned_quantity: number;
   unit_price: string;
+  status: ItemStatus;
   bulkProduct?: { brand: string; model: string; barcode?: string | null } | null;
   singleDevice?: { name: string; imei: string } | null;
 }
@@ -113,6 +118,7 @@ export interface Sale {
   paid_amount: string;
   profit: string;
   trade_id: string | null;
+  status: TransactionStatus;
   created_at: string;
   updated_at: string;
   supplier_id: number | null;
@@ -130,9 +136,11 @@ export interface PurchaseItem {
   bulk_product_id: number | null;
   single_device_id: number | null;
   quantity: number;
+  returned_quantity: number;
   unit_cost: string;
-  bulkProduct?: { brand: string; model: string; barcode?: string | null } | null;
-  singleDevice?: { name: string; imei: string } | null;
+  status: ItemStatus;
+  bulkProduct?: { brand: string; model: string; barcode?: string | null; quantity: number } | null;
+  singleDevice?: { name: string; imei: string; status: string } | null;
 }
 
 export interface Purchase {
@@ -144,6 +152,7 @@ export interface Purchase {
   total_amount: string;
   paid_amount: string;
   trade_id: string | null;
+  status: TransactionStatus;
   created_at: string;
   updated_at: string;
   supplier?: { name: string } | null;

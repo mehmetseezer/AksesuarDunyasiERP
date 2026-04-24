@@ -161,12 +161,15 @@ export class PurchaseService {
         });
       }
 
-      // f. Müşteri bakiyesi (müşteriye ödeme yapıldıysa)
-      if (dto.customer_id && dto.paid_amount > 0) {
-        await tx.customer.update({
-          where: { id: dto.customer_id },
-          data: { balance: { decrement: dto.paid_amount } },
-        });
+      // f. Müşteri bakiyesi
+      if (dto.customer_id) {
+        const balanceChange = dto.paid_amount - totalAmount;
+        if (balanceChange !== 0) {
+          await tx.customer.update({
+            where: { id: dto.customer_id },
+            data: { balance: { increment: balanceChange } },
+          });
+        }
       }
 
       // g. Kasa çıkışı - DÜZELTİLDİ (enum kullanıldı)

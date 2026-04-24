@@ -58,6 +58,39 @@ import CreateSupplierReturnModal from '@/components/supplier-return/CreateSuppli
 function fmt(n: string | number) {
   return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
 }
+
+function ItemStatusBadge({ status, returnedQty, totalQty }: { status: string; returnedQty: number; totalQty: number }) {
+  if (status === 'NORMAL') return null;
+  if (status === 'RETURNED') {
+    return (
+      <Badge variant="destructive" className="ml-2 bg-red-500/10 text-red-500 border-red-500/20 text-[10px] h-4 px-1.5">
+        İade Edildi
+      </Badge>
+    );
+  }
+  if (status === 'PARTIALLY_RETURNED') {
+    return (
+      <Badge variant="secondary" className="ml-2 bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px] h-4 px-1.5">
+        {returnedQty}/{totalQty} İade
+      </Badge>
+    );
+  }
+  return null;
+}
+
+function TransactionStatusBadge({ status }: { status: string }) {
+  const cls: Record<string, string> = {
+    COMPLETED: 'badge-emerald',
+    RETURNED: 'badge-rose',
+    PARTIALLY_RETURNED: 'badge-amber',
+  };
+  const lbl: Record<string, string> = {
+    COMPLETED: 'Tamamlandı',
+    RETURNED: 'İade Edildi',
+    PARTIALLY_RETURNED: 'Kısmi İade',
+  };
+  return <span className={cls[status] ?? 'badge-slate'}>{lbl[status] ?? status}</span>;
+}
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -98,7 +131,7 @@ function SalesTab() {
   const [selected, setSelected] = useState<Sale | null>(null);
   const [returnSale, setReturnSale] = useState<Sale | null>(null);
   const { isAdmin, isManager } = useRole();
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<Sale>('/sales', {}, { initialLimit: 15 });
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Sale>('/sales', {}, { initialLimit: 15 });
 
   const columns: ColumnDef<Sale>[] = [
     {
@@ -134,6 +167,11 @@ function SalesTab() {
         : <span className="text-muted-foreground text-sm">—</span>,
     },
     {
+      key: 'status',
+      header: 'Durum',
+      render: (row) => <TransactionStatusBadge status={row.status} />,
+    },
+    {
       key: 'actions',
       header: '',
       headerClassName: 'w-20',
@@ -146,9 +184,10 @@ function SalesTab() {
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 w-7 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+              className="h-7 w-7 p-0 text-destructive"
               title="İade Et"
               onClick={() => setReturnSale(row)}
+              disabled={row.status === 'RETURNED'}
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </Button>
@@ -187,7 +226,7 @@ function SalesTab() {
           onClose={() => setReturnSale(null)}
           onSuccess={() => {
             setReturnSale(null);
-            // Satış listesini yenilemeye gerek yok çünkü iade kendi sekmesinde
+            refetch();
           }}
         />
       )}
@@ -199,7 +238,7 @@ function SalesTab() {
 function PurchasesTab() {
   const [selected, setSelected] = useState<Purchase | null>(null);
   const [returnPurchase, setReturnPurchase] = useState<Purchase | null>(null);
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<Purchase>('/purchases', {}, { initialLimit: 15 });
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Purchase>('/purchases', {}, { initialLimit: 15 });
 
   const columns: ColumnDef<Purchase>[] = [
     {
@@ -227,6 +266,11 @@ function PurchasesTab() {
       key: 'paid_amount',
       header: 'Ödendi',
       render: (row) => <span className="font-semibold text-success">{fmt(row.paid_amount)}</span>,
+    },
+    {
+      key: 'status',
+      header: 'Durum',
+      render: (row) => <TransactionStatusBadge status={row.status} />,
     },
     {
       key: 'remaining',
@@ -257,6 +301,7 @@ function PurchasesTab() {
               className="h-7 w-7 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
               title="İade Et"
               onClick={() => setReturnPurchase(row)}
+              disabled={row.status === 'RETURNED'}
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </Button>
@@ -291,7 +336,7 @@ function PurchasesTab() {
           onClose={() => setReturnPurchase(null)}
           onSuccess={() => {
             setReturnPurchase(null);
-            // Alımlar sayfasını yenilemeye gerek yok çünkü iade farklı bir tablo
+            refetch();
           }}
         />
       )}
@@ -443,14 +488,17 @@ function TradesTab() {
 // ─── Sale Detail Modal ────────────────────────────────────────
 function SaleDetailModal({ sale, onClose, onReturn }: { sale: Sale; onClose: () => void; onReturn?: (sale: Sale) => void }) {
   const { isAdmin, isManager } = useRole();
-  const canReturn = (isAdmin || isManager) && onReturn;
+  const canReturn = (isAdmin || isManager) && sale.status !== 'RETURNED' && onReturn;
 
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <div className="flex items-center justify-between pr-6">
-            <DialogTitle>Satış #{sale.id}</DialogTitle>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <DialogTitle>Satış Detayı #{sale.id}</DialogTitle>
+              <TransactionStatusBadge status={sale.status} />
+            </div>
             {canReturn && (
               <Button
                 size="sm"
@@ -476,7 +524,10 @@ function SaleDetailModal({ sale, onClose, onReturn }: { sale: Sale; onClose: () 
             <div className="rounded-xl border border-border/60 divide-y divide-border/40">
               {sale.items?.map((item: SaleItem, i: number) => (
                 <div key={i} className="flex justify-between p-3 text-sm">
-                  <span>{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'} {item.quantity > 1 ? `×${item.quantity}` : ''}</span>
+                  <div className="flex items-center">
+                    <span>{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'} {item.quantity > 1 ? `×${item.quantity}` : ''}</span>
+                    <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+                  </div>
                   <span className="font-semibold">{fmt(Number(item.unit_price) * item.quantity)}</span>
                 </div>
               ))}
@@ -500,7 +551,10 @@ function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClos
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Alım #{purchase.id}</DialogTitle>
+          <div className="flex items-center gap-2">
+            <DialogTitle>Alım #{purchase.id}</DialogTitle>
+            <TransactionStatusBadge status={purchase.status} />
+          </div>
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">
           <div className="grid grid-cols-2 gap-3 text-sm">
@@ -520,10 +574,13 @@ function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClos
               {purchase.items?.map((item: PurchaseItem, i: number) => (
                 <div key={i} className="flex flex-col p-3 text-sm">
                   <div className="flex justify-between font-medium">
-                    <span>
-                      {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
-                      {item.quantity > 1 ? ` ×${item.quantity}` : ''}
-                    </span>
+                    <div className="flex items-center">
+                      <span>
+                        {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                        {item.quantity > 1 ? ` ×${item.quantity}` : ''}
+                      </span>
+                      <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+                    </div>
                     <span>{fmt(Number(item.unit_cost) * item.quantity)}</span>
                   </div>
                   {item.singleDevice && (
@@ -791,7 +848,7 @@ function SupplierReturnsTab() {
 
       {selected && (
         <SupplierReturnDetailModal
-          data={selected}
+          data={selected as any}
           onClose={() => setSelected(null)}
         />
       )}
@@ -842,10 +899,10 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
                       </div>
                       <span className="font-black text-primary">{fmt(Number(item.unit_price) * item.quantity)}</span>
                     </div>
-                    {item.purchaseItem && (
+                    {(item.purchaseItem as any) && (
                       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-1">
                          <ShoppingCart className="h-3 w-3" />
-                         <span>Alım #{item.purchaseItem.purchase.id} ({new Date(item.purchaseItem.purchase.created_at).toLocaleDateString()})</span>
+                         <span>Alım #{(item.purchaseItem as any).purchase?.id} ({new Date((item.purchaseItem as any).purchase?.created_at).toLocaleDateString()})</span>
                       </div>
                     )}
                     {item.singleDevice?.imei && (

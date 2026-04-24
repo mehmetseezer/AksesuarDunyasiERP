@@ -61,6 +61,7 @@ export class AuthService {
       subdomain: user.company.subdomain,
       company_name: user.company.name,
       role: user.role,
+      name: user.name,
     };
 
     const accessToken = this.jwtService.sign(payload);

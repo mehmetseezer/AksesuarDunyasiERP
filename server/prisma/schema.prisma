@@ -51,6 +51,19 @@ enum CashTransactionType {
   CUSTOMER_PAYMENT
   SUPPLIER_PAYMENT
   REFUND_OUT
+  OTHER_INCOME
+}
+
+enum ItemStatus {
+  NORMAL
+  RETURNED
+  PARTIALLY_RETURNED
+}
+
+enum TransactionStatus {
+  COMPLETED
+  RETURNED
+  PARTIALLY_RETURNED
 }
 
 // ✅ Sadeleştirilmiş AuditAction
@@ -218,6 +231,7 @@ model Sale {
   trade_id        String?  @unique
   supplier_id     Int?
   supplier_amount Decimal? @db.Decimal(12, 2)
+  status          TransactionStatus @default(COMPLETED)
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 
@@ -245,6 +259,7 @@ model Purchase {
   total_amount Decimal  @db.Decimal(12, 2)
   paid_amount  Decimal  @db.Decimal(12, 2)
   trade_id     String?  @unique
+  status       TransactionStatus @default(COMPLETED)
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 
@@ -268,7 +283,9 @@ model SaleItem {
   bulk_product_id  Int?
   single_device_id Int?
   quantity         Int     @default(1)
+  returned_quantity Int    @default(0)
   unit_price       Decimal @db.Decimal(12, 2)
+  status           ItemStatus @default(NORMAL)
 
   sale         Sale          @relation(fields: [sale_id], references: [id])
   bulkProduct  BulkProduct?  @relation(fields: [bulk_product_id], references: [id])
@@ -285,7 +302,9 @@ model PurchaseItem {
   bulk_product_id  Int?
   single_device_id Int?
   quantity         Int     @default(1)
+  returned_quantity Int    @default(0)
   unit_cost        Decimal @db.Decimal(12, 2)
+  status           ItemStatus @default(NORMAL)
 
   purchase     Purchase      @relation(fields: [purchase_id], references: [id])
   bulkProduct  BulkProduct?  @relation(fields: [bulk_product_id], references: [id])

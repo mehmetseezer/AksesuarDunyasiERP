@@ -13,6 +13,8 @@ async function main() {
   console.log('🗑️ Veritabanı tamamen temizleniyor...');
 
   // Tüm tabloları foreign key sırasına göre sil (en çok bağımlı olandan en az bağımlı olana)
+  await prisma.supplierReturnItem.deleteMany();
+  await prisma.supplierReturn.deleteMany();
   await prisma.returnItem.deleteMany();
   await prisma.return.deleteMany();
   await prisma.trade.deleteMany();

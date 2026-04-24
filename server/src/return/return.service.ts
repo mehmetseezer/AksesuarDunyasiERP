@@ -179,6 +179,20 @@ export class ReturnService {
             unit_price: data.unitPrice,
           },
         });
+        
+        // Satış kalemi durumunu güncelle
+        const saleItem = await tx.saleItem.findUnique({ where: { id: data.saleItemId } });
+        if (saleItem) {
+          const newReturnedQty = Number((saleItem as any).returned_quantity) + data.quantity;
+          const status = newReturnedQty >= Number(saleItem.quantity) ? 'RETURNED' : 'PARTIALLY_RETURNED';
+          await tx.saleItem.update({
+            where: { id: data.saleItemId },
+            data: { 
+              returned_quantity: newReturnedQty,
+              status: status
+            } as any
+          });
+        }
 
         // Stok güncellemeleri
         if (data.bulkProductId) {
@@ -219,6 +233,20 @@ export class ReturnService {
         }
       }
 
+      // e. Sale durumunu güncelle
+      const allItems = await tx.saleItem.findMany({
+        where: { sale_id: sale.id }
+      });
+      if (allItems.length > 0) {
+        const allItemsReturned = allItems.every(i => (i as any).status === 'RETURNED');
+        const anyItemReturned = allItems.some(i => (i as any).status === 'RETURNED' || (i as any).status === 'PARTIALLY_RETURNED');
+        const saleStatus = allItemsReturned ? 'RETURNED' : (anyItemReturned ? 'PARTIALLY_RETURNED' : 'COMPLETED');
+        await tx.sale.update({
+          where: { id: sale.id },
+          data: { status: saleStatus } as any
+        });
+      }
+
       // c. Müşteri bakiyesini güncelle
       if (sale.customer_id && balanceAdjustment !== 0) {
         await tx.customer.update({
@@ -249,6 +277,56 @@ export class ReturnService {
             description: `Satış İadesi #${returnRecord.id} (Satış #${sale.id})`,
           },
         });
+      }
+
+      // f. Komisyon Geri Alımı
+      const commission = await tx.commission.findUnique({
+        where: { sale_id: sale.id }
+      });
+      if (commission) {
+        const allItemsReturned = allItems.every(i => (i as any).status === 'RETURNED');
+        if (allItemsReturned) {
+          // Tam iade durumunda komisyonu ve gider kaydını siliyoruz
+          await tx.commission.delete({ where: { id: commission.id } });
+          await tx.expense.deleteMany({
+            where: { 
+              company_id: companyId,
+              title: `Satış Komisyonu #${sale.id}`,
+              category: 'KOMİSYON'
+            }
+          });
+        }
+      }
+
+      // g. Tedarikçi Ödeme İptali (Redirection Reversal)
+      // Eğer satış yapılırken bir tedarikçiye ödeme aktarıldıysa ve satış tam iade ediliyorsa,
+      // tedarikçinin borcunu eski haline getiriyoruz.
+      if (sale.supplier_id && sale.supplier_amount && Number(sale.supplier_amount) > 0) {
+        const allItemsReturned = allItems.every(i => (i as any).status === 'RETURNED');
+        if (allItemsReturned) {
+          await tx.supplier.update({
+            where: { id: sale.supplier_id },
+            data: { total_debt: { increment: sale.supplier_amount } }
+          });
+          
+          const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+          if (cashRegister) {
+            await tx.cashRegister.update({
+              where: { id: cashRegister.id },
+              data: { balance: { increment: sale.supplier_amount } }
+            });
+            await tx.cashTransaction.create({
+              data: {
+                company_id: companyId,
+                cash_register_id: cashRegister.id,
+                type: CashTransactionType.OTHER_INCOME,
+                amount: sale.supplier_amount,
+                reference_id: returnRecord.id,
+                description: `Tedarikçi Ödeme İptali (İade #${sale.id})`,
+              }
+            });
+          }
+        }
       }
 
       // e. Audit log kaldırıldı (sadeleştirme)
