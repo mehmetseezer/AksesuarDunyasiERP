@@ -135,7 +135,7 @@ export default function DashboardPage() {
               {companyName} — Günlük Özet
             </p>
             <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Hoş geldiniz, {user?.name?.split(' ')[0] ?? 'Kullanıcı'} 👋
+              Hoş geldiniz, {user?.name ?? 'Kullanıcı'} 👋
             </h2>
             <p className="text-sm text-muted-foreground">
               {new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
