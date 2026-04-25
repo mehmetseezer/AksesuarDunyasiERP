@@ -64,6 +64,11 @@ export interface SingleDevice {
   purchase_price: string;
   created_at: string;
   updated_at: string;
+  saleItems?: any[];
+  purchaseItems?: any[];
+  returnItems?: any[];
+  supplierReturnItems?: any[];
+  stockMovements?: any[];
 }
 
 // ==================== CARİLER ====================

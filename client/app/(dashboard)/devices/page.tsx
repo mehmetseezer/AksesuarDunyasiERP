@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import {
   Package,
   Smartphone,
@@ -319,12 +320,21 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
     {
       key: 'actions',
       header: '',
-      headerClassName: 'w-16',
-      render: (row) => canEdit ? (
-        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setEditTarget(row); setShowForm(true); }}>
-          <Edit2 className="h-3.5 w-3.5" />
-        </Button>
-      ) : null,
+      headerClassName: 'w-24',
+      render: (row) => (
+        <div className="flex items-center gap-1 justify-end">
+          <Link href={`/devices/${row.id}`}>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 hover:text-primary">
+              <BarChart3 className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
+          {canEdit && (
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setEditTarget(row); setShowForm(true); }}>
+              <Edit2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+      ),
     },
   ];
 

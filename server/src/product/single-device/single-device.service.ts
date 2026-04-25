@@ -133,9 +133,58 @@ export class SingleDeviceService {
         deleted_at: null,
       },
       include: {
+        saleItems: {
+          include: {
+            sale: {
+              select: {
+                id: true,
+                created_at: true,
+                customer: { select: { name: true } },
+                employee: { select: { name: true } },
+              },
+            },
+          },
+        },
+        purchaseItems: {
+          include: {
+            purchase: {
+              select: {
+                id: true,
+                created_at: true,
+                supplier: { select: { name: true } },
+                customer: { select: { name: true } },
+                employee: { select: { name: true } },
+              },
+            },
+          },
+        },
+        returnItems: {
+          include: {
+            return: {
+              select: {
+                id: true,
+                created_at: true,
+                customer: { select: { name: true } },
+                employee: { select: { name: true } },
+              },
+            },
+          },
+        },
+        supplierReturnItems: {
+          include: {
+            supplierReturn: {
+              select: {
+                id: true,
+                created_at: true,
+                supplier: { select: { name: true } },
+                employee: { select: { name: true } },
+              },
+            },
+          },
+        },
         stockMovements: {
           orderBy: { created_at: 'desc' },
-          take: 10,
+          take: 20,
         },
       },
     });
@@ -215,9 +264,19 @@ export class SingleDeviceService {
       throw new NotFoundException('Ürün bulunamadı');
     }
 
+    await this.prisma.stockMovement.create({
+      data: {
+        company_id: companyId,
+        single_device_id: id,
+        type: MovementType.OUT,
+        quantity: 1,
+        reason: 'Ürün sistemden silindi (Soft Delete)',
+      },
+    });
+
     return this.prisma.singleDevice.update({
       where: { id },
-      data: { deleted_at: new Date() },
+      data: { deleted_at: new Date(), status: DeviceStatus.SOLD }, // SOLD veya başka bir pasif durum
     });
   }
 }
