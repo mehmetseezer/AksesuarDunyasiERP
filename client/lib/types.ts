@@ -22,8 +22,15 @@ export interface Employee {
   role: Role;
   status: EmployeeStatus;
   last_login_at: string | null;
+  salary: string | number;
+  commission_balance: string | number;
+  advance_balance: string | number;
   created_at: string;
   updated_at: string;
+  _count?: {
+    sales: number;
+    purchases: number;
+  };
 }
 
 // ==================== PRODUCTS ====================

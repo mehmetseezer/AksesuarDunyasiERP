@@ -349,15 +349,9 @@ export class TradeService {
           },
         });
 
-        await tx.expense.create({
-          data: {
-            company_id: companyId,
-            employee_id: targetEmployeeId,
-            title: `Satış Komisyonu #${sale.id}`,
-            amount: commissionAmount,
-            category: 'KOMİSYON',
-            description: `Personel ID: ${targetEmployeeId} için #${sale.id} numaralı takas satışından doğan komisyon`,
-          },
+        await tx.employee.update({
+          where: { id: targetEmployeeId },
+          data: { commission_balance: { increment: commissionAmount } },
         });
       }
 

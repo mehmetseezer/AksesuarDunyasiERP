@@ -1,41 +1,34 @@
 // src/employee/employee.service.ts
 import {
   Injectable,
-  ConflictException,
   NotFoundException,
-  BadRequestException,
+  ConflictException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
-import { PaginatedResult } from '../common/interfaces/pagination.interface';
-import { Role, EmployeeStatus, AuditAction } from '@prisma/client'; // ✅ AuditAction eklendi
+import * as bcrypt from 'bcrypt';
+import { Role, EmployeeStatus, AuditAction } from '@prisma/client';
 
 @Injectable()
 export class EmployeeService {
   constructor(private prisma: PrismaService) {}
 
   private async hashPassword(password: string): Promise<string> {
-    const salt = await bcrypt.genSalt(10);
-    return bcrypt.hash(password, salt);
+    return bcrypt.hash(password, 10);
   }
 
-  async create(companyId: number, dto: CreateEmployeeDto, currentEmployeeRole: Role, currentEmployeeId: number) {
-    // Yetki kontrolü: Sadece ADMIN ve MANAGER personel ekleyebilir
-    if (currentEmployeeRole !== Role.ADMIN && currentEmployeeRole !== Role.MANAGER) {
-      throw new ForbiddenException('Personel ekleme yetkiniz bulunmamaktadır');
-    }
-
-    // MANAGER sadece STAFF ekleyebilir
-    if (currentEmployeeRole === Role.MANAGER && dto.role === Role.ADMIN) {
-      throw new ForbiddenException('Manager yetkisi ile Admin ekleyemezsiniz');
+  async create(companyId: number, dto: CreateEmployeeDto, creatorRole: Role, creatorId: number) {
+    // Sadece ADMIN ve MANAGER personel oluşturabilir
+    if (creatorRole !== Role.ADMIN && creatorRole !== Role.MANAGER) {
+      throw new ForbiddenException('Personel oluşturma yetkiniz bulunmamaktadır');
     }
 
     // Email benzersizliği kontrolü
-    const existingEmployee = await this.prisma.employee.findFirst({
+    const existing = await this.prisma.employee.findFirst({
       where: {
         company_id: companyId,
         email: dto.email,
@@ -43,72 +36,60 @@ export class EmployeeService {
       },
     });
 
-    if (existingEmployee) {
-      throw new ConflictException('Bu e-posta adresi ile kayıtlı personel zaten mevcut');
+    if (existing) {
+      throw new ConflictException('Bu e-posta adresi zaten kayıtlı');
     }
 
-    const hashedPassword = await this.hashPassword(dto.password);
+    const password_hash = await this.hashPassword(dto.password);
 
-    const newEmployee = await this.prisma.employee.create({
+    const employee = await this.prisma.employee.create({
       data: {
+        company_id: companyId,
         name: dto.name,
         email: dto.email,
-        password_hash: hashedPassword,
-        role: dto.role,
-        status: dto.status || EmployeeStatus.ACTIVE,
-        company_id: companyId,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        status: true,
-        created_at: true,
-        last_login_at: true,
+        password_hash,
+        role: dto.role || Role.STAFF,
+        salary: dto.salary || 0,
       },
     });
 
-    // ✅ Audit log ekle
+    // ? Audit log ekle
     try {
       await this.prisma.auditLog.create({
         data: {
           company_id: companyId,
-          employee_id: currentEmployeeId,
+          employee_id: creatorId,
           action: AuditAction.EMPLOYEE_CREATE,
           entity: 'Employee',
-          entity_id: newEmployee.id,
-          new_value: newEmployee,
+          entity_id: employee.id,
+          new_value: { name: employee.name, email: employee.email, role: employee.role },
         },
       });
     } catch (error) {
       console.error('Audit log oluşturulamadı:', error);
     }
 
-    return newEmployee;
+    const { password_hash: _, ...result } = employee;
+    return result;
   }
 
   async findAll(
     companyId: number,
     pagination: PaginationDto,
-    filters?: {
-      role?: Role;
-      status?: EmployeeStatus;
-      search?: string;
-    },
-  ): Promise<PaginatedResult<any>> {
+    filters: { role?: Role; status?: EmployeeStatus; search?: string },
+  ) {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const where = {
+    const where: any = {
       company_id: companyId,
       deleted_at: null,
-      ...(filters?.role && { role: filters.role }),
-      ...(filters?.status && { status: filters.status }),
-      ...(filters?.search && {
+      ...(filters.role && { role: filters.role }),
+      ...(filters.status && { status: filters.status }),
+      ...(filters.search && {
         OR: [
-          { name: { contains: filters.search } },
-          { email: { contains: filters.search } },
+          { name: { contains: filters.search, mode: 'insensitive' } },
+          { email: { contains: filters.search, mode: 'insensitive' } },
         ],
       }),
     };
@@ -116,23 +97,20 @@ export class EmployeeService {
     const [data, total] = await Promise.all([
       this.prisma.employee.findMany({
         where,
-        orderBy: { name: 'asc' },
         skip,
         take: limit,
+        orderBy: { created_at: 'desc' },
         select: {
           id: true,
           name: true,
           email: true,
           role: true,
           status: true,
+          salary: true,
+          commission_balance: true,
+          advance_balance: true,
           last_login_at: true,
           created_at: true,
-          _count: {
-            select: {
-              sales: true,
-              purchases: true,
-            },
-          },
         },
       }),
       this.prisma.employee.count({ where }),
@@ -151,30 +129,10 @@ export class EmployeeService {
 
   async findOne(companyId: number, id: number) {
     const employee = await this.prisma.employee.findFirst({
-      where: {
-        id,
-        company_id: companyId,
-        deleted_at: null,
-      },
+      where: { id, company_id: companyId, deleted_at: null },
       include: {
         _count: {
-          select: {
-            sales: true,
-            purchases: true,
-            commissions: true,
-          },
-        },
-        commissions: {
-          take: 5,
-          orderBy: { created_at: 'desc' },
-          include: {
-            sale: {
-              select: {
-                total_amount: true,
-                created_at: true,
-              },
-            },
-          },
+          select: { sales: true, purchases: true },
         },
       },
     });
@@ -233,6 +191,7 @@ export class EmployeeService {
       email: employee.email,
       role: employee.role,
       status: employee.status,
+      salary: employee.salary,
     };
 
     // Role güncelleme kontrolü
@@ -242,6 +201,7 @@ export class EmployeeService {
       ...(dto.password && { password_hash }),
       ...(dto.status && { status: dto.status }),
       ...(dto.role && { role: dto.role }),
+      ...(dto.salary !== undefined && { salary: dto.salary }),
     };
 
     // Eğer status INACTIVE yapılıyorsa, refresh token'ları temizle
@@ -260,11 +220,12 @@ export class EmployeeService {
         email: true,
         role: true,
         status: true,
+        salary: true,
         updated_at: true,
       },
     });
 
-    // ✅ Audit log ekle
+    // ? Audit log ekle
     try {
       await this.prisma.auditLog.create({
         data: {
@@ -329,7 +290,7 @@ export class EmployeeService {
       throw new ForbiddenException('Personel silme yetkiniz bulunmamaktadır');
     }
 
-    // Soft delete: önce refresh token'ları temizle
+    // Soft delete: Önce refresh token'ları temizle
     await this.prisma.refreshToken.deleteMany({
       where: { employee_id: id },
     });
@@ -339,7 +300,7 @@ export class EmployeeService {
       data: { deleted_at: new Date() },
     });
 
-    // ✅ Audit log ekle
+    // ? Audit log ekle
     try {
       await this.prisma.auditLog.create({
         data: {
@@ -456,7 +417,6 @@ export class EmployeeService {
       }),
     ]);
 
-    // Clean up items mapping if needed, but returning data directly is fine.
     return {
       data,
       meta: {
@@ -466,5 +426,115 @@ export class EmployeeService {
         totalPages: Math.ceil(total / limit),
       },
     };
+  }
+
+  async addAdvance(companyId: number, employeeId: number, currentEmployeeId: number, dto: any) {
+    return this.prisma.$transaction(async (tx) => {
+      const employee = await tx.employee.findFirst({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+      });
+
+      if (!employee) throw new NotFoundException('Personel bulunamadı');
+
+      // 1. Avans bakiyesini güncelle
+      await tx.employee.update({
+        where: { id: employeeId },
+        data: { advance_balance: { increment: dto.amount } },
+      });
+
+      // 2. Kasa kontrolü ve güncelleme
+      const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      if (!cashRegister) throw new BadRequestException('Kasa bulunamadı');
+
+      await tx.cashRegister.update({
+        where: { id: cashRegister.id },
+        data: { balance: { decrement: dto.amount } },
+      });
+
+      // 3. Gider kaydı oluştur
+      await tx.expense.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          title: `Personel Avansı: ${employee.name}`,
+          amount: dto.amount,
+          category: 'AVANS',
+          description: dto.description || 'Personel avans ödemesi',
+        },
+      });
+
+      // 4. Kasa hareketi
+      await tx.cashTransaction.create({
+        data: {
+          company_id: companyId,
+          cash_register_id: cashRegister.id,
+          type: 'EXPENSE_OUT',
+          amount: dto.amount,
+          description: `Personel Avansı: ${employee.name}`,
+        },
+      });
+
+      return { message: 'Avans başarıyla verildi' };
+    });
+  }
+
+  async makePayment(companyId: number, employeeId: number, currentEmployeeId: number, dto: any) {
+    return this.prisma.$transaction(async (tx) => {
+      const employee = await tx.employee.findFirst({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+      });
+
+      if (!employee) throw new NotFoundException('Personel bulunamadı');
+
+      // Bakiyeleri güncelle
+      if (dto.category === 'KOMİSYON') {
+        if (Number(employee.commission_balance) < dto.amount) {
+          throw new BadRequestException('Yetersiz komisyon bakiyesi');
+        }
+        await tx.employee.update({
+          where: { id: employeeId },
+          data: { commission_balance: { decrement: dto.amount } },
+        });
+      } else if (dto.category === 'AVANS_KAPAMA') {
+         await tx.employee.update({
+           where: { id: employeeId },
+           data: { advance_balance: { decrement: dto.amount } },
+         });
+      }
+
+      // Kasa kontrolü ve güncelleme (Nakit çıkışı)
+      const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      if (!cashRegister) throw new BadRequestException('Kasa bulunamadı');
+
+      await tx.cashRegister.update({
+        where: { id: cashRegister.id },
+        data: { balance: { decrement: dto.amount } },
+      });
+
+      // Gider kaydı oluştur
+      await tx.expense.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          title: `${dto.category} Ödemesi: ${employee.name}`,
+          amount: dto.amount,
+          category: dto.category === 'KOMİSYON' ? 'KOMİSYON' : 'MAAŞ',
+          description: dto.description || `${dto.category} ödemesi`,
+        },
+      });
+
+      // Kasa hareketi
+      await tx.cashTransaction.create({
+        data: {
+          company_id: companyId,
+          cash_register_id: cashRegister.id,
+          type: 'EXPENSE_OUT',
+          amount: dto.amount,
+          description: `${dto.category} Ödemesi: ${employee.name}`,
+        },
+      });
+
+      return { message: 'Ödeme başarıyla kaydedildi' };
+    });
   }
 }

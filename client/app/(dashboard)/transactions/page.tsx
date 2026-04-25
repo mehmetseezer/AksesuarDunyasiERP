@@ -499,17 +499,6 @@ function SaleDetailModal({ sale, onClose, onReturn }: { sale: Sale; onClose: () 
               <DialogTitle>Satış Detayı #{sale.id}</DialogTitle>
               <TransactionStatusBadge status={sale.status} />
             </div>
-            {canReturn && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-8 gap-1.5 text-destructive border-destructive/20 hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => onReturn(sale)}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                İade Et
-              </Button>
-            )}
           </div>
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">

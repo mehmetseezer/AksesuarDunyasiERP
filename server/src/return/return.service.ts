@@ -98,19 +98,21 @@ export class ReturnService {
       
       if (originalCommission) {
         const newCommissionAmount = Number(originalCommission.amount) * (1 - refundRatio);
+        const commissionDiff = Number(originalCommission.amount) - newCommissionAmount;
+
         if (newCommissionAmount > 0) {
           await tx.commission.update({
             where: { id: originalCommission.id },
-            data: { amount: newCommissionAmount }
-          });
-          await tx.expense.updateMany({
-            where: { company_id: companyId, employee_id: sale.employee_id, title: `Satış Komisyonu #${sale.id}` },
-            data: { amount: newCommissionAmount }
+            data: { amount: newCommissionAmount },
           });
         } else {
           await tx.commission.delete({ where: { id: originalCommission.id } });
-          await tx.expense.deleteMany({
-            where: { company_id: companyId, employee_id: sale.employee_id, title: `Satış Komisyonu #${sale.id}` }
+        }
+
+        if (commissionDiff !== 0) {
+          await tx.employee.update({
+            where: { id: sale.employee_id },
+            data: { commission_balance: { decrement: commissionDiff } },
           });
         }
       }

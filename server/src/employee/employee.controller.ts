@@ -25,6 +25,7 @@ import { EmployeeService } from './employee.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { GiveAdvanceDto, MakePaymentDto } from './dto/financial-actions.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -172,5 +173,29 @@ export class EmployeeController {
     @Query() pagination: PaginationDto,
   ) {
     return this.employeeService.getEmployeeSales(companyId, id, pagination);
+  }
+
+  @Post(':id/advance')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Personele avans ver' })
+  giveAdvance(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: GiveAdvanceDto,
+    @CurrentUser() currentUser: any,
+  ) {
+    return this.employeeService.addAdvance(companyId, id, currentUser.id, dto);
+  }
+
+  @Post(':id/payment')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Personele ödeme yap (Maaş/Komisyon)' })
+  makePayment(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: MakePaymentDto,
+    @CurrentUser() currentUser: any,
+  ) {
+    return this.employeeService.makePayment(companyId, id, currentUser.id, dto);
   }
 }

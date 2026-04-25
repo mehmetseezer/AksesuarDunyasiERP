@@ -128,6 +128,9 @@ model Employee {
   role          Role           @default(STAFF)
   status        EmployeeStatus @default(ACTIVE)
   last_login_at DateTime?
+  salary             Decimal        @default(0) @db.Decimal(12, 2)
+  commission_balance Decimal        @default(0) @db.Decimal(12, 2)
+  advance_balance    Decimal        @default(0) @db.Decimal(12, 2)
   created_at    DateTime       @default(now())
   updated_at    DateTime       @updatedAt
   deleted_at    DateTime?

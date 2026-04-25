@@ -14,6 +14,7 @@ import {
   AlertCircle,
   Clock,
   DollarSign,
+  CheckCircle2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,6 +24,23 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PaginationBar } from '@/components/ui/pagination';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
@@ -61,6 +79,12 @@ export default function EmployeeDetailPage() {
   const [employee, setEmployee] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showAdvanceModal, setShowAdvanceModal] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+
+  const refetchEmployee = () => {
+    api.get<any>(`/employees/${id}`).then((r) => setEmployee(r.data));
+  };
 
   // Paginated sub-lists
   const salesPagination = usePagination<Sale>(`/employees/${id}/sales`, {}, { initialLimit: 10 });
@@ -161,7 +185,6 @@ export default function EmployeeDetailPage() {
 
   return (
     <div className="page-container">
-      {/* Back */}
       <div className="flex items-center gap-3">
         <Link href="/employees">
           <Button size="sm" variant="ghost" className="gap-1.5 h-8">
@@ -170,40 +193,63 @@ export default function EmployeeDetailPage() {
         </Link>
       </div>
 
-      {/* Profile Card */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="border-border/60 sm:col-span-2">
-          <CardContent className="p-6 flex items-start gap-5">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-              <Briefcase className="h-7 w-7 text-primary" />
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-2xl font-bold tracking-tight">{employee.name}</h1>
-                <RoleBadge role={employee.role} />
-                <StatusBadge status={employee.status} />
+          <CardContent className="p-6">
+            <div className="flex items-start gap-5">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
+                <Briefcase className="h-7 w-7 text-primary" />
               </div>
-              <p className="text-muted-foreground mt-1">{employee.email}</p>
-              <div className="flex flex-wrap gap-4 mt-3 text-sm text-muted-foreground">
-                {employee.last_login_at && (
+              <div className="flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-2xl font-bold tracking-tight">{employee.name}</h1>
+                  <RoleBadge role={employee.role} />
+                  <StatusBadge status={employee.status} />
+                </div>
+                <p className="text-muted-foreground mt-1">{employee.email}</p>
+                <div className="flex flex-wrap gap-4 mt-3 text-sm text-muted-foreground">
+                  {employee.last_login_at && (
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />Son giriş: {dateStr(employee.last_login_at)}
+                    </span>
+                  )}
                   <span className="flex items-center gap-1.5">
-                    <Clock className="h-3.5 w-3.5" />Son giriş: {dateStr(employee.last_login_at)}
+                    <Calendar className="h-3.5 w-3.5" />Kayıt: {dateStr(employee.created_at)}
                   </span>
-                )}
-                <span className="flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5" />Kayıt: {dateStr(employee.created_at)}
-                </span>
+                </div>
               </div>
+            </div>
+
+            <div className="mt-6 pt-6 border-t border-border/40 grid grid-cols-2 sm:grid-cols-4 gap-4">
+               <div className="space-y-1">
+                 <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Sabit Maaş</p>
+                 <p className="text-lg font-black">{fmt(employee.salary || 0)}</p>
+               </div>
+               <div className="space-y-1">
+                 <p className="text-[10px] uppercase font-bold text-indigo-500 tracking-wider">Biriken Komisyon</p>
+                 <p className="text-lg font-black text-indigo-600">{fmt(employee.commission_balance || 0)}</p>
+               </div>
+               <div className="space-y-1">
+                 <p className="text-[10px] uppercase font-bold text-rose-500 tracking-wider">Alınan Avans</p>
+                 <p className="text-lg font-black text-rose-600">{fmt(employee.advance_balance || 0)}</p>
+               </div>
+               <div className="flex flex-col gap-2">
+                 <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700" onClick={() => setShowAdvanceModal(true)}>
+                   <DollarSign className="h-3 w-3" /> Avans Ver
+                 </Button>
+                 <Button size="sm" className="h-8 text-xs gap-1.5" onClick={() => setShowPaymentModal(true)}>
+                   <CheckCircle2 className="h-3 w-3" /> Ödeme Yap
+                 </Button>
+               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Quick Stats */}
         <div className="flex flex-col gap-4">
           {[
             { label: 'Toplam Satış', value: employee._count?.sales ?? 0, icon: ShoppingCart, color: 'text-primary', bg: 'bg-primary/10' },
             { label: 'Toplam Alım', value: employee._count?.purchases ?? 0, icon: TrendingUp, color: 'text-success', bg: 'bg-success/10' },
-            { label: 'Komisyon (Son 5)', value: fmt(totalCommission), icon: Award, color: 'text-warning', bg: 'bg-warning/10' },
+            { label: 'Hak Edilen Komisyon', value: fmt(employee.commission_balance || 0), icon: Award, color: 'text-warning', bg: 'bg-warning/10' },
           ].map((s) => (
             <Card key={s.label} className="border-border/60">
               <CardContent className="p-4 flex items-center gap-3">
@@ -220,7 +266,22 @@ export default function EmployeeDetailPage() {
         </div>
       </div>
 
-      {/* Recent Commissions */}
+      {showAdvanceModal && (
+        <AdvanceModal
+          employeeId={Number(id)}
+          onClose={() => setShowAdvanceModal(false)}
+          onSuccess={() => { setShowAdvanceModal(false); refetchEmployee(); }}
+        />
+      )}
+
+      {showPaymentModal && (
+        <PaymentModal
+          employee={employee}
+          onClose={() => setShowPaymentModal(false)}
+          onSuccess={() => { setShowPaymentModal(false); refetchEmployee(); }}
+        />
+      )}
+
       {recentCommissions.length > 0 && (
         <Card className="border-border/60">
           <CardHeader className="border-b border-border/60 pb-3">
@@ -288,5 +349,131 @@ export default function EmployeeDetailPage() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+function AdvanceModal({ employeeId, onClose, onSuccess }: { employeeId: number; onClose: () => void; onSuccess: () => void }) {
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async () => {
+    if (!amount) return;
+    setIsSubmitting(true);
+    try {
+      await api.post(`/employees/${employeeId}/advance`, {
+        amount: parseFloat(amount),
+        description
+      });
+      onSuccess();
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'İşlem başarısız');
+    } finally { setIsSubmitting(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Avans Ver</DialogTitle>
+          <DialogDescription>Personele verilecek nakit avans miktarını giriniz.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label>Tutar (₺)</Label>
+            <Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
+          </div>
+          <div className="space-y-2">
+            <Label>Açıklama</Label>
+            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Okul masrafları vb." />
+          </div>
+          {error && <p className="text-xs text-destructive">{error}</p>}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>İptal</Button>
+          <Button onClick={handleSubmit} disabled={isSubmitting || !amount}>
+            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Onayla
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PaymentModal({ employee, onClose, onSuccess }: { employee: any; onClose: () => void; onSuccess: () => void }) {
+  const [amount, setAmount] = useState('');
+  const [category, setCategory] = useState('MAAŞ');
+  const [description, setDescription] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async () => {
+    if (!amount) return;
+    setIsSubmitting(true);
+    try {
+      await api.post(`/employees/${employee.id}/payment`, {
+        amount: parseFloat(amount),
+        category,
+        description
+      });
+      onSuccess();
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'İşlem başarısız');
+    } finally { setIsSubmitting(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Ödeme Yap</DialogTitle>
+          <DialogDescription>Personele yapılacak ödeme detaylarını giriniz.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Tutar (₺)</Label>
+              <Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
+            </div>
+            <div className="space-y-2">
+              <Label>Kategori</Label>
+              <Select value={category} onValueChange={setCategory}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="MAAŞ">Maaş Ödemesi</SelectItem>
+                  <SelectItem value="KOMİSYON">Komisyon Ödemesi</SelectItem>
+                  <SelectItem value="AVANS_KAPAMA">Avans Kapama</SelectItem>
+                  <SelectItem value="BONUS">Prim / Bonus</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Açıklama</Label>
+            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Nisan ayı ödemesi" />
+          </div>
+          
+          <div className="bg-muted/30 p-3 rounded-lg space-y-1 text-[11px]">
+             <div className="flex justify-between">
+               <span className="text-muted-foreground">Biriken Komisyon:</span>
+               <span className="font-bold text-indigo-600">{fmt(employee.commission_balance || 0)}</span>
+             </div>
+             <div className="flex justify-between">
+               <span className="text-muted-foreground">Alınan Avans:</span>
+               <span className="font-bold text-rose-600">{fmt(employee.advance_balance || 0)}</span>
+             </div>
+          </div>
+
+          {error && <p className="text-xs text-destructive">{error}</p>}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>İptal</Button>
+          <Button onClick={handleSubmit} disabled={isSubmitting || !amount}>
+            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Ödemeyi Kaydet
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

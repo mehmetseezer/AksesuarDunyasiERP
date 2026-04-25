@@ -372,6 +372,7 @@ function EmployeeFormModal({ employee, onClose, onSuccess }: { employee: Employe
   const [password, setPassword] = useState('');
   const [role, setRole] = useState(employee?.role ?? 'STAFF');
   const [status, setStatus] = useState(employee?.status ?? 'ACTIVE');
+  const [salary, setSalary] = useState(employee?.salary ? String(employee.salary) : '0');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -380,12 +381,19 @@ function EmployeeFormModal({ employee, onClose, onSuccess }: { employee: Employe
     if (!employee && !password) { setError('Yeni personel için şifre zorunlu'); return; }
     setIsSubmitting(true); setError(null);
     try {
+      const body: any = { 
+        name, 
+        role, 
+        status,
+        salary: parseFloat(salary || '0')
+      };
+      if (password) body.password = password;
+
       if (employee) {
-        const body: any = { name, role, status };
-        if (password) body.password = password;
         await api.patch(`/employees/${employee.id}`, body);
       } else {
-        await api.post('/employees', { name, email, password, role });
+        body.email = email;
+        await api.post('/employees', body);
       }
       onSuccess();
     } catch (e: any) {
@@ -418,20 +426,24 @@ function EmployeeFormModal({ employee, onClose, onSuccess }: { employee: Employe
                 </SelectContent>
               </Select>
             </div>
-            {employee && (
-              <div className="form-field">
-                <Label>Durum</Label>
-                <Select value={status} onValueChange={(v) => setStatus(v as any)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ACTIVE">Aktif</SelectItem>
-                    <SelectItem value="INACTIVE">Pasif</SelectItem>
-                    <SelectItem value="SUSPENDED">Askıya Al</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+            <div className="form-field">
+              <Label>Maaş (₺)</Label>
+              <Input type="number" value={salary} onChange={(e) => setSalary(e.target.value)} />
+            </div>
           </div>
+          {employee && (
+            <div className="form-field">
+              <Label>Durum</Label>
+              <Select value={status} onValueChange={(v) => setStatus(v as any)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ACTIVE">Aktif</SelectItem>
+                  <SelectItem value="INACTIVE">Pasif</SelectItem>
+                  <SelectItem value="SUSPENDED">Askıya Al</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           {error && <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive"><AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}</div>}
         </div>
         <DialogFooter className="gap-2">
