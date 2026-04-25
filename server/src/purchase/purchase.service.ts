@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { PurchaseQueryDto } from './dto/purchase-query.dto';
 import { PaginatedResult } from '../common/interfaces/pagination.interface';
 import { DeviceStatus, MovementType, CashTransactionType, ItemStatus, AuditAction } from '@prisma/client';
 
@@ -164,16 +164,18 @@ export class PurchaseService {
         },
       });
 
-      await tx.expense.create({
-        data: {
-          company_id: companyId,
-          employee_id: targetEmployeeId,
-          title: `Alım Gideri #${purchase.id}`,
-          amount: dto.paid_amount,
-          category: 'ALIM',
-          description: `Tedarikçi ID: ${dto.supplier_id || 'Anonim'}`,
-        },
-      });
+      if (dto.paid_amount > 0) {
+        await tx.expense.create({
+          data: {
+            company_id: companyId,
+            employee_id: targetEmployeeId,
+            title: `Alım Gideri #${purchase.id}`,
+            amount: dto.paid_amount,
+            category: 'ALIM',
+            description: `Tedarikçi ID: ${dto.supplier_id || 'Anonim'}`,
+          },
+        });
+      }
 
       await tx.auditLog.create({
         data: {
@@ -192,14 +194,18 @@ export class PurchaseService {
 
   async findAll(
     companyId: number,
-    pagination: PaginationDto,
+    query: PurchaseQueryDto,
   ): Promise<PaginatedResult<any>> {
-    const { page, limit } = pagination;
+    const { page, limit, supplier_id, customer_id } = query;
     const skip = (page - 1) * limit;
+
+    const where: any = { company_id: companyId };
+    if (supplier_id) where.supplier_id = supplier_id;
+    if (customer_id) where.customer_id = customer_id;
 
     const [data, total] = await Promise.all([
       this.prisma.purchase.findMany({
-        where: { company_id: companyId },
+        where,
         orderBy: { created_at: 'desc' },
         skip,
         take: limit,
@@ -216,7 +222,7 @@ export class PurchaseService {
         },
       }),
       this.prisma.purchase.count({
-        where: { company_id: companyId },
+        where,
       }),
     ]);
 

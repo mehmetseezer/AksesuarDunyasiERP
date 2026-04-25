@@ -158,13 +158,19 @@ export class ReportService {
     const totalExpense = Number(expensesAgg._sum.amount || 0);
     const totalSupplierReturns = Number(supplierReturnsAgg?._sum?.total_amount || 0);
     
-    const salesTotal = Number(salesAgg._sum.total_amount || 0) - returnRefunds;
+    const salesTotalNet = Number(salesAgg._sum.total_amount || 0) - returnRefunds;
     const purchasesTotal = Number(purchasesAgg._sum.total_amount || 0) - totalSupplierReturns;
     
-    // Dashboard'da gösterilecek "Kâr" -> Net Kâr olmalı
-    const netProfit = totalIncome - (totalExpense - Number(purchasesAgg._sum.total_amount || 0));
+    // Dashboard'da gösterilecek "Kâr" -> Satışlardan gelen kâr (Satış - Maliyet)
+    const netProfit = salesProfit;
 
-    const salesCount = await this.prisma.sale.count({ where });
+    const salesCount = await this.prisma.sale.count({ 
+      where: { 
+        company_id: companyId,
+        created_at: where.created_at,
+        status: { not: 'RETURNED' }
+      } 
+    });
     const usedStockCount = await this.prisma.singleDevice.count({
       where: { company_id: companyId, deleted_at: null, status: 'IN_STOCK' },
     });
@@ -173,13 +179,13 @@ export class ReportService {
 
     return {
       today: {
-        salesTotal: grossSales, // Brüt Satış
+        salesTotal: salesTotalNet, // Net Satış (İadeler düşülmüş)
         salesCount,
         purchasesTotal: Number(purchasesAgg._sum.total_amount || 0),
         expensesTotal: totalExpense,
         incomeTotal: totalIncome,
         profit: salesProfit, // Satışlardan gelen brüt kâr (iadeler tx tarafından güncelleniyor)
-        netProfit: totalIncome - totalExpense,
+        netProfit: salesProfit, // Kullanıcı isteği: Satış - Maliyet
         returnsTotal: returnRefunds,
         supplierReturnsTotal: totalSupplierReturns,
       },
@@ -262,13 +268,13 @@ export class ReportService {
 
     return {
       summary: {
-        totalSales,
+        totalSales: totalSales - totalReturns,
         totalPurchases,
         totalExpenses,
         totalIncomes,
         totalReturns,
         salesProfit,
-        netProfit: salesProfit + totalIncomes - generalExpenses,
+        netProfit: salesProfit, // Kullanıcı isteği: Satış - Maliyet
         netCash: totalSales + totalIncomes - totalPurchases - totalExpenses - totalReturns,
         cashBalance: cashRegister ? Number(cashRegister.balance) : 0,
       },

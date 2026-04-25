@@ -165,7 +165,7 @@ export class SupplierService {
     });
   }
 
-  async paySupplier(companyId: number, id: number, amount: number, description?: string) {
+  async paySupplier(companyId: number, id: number, amount: number, employeeId: number, description?: string) {
     if (amount <= 0) {
       throw new BadRequestException('Ödenecek tutar 0 dan büyük olmalıdır');
     }
@@ -219,6 +219,18 @@ export class SupplierService {
           amount: amount,
           description: description || `${supplier.name} - Tedarikçi Ödemesi`,
           reference_id: supplier.id,
+        },
+      });
+
+      // Create Expense
+      await tx.expense.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          title: `Tedarikçi Ödemesi: ${supplier.name}`,
+          amount: amount,
+          category: 'ALIM',
+          description: description || `${supplier.name} şirketine yapılan borç ödemesi`,
         },
       });
 

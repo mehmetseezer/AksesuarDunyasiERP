@@ -15,16 +15,14 @@ export class ExpenseService {
   constructor(private prisma: PrismaService) {}
 
   async create(companyId: number, employeeId: number, dto: CreateExpenseDto) {
-    const cashRegister = await this.prisma.cashRegister.findUnique({
+    let cashRegister = await this.prisma.cashRegister.findUnique({
       where: { company_id: companyId },
     });
 
     if (!cashRegister) {
-      throw new BadRequestException('Kasa bulunamadı, önce bir kasa kaydı oluşturmalısınız');
-    }
-
-    if (cashRegister.balance.lessThan(dto.amount)) {
-      throw new BadRequestException('Kasa bakiyesi yetersiz');
+      cashRegister = await this.prisma.cashRegister.create({
+        data: { company_id: companyId, balance: 0 },
+      });
     }
 
     return this.prisma.$transaction(async (tx) => {

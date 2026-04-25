@@ -230,9 +230,15 @@
 
   /* Input with label */
   .form-field {
-    @apply flex flex-col gap-1.5;
+    @apply flex flex-col gap-1.5 mb-1;
+  }
+  .form-field-sm {
+    @apply flex flex-col gap-1 mb-0.5;
   }
   .form-label {
-    @apply text-sm font-medium text-foreground;
+    @apply text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 ml-0.5 transition-colors;
+  }
+  .form-field:focus-within .form-label {
+    @apply text-primary/80;
   }
 }

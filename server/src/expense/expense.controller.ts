@@ -38,10 +38,9 @@ export class ExpenseController {
   constructor(private readonly expenseService: ExpenseService) {}
 
   @Post()
-  @Roles(Role.ADMIN, Role.MANAGER)
-  @ApiOperation({ summary: 'Yeni gider oluştur (Admin/Manager)' })
+  @Roles(Role.ADMIN, Role.MANAGER, Role.STAFF)
+  @ApiOperation({ summary: 'Yeni gider oluştur' })
   @ApiResponse({ status: 201, description: 'Gider başarıyla oluşturuldu' })
-  @ApiResponse({ status: 400, description: 'Kasa bakiyesi yetersiz' })
   create(
     @CompanyId() companyId: number,
     @CurrentUser() currentUser: any,
@@ -72,8 +71,8 @@ export class ExpenseController {
   }
 
   @Patch(':id')
-  @Roles(Role.ADMIN, Role.MANAGER)
-  @ApiOperation({ summary: 'Gider bilgilerini güncelle (Admin/Manager)' })
+  @Roles(Role.ADMIN, Role.MANAGER, Role.STAFF)
+  @ApiOperation({ summary: 'Gider bilgilerini güncelle' })
   @ApiResponse({ status: 200, description: 'Güncelleme başarılı' })
   @ApiResponse({ status: 404, description: 'Gider bulunamadı' })
   update(

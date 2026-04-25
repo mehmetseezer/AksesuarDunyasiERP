@@ -2,6 +2,7 @@ import {
   Injectable,
   ConflictException,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
@@ -139,6 +140,96 @@ export class CustomerService {
     return this.prisma.customer.update({
       where: { id },
       data: { deleted_at: new Date() },
+    });
+  }
+
+  async payCustomer(companyId: number, id: number, amount: number, employeeId: number, description?: string) {
+    if (amount <= 0) throw new BadRequestException('Tutar 0 dan büyük olmalıdır');
+    const customer = await this.prisma.customer.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+    if (!customer) throw new NotFoundException('Müşteri bulunamadı');
+
+    return this.prisma.$transaction(async (tx) => {
+      let register = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      if (!register) register = await tx.cashRegister.create({ data: { company_id: companyId, balance: 0 } });
+
+      const updatedCustomer = await tx.customer.update({
+        where: { id },
+        data: { balance: { increment: amount } },
+      });
+
+      await tx.cashRegister.update({
+        where: { id: register.id },
+        data: { balance: { decrement: amount } },
+      });
+
+      await tx.cashTransaction.create({
+        data: {
+          company_id: companyId,
+          cash_register_id: register.id,
+          type: 'PURCHASE_PAYMENT',
+          amount: amount,
+          description: description || `${customer.name} - Müşteriye Borç Ödemesi`,
+          reference_id: customer.id,
+        },
+      });
+
+      await tx.expense.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          title: `Müşteri Ödemesi: ${customer.name}`,
+          amount: amount,
+          category: 'ALIM',
+          description: description || `${customer.name} kişisine yapılan borç ödemesi`,
+        },
+      });
+
+      return updatedCustomer;
+    });
+  }
+
+  async receivePayment(companyId: number, id: number, amount: number, employeeId: number, description?: string) {
+    if (amount <= 0) throw new BadRequestException('Tutar 0 dan büyük olmalıdır');
+    const customer = await this.prisma.customer.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+    if (!customer) throw new NotFoundException('Müşteri bulunamadı');
+
+    return this.prisma.$transaction(async (tx) => {
+      let register = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      if (!register) register = await tx.cashRegister.create({ data: { company_id: companyId, balance: 0 } });
+
+      const updatedCustomer = await tx.customer.update({
+        where: { id },
+        data: { balance: { decrement: amount } },
+      });
+
+      await tx.cashRegister.update({
+        where: { id: register.id },
+        data: { balance: { increment: amount } },
+      });
+
+      await tx.cashTransaction.create({
+        data: {
+          company_id: companyId,
+          cash_register_id: register.id,
+          type: 'CUSTOMER_PAYMENT',
+          amount: amount,
+          description: description || `${customer.name} - Tahsilat`,
+          reference_id: customer.id,
+        },
+      });
+
+      await tx.income.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          title: `Müşteri Tahsilatı: ${customer.name}`,
+          amount: amount,
+          category: 'ALACAK TAHSİLATI',
+          description: description || `${customer.name} kişisinden yapılan tahsilat`,
+        },
+      });
+
+      return updatedCustomer;
     });
   }
 }

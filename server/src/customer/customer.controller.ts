@@ -28,7 +28,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CompanyId } from '../auth/decorators/company.decorator';
-import { Role } from '@prisma/client';
+import { CurrentUser } from '../auth/decorators/user.decorator';
+import { Role, Employee } from '@prisma/client';
 
 @ApiTags('customers')
 @ApiBearerAuth('JWT-auth')
@@ -94,5 +95,29 @@ export class CustomerController {
     @Param('id', ParseIntPipe) id: number,
   ) {
     await this.customerService.remove(companyId, id);
+  }
+
+  @Post(':id/pay')
+  @ApiOperation({ summary: 'Müşteriye ödeme yap (Borç ödeme)' })
+  pay(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Body('amount') amount: number,
+    @Body('description') description: string,
+    @CurrentUser() employee: Employee,
+  ) {
+    return this.customerService.payCustomer(companyId, id, amount, employee.id, description);
+  }
+
+  @Post(':id/receive')
+  @ApiOperation({ summary: 'Müşteriden tahsilat yap' })
+  receive(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Body('amount') amount: number,
+    @Body('description') description: string,
+    @CurrentUser() employee: Employee,
+  ) {
+    return this.customerService.receivePayment(companyId, id, amount, employee.id, description);
   }
 }

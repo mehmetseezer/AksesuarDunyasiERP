@@ -27,6 +27,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CompanyId } from '../auth/decorators/company.decorator';
+import { CurrentUser } from '../auth/decorators/user.decorator';
 import { Role } from '@prisma/client';
 
 @ApiTags('suppliers')
@@ -93,10 +94,11 @@ export class SupplierController {
   @ApiResponse({ status: 404, description: 'Tedarikçi bulunamadı' })
   pay(
     @CompanyId() companyId: number,
+    @CurrentUser('userId') employeeId: number,
     @Param('id', ParseIntPipe) id: number,
     @Body('amount') amount: number,
     @Body('description') description?: string,
   ) {
-    return this.supplierService.paySupplier(companyId, id, amount, description);
+    return this.supplierService.paySupplier(companyId, id, amount, employeeId, description);
   }
 }

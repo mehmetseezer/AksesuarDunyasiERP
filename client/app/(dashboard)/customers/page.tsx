@@ -39,6 +39,9 @@ export default function CustomersPage() {
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editTarget, setEditTarget] = useState<Customer | null>(null);
+  const [showPayment, setShowPayment] = useState(false);
+  const [paymentMode, setPaymentMode] = useState<'PAY' | 'RECEIVE'>('RECEIVE');
+  const [paymentTarget, setPaymentTarget] = useState<Customer | null>(null);
 
   const { data: customers, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Customer>('/customers', {}, { initialLimit: 15 });
 
@@ -90,16 +93,34 @@ export default function CustomersPage() {
     {
       key: 'actions',
       header: '',
-      headerClassName: 'w-16',
+      headerClassName: 'w-24',
       render: (row) => (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-7 w-7 p-0"
-          onClick={() => { setEditTarget(row); setShowForm(true); }}
-        >
-          <Edit2 className="h-3.5 w-3.5" />
-        </Button>
+        <div className="flex items-center gap-1 justify-end">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 px-2 text-xs gap-1 text-success hover:text-success hover:bg-success/10"
+            onClick={() => { setPaymentTarget(row); setPaymentMode('RECEIVE'); setShowPayment(true); }}
+          >
+            <Plus className="h-3 w-3" /> Al
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 px-2 text-xs gap-1 text-destructive hover:text-destructive hover:bg-destructive/10"
+            onClick={() => { setPaymentTarget(row); setPaymentMode('PAY'); setShowPayment(true); }}
+          >
+            <CreditCard className="h-3 w-3" /> Öde
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 w-8 p-0"
+            onClick={() => { setEditTarget(row); setShowForm(true); }}
+          >
+            <Edit2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
       ),
     },
   ];
@@ -173,7 +194,106 @@ export default function CustomersPage() {
           onSuccess={() => { refetch(); setShowForm(false); setEditTarget(null); }}
         />
       )}
+
+      {showPayment && (
+        <CustomerPaymentModal
+          customer={paymentTarget!}
+          mode={paymentMode}
+          onClose={() => { setShowPayment(false); setPaymentTarget(null); }}
+          onSuccess={() => { refetch(); setShowPayment(false); setPaymentTarget(null); }}
+        />
+      )}
     </div>
+  );
+}
+
+// ─── Payment Modal ──────────────────────────────────────────────
+function CustomerPaymentModal({
+  customer,
+  mode,
+  onClose,
+  onSuccess,
+}: {
+  customer: Customer;
+  mode: 'PAY' | 'RECEIVE';
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async () => {
+    if (!amount || Number(amount) <= 0) { setError('Geçerli bir tutar girin'); return; }
+    setIsSubmitting(true); setError(null);
+    try {
+      const endpoint = mode === 'PAY' ? `/customers/${customer.id}/pay` : `/customers/${customer.id}/receive`;
+      await api.post(endpoint, {
+        amount: Number(amount),
+        description: description || undefined,
+      });
+      onSuccess();
+    } catch (e: any) {
+      setError(e?.response?.data?.message ?? 'İşlem başarısız');
+    } finally { setIsSubmitting(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{mode === 'PAY' ? 'Müşteriye Ödeme Yap' : 'Müşteriden Tahsilat Yap'}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-4 py-2">
+          <div className="rounded-xl bg-muted/40 p-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Müşteri:</span>
+              <span className="font-semibold">{customer.name}</span>
+            </div>
+            <div className="flex justify-between mt-1">
+              <span className="text-muted-foreground">Mevcut Bakiye:</span>
+              <span className={cn('font-bold', Number(customer.balance) > 0 ? 'text-destructive' : 'text-success')}>
+                {fmt(customer.balance)}
+              </span>
+            </div>
+          </div>
+
+          <div className="form-field">
+            <Label>Tutar (₺)</Label>
+            <Input
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0.00"
+              autoFocus
+            />
+          </div>
+
+          <div className="form-field">
+            <Label>Açıklama (Opsiyonel)</Label>
+            <Input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Örn: Borç kapama, Tahsilat..."
+            />
+          </div>
+
+          {error && (
+            <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}
+            </div>
+          )}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>İptal</Button>
+          <Button onClick={handleSubmit} disabled={isSubmitting} className="gap-2" variant={mode === 'PAY' ? 'destructive' : 'default'}>
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+            {mode === 'PAY' ? 'Ödemeyi Onayla' : 'Tahsilatı Onayla'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

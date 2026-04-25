@@ -22,6 +22,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,
@@ -274,15 +275,25 @@ export default function DashboardPage() {
                           : <ArrowDownRight className="h-4 w-4 text-destructive" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {sale.customer?.name ?? 'Anonim Müşteri'}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {sale.customer?.name ?? 'Anonim Müşteri'}
+                          </p>
+                          {sale.status === 'RETURNED' && (
+                            <Badge variant="destructive" className="h-4 px-1.5 text-[9px] uppercase">İade</Badge>
+                          )}
+                          {sale.status === 'PARTIALLY_RETURNED' && (
+                            <Badge variant="warning" className="h-4 px-1.5 text-[9px] uppercase">Kısmi İade</Badge>
+                          )}
+                        </div>
                         <p className="text-xs text-muted-foreground">
                           {(sale.items?.length ?? 0)} kalem • {sale.employee?.name ?? '—'}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-sm font-semibold">{fmt(sale.total_amount)}</p>
+                        <p className={cn('text-sm font-semibold', sale.status === 'RETURNED' && 'line-through text-muted-foreground/60')}>
+                          {fmt(sale.total_amount)}
+                        </p>
                         <p className={cn('text-xs font-medium', isPositive ? 'text-success' : 'text-destructive')}>
                           {isPositive ? '+' : ''}{fmt(sale.profit)}
                         </p>

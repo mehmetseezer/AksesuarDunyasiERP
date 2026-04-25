@@ -17,7 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { PurchaseService } from './purchase.service';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { PurchaseQueryDto } from './dto/purchase-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { CompanyId } from '../auth/decorators/company.decorator';
@@ -43,14 +43,16 @@ export class PurchaseController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Tüm alımları listele (sayfalama)' })
+  @ApiOperation({ summary: 'Tüm alımları listele (sayfalama ve filtreleme)' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({ name: 'supplier_id', required: false, type: Number })
+  @ApiQuery({ name: 'customer_id', required: false, type: Number })
   findAll(
     @CompanyId() companyId: number,
-    @Query() pagination: PaginationDto,
+    @Query() query: PurchaseQueryDto,
   ) {
-    return this.purchaseService.findAll(companyId, pagination);
+    return this.purchaseService.findAll(companyId, query);
   }
 
   @Get(':id')
