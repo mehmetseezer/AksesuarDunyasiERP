@@ -251,6 +251,8 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [editTarget, setEditTarget] = useState<SingleDevice | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<SingleDevice | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<SingleDevice>('/single-devices', statusFilter ? { status: statusFilter } : {}, { initialLimit: 15 });
 
@@ -264,6 +266,20 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
     IN_STOCK: data.filter((p) => p.status === 'IN_STOCK').length,
     SOLD: data.filter((p) => p.status === 'SOLD').length,
     RETURNED: data.filter((p) => p.status === 'RETURNED').length,
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      await api.delete(`/single-devices/${deleteTarget.id}`);
+      refetch();
+      setDeleteTarget(null);
+    } catch (e: any) {
+      alert(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const columns: ColumnDef<SingleDevice>[] = [
@@ -333,6 +349,11 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
               <Edit2 className="h-3.5 w-3.5" />
             </Button>
           )}
+          {isAdmin && row.status === 'IN_STOCK' && (
+             <Button size="sm" variant="ghost" className="h-7 w-7 p-0 hover:text-destructive" onClick={() => setDeleteTarget(row)}>
+                <Trash2 className="h-3.5 w-3.5" />
+             </Button>
+          )}
         </div>
       ),
     },
@@ -391,6 +412,24 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
           onSuccess={() => { refetch(); setShowForm(false); setEditTarget(null); }}
         />
       )}
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cihazı sil?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <strong>{deleteTarget?.name}</strong> (IMEI: {deleteTarget?.imei}) envanterden kalıcı olarak (soft-delete) silinecek. 
+              Bu işlem sadece stoktaki ürünler için yapılabilir.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>İptal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90" disabled={isDeleting}>
+              {isDeleting && <Loader2 className="h-4 w-4 animate-spin mr-1" />}Sil
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

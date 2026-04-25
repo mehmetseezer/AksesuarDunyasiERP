@@ -82,7 +82,7 @@ export class SupplierReturnService {
               bulk_product_id: item.bulk_product_id,
               type: MovementType.OUT,
               quantity: item.quantity,
-              reason: `Tedarikçi İadesi #${supplierReturn.id}`,
+              reason: `Tedarikçi İadesi #${supplierReturn.id}: ${supplier.name} tarafına iade edildi`,
             },
           });
         } else if (item.single_device_id) {
@@ -96,7 +96,7 @@ export class SupplierReturnService {
               single_device_id: item.single_device_id,
               type: MovementType.OUT,
               quantity: 1,
-              reason: `Tedarikçi İadesi #${supplierReturn.id}`,
+              reason: `Tedarikçi İadesi #${supplierReturn.id}: ${supplier.name} tarafına iade edildi`,
             },
           });
         }

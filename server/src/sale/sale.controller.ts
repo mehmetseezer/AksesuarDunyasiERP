@@ -63,4 +63,16 @@ export class SaleController {
   ) {
     return this.saleService.findOne(companyId, id);
   }
+
+  @Post(':id/payment')
+  @ApiOperation({ summary: 'Satışın ödenen tutarını güncelle' })
+  @ApiResponse({ status: 200, description: 'Ödeme güncellendi' })
+  updatePayment(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Body('paid_amount') paidAmount: number,
+    @CurrentUser() user: any,
+  ) {
+    return this.saleService.updatePayment(companyId, id, paidAmount, user.id);
+  }
 }

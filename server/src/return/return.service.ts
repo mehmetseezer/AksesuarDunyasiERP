@@ -51,6 +51,13 @@ export class ReturnService {
           },
         });
 
+        // Kaynak bilgisini al
+        let customerName = 'Anonim';
+        if (sale.customer_id) {
+          const customer = await tx.customer.findUnique({ where: { id: sale.customer_id } });
+          if (customer) customerName = customer.name;
+        }
+
         // Stok Geri Al
         if (saleItem.bulk_product_id) {
           await tx.bulkProduct.update({
@@ -63,7 +70,7 @@ export class ReturnService {
               bulk_product_id: saleItem.bulk_product_id,
               type: MovementType.IN,
               quantity: item.quantity,
-              reason: `Satış İadesi #${dto.sale_id}`,
+              reason: `Satış İadesi #${dto.sale_id}: ${customerName} tarafından iade edildi`,
             },
           });
         } else if (saleItem.single_device_id) {
@@ -77,7 +84,7 @@ export class ReturnService {
               single_device_id: saleItem.single_device_id,
               type: MovementType.IN,
               quantity: 1,
-              reason: `Satış İadesi #${dto.sale_id}`,
+              reason: `Satış İadesi #${dto.sale_id}: ${customerName} tarafından iade edildi`,
             },
           });
         }

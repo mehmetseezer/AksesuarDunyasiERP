@@ -100,6 +100,13 @@ export class SaleService {
         });
       }
 
+      // 3.5 Müşteri bilgisini al
+      let customerName = 'Anonim';
+      if (dto.customer_id) {
+        const customer = await tx.customer.findUnique({ where: { id: dto.customer_id } });
+        if (customer) customerName = customer.name;
+      }
+
       // 4. Stok Güncelle
       for (const update of bulkProductUpdates) {
         await tx.bulkProduct.update({
@@ -113,7 +120,7 @@ export class SaleService {
             bulk_product_id: update.id,
             type: MovementType.OUT,
             quantity: update.quantity,
-            reason: `Satış #${sale.id}`,
+            reason: `Satış #${sale.id}: ${customerName} kişisine satıldı`,
           },
         });
       }
@@ -130,7 +137,7 @@ export class SaleService {
             single_device_id: update.id,
             type: MovementType.OUT,
             quantity: 1,
-            reason: `Satış #${sale.id}`,
+            reason: `Satış #${sale.id}: ${customerName} kişisine satıldı`,
           },
         });
       }
@@ -314,5 +321,55 @@ export class SaleService {
     }
 
     return sale;
+  }
+
+  async updatePayment(companyId: number, id: number, newAmount: number, employeeId: number) {
+    const sale = await this.prisma.sale.findFirst({
+      where: { id, company_id: companyId },
+    });
+
+    if (!sale) throw new NotFoundException('Satış bulunamadı');
+    if (sale.status === 'RETURNED') throw new BadRequestException('İade edilmiş satışın ödemesi değiştirilemez');
+
+    const oldAmount = Number(sale.paid_amount);
+    const diff = newAmount - oldAmount;
+
+    if (diff === 0) return sale;
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Satışı güncelle
+      const updatedSale = await tx.sale.update({
+        where: { id },
+        data: { paid_amount: newAmount },
+      });
+
+      // 2. Kasayı güncelle
+      await tx.cashRegister.update({
+        where: { company_id: companyId },
+        data: { balance: { increment: diff } },
+      });
+
+      // 3. Müşteri bakiyesini güncelle (Müşteri borcu azalırsa bakiye azalır)
+      if (sale.customer_id) {
+        await tx.customer.update({
+          where: { id: sale.customer_id },
+          data: { balance: { decrement: diff } },
+        });
+      }
+
+      // 4. Nakit hareket kaydı oluştur
+      await tx.cashTransaction.create({
+        data: {
+          company_id: companyId,
+          cash_register_id: (await tx.cashRegister.findUnique({ where: { company_id: companyId } })).id,
+          type: 'OTHER_INCOME', // Veya düzeltme tipi
+          amount: diff,
+          description: `Satış #${id} ödeme düzeltmesi (${oldAmount} -> ${newAmount})`,
+          reference_id: id,
+        },
+      });
+
+      return updatedSale;
+    });
   }
 }

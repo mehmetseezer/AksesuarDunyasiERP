@@ -18,7 +18,9 @@ import {
   ChevronRight,
   Building2,
   Plus,
-  Smartphone
+  Smartphone,
+  Edit2,
+  Check,
 } from 'lucide-react';
 import {
   Card,
@@ -97,6 +99,25 @@ function dateStr(d: string) {
   });
 }
 
+function renderProducts(items: any[] | undefined) {
+  if (!items || items.length === 0) return <span className="text-muted-foreground">—</span>;
+  
+  const first = items[0];
+  const name = first.bulkProduct 
+    ? `${first.bulkProduct.brand} ${first.bulkProduct.model}` 
+    : first.singleDevice?.name || '—';
+
+  if (items.length > 1) {
+    return (
+      <div className="flex flex-col">
+        <span className="text-sm font-medium truncate max-w-[180px]">{name}</span>
+        <span className="text-[10px] text-muted-foreground">ve {items.length - 1} ürün daha</span>
+      </div>
+    );
+  }
+  return <span className="text-sm font-medium truncate max-w-[180px] block">{name}</span>;
+}
+
 export default function TransactionsPage() {
   return (
     <div className="page-container">
@@ -143,6 +164,11 @@ function SalesTab() {
       key: 'customer',
       header: 'Müşteri',
       render: (row) => <span className="text-sm">{row.customer?.name ?? <span className="text-muted-foreground">Anonim</span>}</span>,
+    },
+    {
+      key: 'products',
+      header: 'Ürünler',
+      render: (row) => renderProducts(row.items),
     },
     {
       key: 'employee',
@@ -213,6 +239,7 @@ function SalesTab() {
         <SaleDetailModal
           sale={selected}
           onClose={() => setSelected(null)}
+          onUpdate={() => refetch()}
           onReturn={(s) => {
             setSelected(null);
             setReturnSale(s);
@@ -256,6 +283,11 @@ function PurchasesTab() {
             : <span className="text-muted-foreground">—</span>}
         </span>
       ),
+    },
+    {
+      key: 'products',
+      header: 'Ürünler',
+      render: (row) => renderProducts(row.items),
     },
     {
       key: 'total_amount',
@@ -369,6 +401,11 @@ function ReturnsTab() {
       render: (row) => <span className="text-sm">{row.customer?.name ?? '—'}</span>,
     },
     {
+      key: 'products',
+      header: 'Ürünler',
+      render: (row) => renderProducts(row.items),
+    },
+    {
       key: 'total_amount',
       header: 'İade Tutarı',
       render: (row) => <span className="font-semibold text-destructive">{fmt(row.total_amount)}</span>,
@@ -437,6 +474,11 @@ function TradesTab() {
       render: (row) => <span className="text-sm font-medium">{row.customer?.name ?? '—'}</span>,
     },
     {
+      key: 'products',
+      header: 'Ürünler',
+      render: (row) => renderProducts(row.sale?.items ?? []),
+    },
+    {
       key: 'trade_in_value',
       header: 'Trade-In Değeri',
       render: (row) => <span className="font-semibold text-warning">{fmt(row.trade_in_value)}</span>,
@@ -486,9 +528,42 @@ function TradesTab() {
 }
 
 // ─── Sale Detail Modal ────────────────────────────────────────
-function SaleDetailModal({ sale, onClose, onReturn }: { sale: Sale; onClose: () => void; onReturn?: (sale: Sale) => void }) {
+// ─── Sale Detail Modal ────────────────────────────────────────
+function SaleDetailModal({ 
+  sale, 
+  onClose, 
+  onUpdate,
+  onReturn 
+}: { 
+  sale: Sale; 
+  onClose: () => void; 
+  onUpdate?: () => void;
+  onReturn?: (sale: Sale) => void 
+}) {
   const { isAdmin, isManager } = useRole();
+  const [isEditingPayment, setIsEditingPayment] = useState(false);
+  const [newPaidAmount, setNewPaidAmount] = useState(sale.paid_amount.toString());
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const canReturn = (isAdmin || isManager) && sale.status !== 'RETURNED' && onReturn;
+
+  const handleUpdatePayment = async () => {
+    setIsUpdating(true);
+    setError(null);
+    try {
+      await api.post(`/sales/${sale.id}/payment`, {
+        paid_amount: Number(newPaidAmount)
+      });
+      setIsEditingPayment(false);
+      onUpdate?.();
+      onClose(); // Detay modalını kapatıp listeyi yenilemek daha güvenli
+    } catch (e: any) {
+      setError(e?.response?.data?.message || 'Güncelleme başarısız');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
 
   return (
     <Dialog open onOpenChange={onClose}>
@@ -503,31 +578,83 @@ function SaleDetailModal({ sale, onClose, onReturn }: { sale: Sale; onClose: () 
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div><p className="text-muted-foreground">Tarih</p><p className="font-medium">{dateStr(sale.created_at)}</p></div>
-            <div><p className="text-muted-foreground">Müşteri</p><p className="font-medium">{sale.customer?.name ?? 'Anonim'}</p></div>
-            <div><p className="text-muted-foreground">Personel</p><p className="font-medium">{sale.employee?.name ?? '—'}</p></div>
-            <div><p className="text-muted-foreground">Komisyon</p><p className="font-medium text-primary">{sale.commission ? fmt(sale.commission.amount) : '—'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(sale.created_at)}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Müşteri</p><p className="font-medium">{sale.customer?.name ?? 'Anonim'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Personel</p><p className="font-medium">{sale.employee?.name ?? '—'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Komisyon</p><p className="font-medium text-primary">{sale.commission ? fmt(sale.commission.amount) : '—'}</p></div>
           </div>
 
           {(sale.items?.length ?? 0) > 0 && (
-            <div className="rounded-xl border border-border/60 divide-y divide-border/40">
-              {sale.items?.map((item: SaleItem, i: number) => (
-                <div key={i} className="flex justify-between p-3 text-sm">
-                  <div className="flex items-center">
-                    <span>{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'} {item.quantity > 1 ? `×${item.quantity}` : ''}</span>
-                    <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+            <div className="space-y-1.5">
+              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
+              <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+                {sale.items?.map((item: SaleItem, i: number) => (
+                  <div key={i} className="flex justify-between p-3 text-sm bg-background/50">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}</span>
+                      {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
+                      <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+                    </div>
+                    <span className="font-bold">{fmt(Number(item.unit_price) * item.quantity)}</span>
                   </div>
-                  <span className="font-semibold">{fmt(Number(item.unit_price) * item.quantity)}</span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
 
-          <div className="flex flex-col gap-1 bg-muted/30 rounded-xl p-3 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Toplam</span><span className="font-bold">{fmt(sale.total_amount)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Ödenen</span><span className="font-semibold text-success">{fmt(sale.paid_amount)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Kâr</span><span className="font-semibold text-primary">{fmt(sale.profit)}</span></div>
+          <div className="flex flex-col gap-2 bg-muted/40 rounded-xl p-4 border border-border/60">
+            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam</span><span className="text-lg font-bold">{fmt(sale.total_amount)}</span></div>
+            
+            <div className="flex justify-between items-center py-1 border-t border-border/20 mt-1 pt-2">
+              <span className="text-muted-foreground">Ödenen</span>
+              {isEditingPayment ? (
+                <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right-2 duration-200">
+                  <Input 
+                    type="number" 
+                    value={newPaidAmount} 
+                    onChange={(e) => setNewPaidAmount(e.target.value)}
+                    className="h-8 w-28 text-right font-bold py-0"
+                    autoFocus
+                  />
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50" onClick={handleUpdatePayment} disabled={isUpdating}>
+                    {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                  </Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-rose-600 hover:text-rose-700 hover:bg-rose-50" onClick={() => { setIsEditingPayment(false); setNewPaidAmount(sale.paid_amount.toString()); }} disabled={isUpdating}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 group">
+                  <span className="font-bold text-emerald-600 text-lg">{fmt(sale.paid_amount)}</span>
+                  {(isAdmin || isManager) && sale.status !== 'RETURNED' && (
+                    <Button 
+                      size="icon" 
+                      variant="ghost" 
+                      className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-primary"
+                      onClick={() => setIsEditingPayment(true)}
+                    >
+                      <Edit2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {Number(sale.total_amount) > Number(sale.paid_amount) && (
+              <div className="flex justify-between items-center pt-2 border-t border-emerald-500/20 italic">
+                <span className="text-rose-600 font-bold">Kalan Borç</span>
+                <span className="text-rose-600 font-black">{fmt(Number(sale.total_amount) - Number(sale.paid_amount))}</span>
+              </div>
+            )}
+
+            {error && <p className="text-[10px] text-destructive font-bold text-right animate-pulse">{error}</p>}
           </div>
+          
+          {canReturn && (
+            <Button variant="outline" className="w-full mt-2 border-dashed border-destructive/30 text-destructive/70 hover:text-destructive hover:bg-destructive/5 gap-2" onClick={() => onReturn(sale)}>
+              <RotateCcw className="h-4 w-4" /> Satışı İade Al
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -793,6 +920,11 @@ function SupplierReturnsTab() {
           <span className="text-sm font-semibold">{row.supplier?.name ?? '—'}</span>
         </div>
       ),
+    },
+    {
+      key: 'products',
+      header: 'Ürünler',
+      render: (row) => renderProducts(row.items),
     },
     {
       key: 'total_amount',

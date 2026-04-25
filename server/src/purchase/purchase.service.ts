@@ -106,13 +106,23 @@ export class PurchaseService {
             data: { status: DeviceStatus.IN_STOCK },
           });
 
+          // Kaynak bilgisini al
+          let sourceName = 'Bilinmiyor';
+          if (dto.supplier_id) {
+            const supplier = await tx.supplier.findUnique({ where: { id: dto.supplier_id } });
+            if (supplier) sourceName = supplier.name;
+          } else if (dto.customer_id) {
+            const customer = await tx.customer.findUnique({ where: { id: dto.customer_id } });
+            if (customer) sourceName = customer.name;
+          }
+
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
               single_device_id: singleDeviceId,
               type: MovementType.IN,
               quantity: 1,
-              reason: `Alım #${purchase.id}`,
+              reason: `Alım #${purchase.id}: ${sourceName} üzerinden alındı`,
             },
           });
         }
@@ -258,5 +268,72 @@ export class PurchaseService {
     }
 
     return purchase;
+  }
+
+  async updatePayment(companyId: number, id: number, newAmount: number, employeeId: number) {
+    const purchase = await this.prisma.purchase.findFirst({
+      where: { id, company_id: companyId },
+    });
+
+    if (!purchase) throw new NotFoundException('Alım bulunamadı');
+
+    const oldAmount = Number(purchase.paid_amount);
+    const diff = newAmount - oldAmount;
+
+    if (diff === 0) return purchase;
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Alımı güncelle
+      const updatedPurchase = await tx.purchase.update({
+        where: { id },
+        data: { paid_amount: newAmount },
+      });
+
+      // 2. Kasayı güncelle (Ödenen para artarsa kasa azalır - Alım olduğu için)
+      await tx.cashRegister.update({
+        where: { company_id: companyId },
+        data: { balance: { decrement: diff } },
+      });
+
+      // 3. Tedarikçi/Müşteri bakiyesini güncelle
+      if (purchase.supplier_id) {
+        await tx.supplier.update({
+          where: { id: purchase.supplier_id },
+          data: { total_debt: { decrement: diff } },
+        });
+      } else if (purchase.customer_id) {
+        await tx.customer.update({
+          where: { id: purchase.customer_id },
+          data: { balance: { increment: diff } },
+        });
+      }
+
+      // 4. Nakit hareket kaydı oluştur
+      const register = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      await tx.cashTransaction.create({
+        data: {
+          company_id: companyId,
+          cash_register_id: register.id,
+          type: CashTransactionType.PURCHASE_PAYMENT,
+          amount: diff,
+          description: `Alım #${id} ödeme düzeltmesi (${oldAmount} -> ${newAmount})`,
+          reference_id: id,
+        },
+      });
+
+      // 5. Gider kaydı oluştur
+      await tx.expense.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          title: `Alım Ödeme Düzeltmesi #${id}`,
+          amount: diff,
+          category: 'ALIM',
+          description: `Alım #${id} için yapılan ödeme güncellemesi`,
+        },
+      });
+
+      return updatedPurchase;
+    });
   }
 }

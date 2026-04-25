@@ -12,9 +12,20 @@ import {
   CheckCircle2,
   Loader2,
   ChevronRight,
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   Dialog,
   DialogContent,
@@ -27,6 +38,7 @@ import { Label } from '@/components/ui/label';
 import { PaginationBar } from '@/components/ui/pagination';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
+import { useRole } from '@/hooks/useRole';
 import api from '@/lib/axios';
 import { Customer } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -36,12 +48,15 @@ function fmt(n: string | number) {
 }
 
 export default function CustomersPage() {
+  const { isAdmin } = useRole();
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editTarget, setEditTarget] = useState<Customer | null>(null);
   const [showPayment, setShowPayment] = useState(false);
   const [paymentMode, setPaymentMode] = useState<'PAY' | 'RECEIVE'>('RECEIVE');
   const [paymentTarget, setPaymentTarget] = useState<Customer | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const { data: customers, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Customer>('/customers', {}, { initialLimit: 15 });
 
@@ -51,6 +66,20 @@ export default function CustomersPage() {
       c.phone.includes(search) ||
       (c.identity_no ?? '').includes(search),
   );
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      await api.delete(`/customers/${deleteTarget.id}`);
+      refetch();
+      setDeleteTarget(null);
+    } catch (e: any) {
+      alert(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const columns: ColumnDef<Customer>[] = [
     {
@@ -120,6 +149,16 @@ export default function CustomersPage() {
           >
             <Edit2 className="h-3.5 w-3.5" />
           </Button>
+          {isAdmin && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 w-8 p-0 hover:text-destructive"
+              onClick={() => setDeleteTarget(row)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       ),
     },
@@ -203,6 +242,28 @@ export default function CustomersPage() {
           onSuccess={() => { refetch(); setShowPayment(false); setPaymentTarget(null); }}
         />
       )}
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Müşteriyi silmek istediğinize emin misiniz?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <strong>{deleteTarget?.name}</strong> isimli müşteri sistemden silinecek. 
+              {Number(deleteTarget?.balance) > 0 && (
+                <div className="mt-2 p-2 bg-destructive/10 text-destructive rounded-lg text-xs font-bold">
+                  DİKKAT: Bu müşterinin {fmt(deleteTarget!.balance)} borcu bulunmaktadır!
+                </div>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>İptal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90" disabled={isDeleting}>
+              {isDeleting && <Loader2 className="h-4 w-4 animate-spin mr-1" />}Sil
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

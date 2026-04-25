@@ -36,7 +36,7 @@ export class PurchaseController {
   @ApiResponse({ status: 400, description: 'Geçersiz veri veya IMEI zaten kayıtlı' })
   create(
     @CompanyId() companyId: number,
-    @CurrentUser('userId') employeeId: number,
+    @CurrentUser('id') employeeId: number,
     @Body() dto: CreatePurchaseDto,
   ) {
     return this.purchaseService.create(companyId, employeeId, dto);
@@ -64,5 +64,17 @@ export class PurchaseController {
     @Param('id', ParseIntPipe) id: number,
   ) {
     return this.purchaseService.findOne(companyId, id);
+  }
+
+  @Post(':id/payment')
+  @ApiOperation({ summary: 'Alımın ödenen tutarını güncelle' })
+  @ApiResponse({ status: 200, description: 'Ödeme güncellendi' })
+  updatePayment(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Body('paid_amount') paidAmount: number,
+    @CurrentUser('id') employeeId: number,
+  ) {
+    return this.purchaseService.updatePayment(companyId, id, paidAmount, employeeId);
   }
 }

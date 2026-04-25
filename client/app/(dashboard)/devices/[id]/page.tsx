@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -16,8 +16,19 @@ import {
   ShoppingCart,
   RotateCcw,
   Package,
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   Card,
   CardContent,
@@ -26,7 +37,9 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
+import { useRole } from '@/hooks/useRole';
 import api from '@/lib/axios';
 import { SingleDevice } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -47,9 +60,18 @@ function dateStr(d: string) {
 
 export default function DeviceDetailPage() {
   const { id } = useParams();
+  const router = useRouter();
+  const { isAdmin } = useRole();
   const [device, setDevice] = useState<SingleDevice | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Modal State
+  const [selectedTx, setSelectedTx] = useState<{ id: number; type: string } | null>(null);
+  const [txData, setTxData] = useState<any>(null);
+  const [isTxLoading, setIsTxLoading] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     const fetchDevice = async () => {
@@ -64,6 +86,40 @@ export default function DeviceDetailPage() {
     };
     fetchDevice();
   }, [id]);
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await api.delete(`/single-devices/${id}`);
+      router.push('/devices');
+    } catch (e: any) {
+      alert(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedTx) { setTxData(null); return; }
+    const fetchTx = async () => {
+      setIsTxLoading(true);
+      try {
+        const endpoints: Record<string, string> = {
+          PURCHASE: '/purchases',
+          SALE: '/sales',
+          RETURN: '/returns',
+          SUPPLIER_RETURN: '/supplier-return'
+        };
+        const res = await api.get(`${endpoints[selectedTx.type]}/${selectedTx.id}`);
+        setTxData(res.data);
+      } catch (err) {
+        console.error('İşlem detayı yüklenemedi');
+      } finally {
+        setIsTxLoading(false);
+      }
+    };
+    fetchTx();
+  }, [selectedTx]);
 
   if (isLoading) {
     return (
@@ -85,8 +141,7 @@ export default function DeviceDetailPage() {
     );
   }
 
-  // Combine all transactions into a single list for the "Tüm Geçmiş" tab if desired, 
-  // but for now let's show them in structured tabs or a single timeline.
+  // Combine all transactions into a single list
   const transactions = [
     ...(device.purchaseItems || []).map(p => ({ ...p, type: 'PURCHASE', date: p.purchase?.created_at })),
     ...(device.saleItems || []).map(s => ({ ...s, type: 'SALE', date: s.sale?.created_at })),
@@ -96,13 +151,19 @@ export default function DeviceDetailPage() {
 
   return (
     <div className="page-container max-w-5xl mx-auto">
-      <div className="mb-6">
+      <div className="mb-6 flex items-center justify-between">
         <Link href="/devices">
           <Button variant="ghost" size="sm" className="-ml-2 gap-1.5 text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-4 w-4" />
             Cihaz Listesine Dön
           </Button>
         </Link>
+        {isAdmin && device.status === 'IN_STOCK' && (
+          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10 gap-1.5" onClick={() => setShowDeleteConfirm(true)}>
+            <Trash2 className="h-4 w-4" />
+            Cihazı Sil
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -122,7 +183,7 @@ export default function DeviceDetailPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 gap-4 pt-2">
-                <InfoItem icon={<Clock className="h-4 w-4" />} label="Eklenme Tarihi" value={dateStr(device.created_at)} />
+                <InfoItem icon={<Calendar className="h-4 w-4" />} label="Eklenme Tarihi" value={device.created_at ? dateStr(device.created_at) : '—'} />
                 <InfoItem icon={<BatteryMedium className="h-4 w-4" />} label="Batarya Sağlığı" value={device.battery_health ? `%${device.battery_health}` : '—'} />
                 <InfoItem icon={<DollarSign className="h-4 w-4" />} label="Alış Fiyatı" value={fmt(device.purchase_price)} />
                 <InfoItem 
@@ -166,7 +227,11 @@ export default function DeviceDetailPage() {
                       </div>
                     ) : (
                       transactions.map((tr, idx) => (
-                        <TransactionItem key={idx} tr={tr} />
+                        <TransactionItem 
+                          key={idx} 
+                          tr={tr} 
+                          onDetail={() => setSelectedTx({ id: tr.purchase?.id || tr.sale?.id || tr.return?.id || tr.supplierReturn?.id, type: tr.type })} 
+                        />
                       ))
                     )}
                   </div>
@@ -180,24 +245,36 @@ export default function DeviceDetailPage() {
                   <CardTitle className="text-lg">Teknik Hareketler</CardTitle>
                   <CardDescription>Sistem üzerindeki durum ve stok değişimleri</CardDescription>
                 </CardHeader>
-                <CardContent>
-                  <div className="relative space-y-4 before:absolute before:inset-0 before:ml-5 before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-border before:to-transparent">
-                    {device.stockMovements?.map((m, idx) => (
-                      <div key={idx} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
-                        <div className="flex items-center justify-center w-10 h-10 rounded-full border border-border bg-background text-muted-foreground group-[.is-active]:text-primary group-[.is-active]:border-primary/30 z-10">
-                          <Clock className="h-4 w-4" />
-                        </div>
-                        <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-xl border border-border/60 bg-muted/20">
-                          <div className="flex items-center justify-between space-x-2 mb-1">
-                            <div className="font-bold text-foreground">
-                                {m.type === 'IN' ? 'Giriş' : m.type === 'OUT' ? 'Çıkış' : 'Ayarlama'}
-                            </div>
-                            <time className="font-mono text-xs text-muted-foreground">{dateStr(m.created_at)}</time>
+                <CardContent className="p-6">
+                  <div className="space-y-6">
+                    {device.stockMovements?.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">Hareket kaydı bulunamadı.</div>
+                    ) : (
+                      device.stockMovements?.map((m, idx) => (
+                        <div key={idx} className="flex gap-4 relative">
+                          {idx !== (device.stockMovements?.length || 0) - 1 && (
+                            <div className="absolute left-[15px] top-8 bottom-0 w-[2px] bg-border/40" />
+                          )}
+                          <div className={cn(
+                            "h-8 w-8 rounded-full border-2 flex items-center justify-center shrink-0 z-10 bg-background",
+                            m.type === 'IN' ? "border-emerald-500/30 text-emerald-500" : "border-rose-500/30 text-rose-500"
+                          )}>
+                            {m.type === 'IN' ? <ArrowLeft className="h-4 w-4 rotate-180" /> : <ArrowLeft className="h-4 w-4" />}
                           </div>
-                          <div className="text-sm text-muted-foreground">{m.reason}</div>
+                          <div className="flex-1 pb-4">
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-bold">
+                                {m.type === 'IN' ? 'Stok Girişi' : m.type === 'OUT' ? 'Stok Çıkışı' : 'Güncelleme'}
+                              </span>
+                              <span className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded uppercase">
+                                {dateStr(m.created_at)}
+                              </span>
+                            </div>
+                            <p className="text-sm text-muted-foreground mt-1">{m.reason}</p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -205,6 +282,74 @@ export default function DeviceDetailPage() {
           </Tabs>
         </div>
       </div>
+
+      {/* Transaction Detail Modal */}
+      {selectedTx && (
+        <Dialog open onOpenChange={() => setSelectedTx(null)}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>İşlem Detayı #{selectedTx.id}</DialogTitle>
+            </DialogHeader>
+            {isTxLoading ? (
+              <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+            ) : txData ? (
+              <div className="flex flex-col gap-4 py-2 text-sm">
+                 <div className="grid grid-cols-2 gap-4 bg-muted/20 p-3 rounded-xl border border-border/40">
+                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(txData.created_at)}</p></div>
+                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">İşlemi Yapan</p><p className="font-medium">{txData.employee?.name || '—'}</p></div>
+                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">{selectedTx.type === 'PURCHASE' || selectedTx.type === 'SUPPLIER_RETURN' ? 'Tedarikçi' : 'Müşteri'}</p><p className="font-medium">{txData.supplier?.name || txData.customer?.name || 'Anonim'}</p></div>
+                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Durum</p><span className="badge-emerald">{txData.status || 'Tamamlandı'}</span></div>
+                 </div>
+
+                 <div className="space-y-2">
+                    <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
+                    <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+                      {txData.items?.map((item: any, i: number) => (
+                        <div key={i} className="p-3 flex justify-between items-center bg-background/50">
+                          <div>
+                            <p className="font-semibold">{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name || '—'}</p>
+                            {item.singleDevice?.imei && <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>}
+                          </div>
+                          <div className="text-right">
+                            <p className="font-bold">{fmt(item.unit_price || item.unit_cost)}</p>
+                            <p className="text-[10px] text-muted-foreground">x{item.quantity}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                 </div>
+
+                 <div className="bg-primary/5 p-4 rounded-xl space-y-2 border border-primary/10">
+                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{fmt(txData.total_amount)}</span></div>
+                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Ödenen</span><span className="font-bold text-emerald-600">{fmt(txData.paid_amount)}</span></div>
+                    {Number(txData.total_amount) > Number(txData.paid_amount) && (
+                      <div className="flex justify-between items-center pt-2 border-t border-primary/10"><span className="text-muted-foreground font-bold italic">Kalan Borç</span><span className="font-black text-rose-600">{fmt(Number(txData.total_amount) - Number(txData.paid_amount))}</span></div>
+                    )}
+                 </div>
+              </div>
+            ) : <p className="text-center py-10 text-muted-foreground">Veri yüklenemedi.</p>}
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cihazı silmek istediğinize emin misiniz?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <strong>{device.name}</strong> (IMEI: {device.imei}) envanterden kalıcı olarak silinecek. 
+              Bu işlem sadece stoktaki ürünler için yapılabilir ve geri alınamaz.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>İptal</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90" disabled={isDeleting}>
+              {isDeleting && <Loader2 className="h-4 w-4 animate-spin mr-1" />}Sil
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -241,7 +386,7 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function TransactionItem({ tr }: { tr: any }) {
+function TransactionItem({ tr, onDetail }: { tr: any, onDetail: () => void }) {
   const isEntry = tr.type === 'PURCHASE' || tr.type === 'RETURN';
   
   const icons: Record<string, any> = {
@@ -252,35 +397,45 @@ function TransactionItem({ tr }: { tr: any }) {
   };
 
   const titles: Record<string, string> = {
-    PURCHASE: 'Sisteme Giriş (Alım)',
-    SALE: 'Sistemden Çıkış (Satış)',
-    RETURN: 'Müşteri İadesi',
-    SUPPLIER_RETURN: 'Tedarikçiye İade',
+    PURCHASE: `Alım #${tr.purchase?.id || tr.id}`,
+    SALE: `Satış #${tr.sale?.id || tr.id}`,
+    RETURN: `İade #${tr.return?.id || tr.id}`,
+    SUPPLIER_RETURN: `Tedarikçi İadesi #${tr.supplierReturn?.id || tr.id}`,
   };
 
-  const sourceLabel = tr.type === 'PURCHASE' ? 'Tedarikçi/Kaynak' : tr.type === 'SALE' ? 'Müşteri' : tr.type === 'RETURN' ? 'Müşteri' : 'Tedarikçi';
   const sourceName = tr.purchase?.supplier?.name || tr.purchase?.customer?.name || tr.sale?.customer?.name || tr.return?.customer?.name || tr.supplierReturn?.supplier?.name || 'Anonim';
   const employeeName = tr.purchase?.employee?.name || tr.sale?.employee?.name || tr.return?.employee?.name || tr.supplierReturn?.employee?.name || '—';
 
   return (
-    <div className="p-4 flex items-start gap-4">
+    <div className="p-4 flex items-start gap-4 hover:bg-muted/30 transition-colors">
       <div className={cn('p-2 rounded-xl mt-1', isEntry ? 'bg-emerald-500/10' : 'bg-primary/10')}>
         {icons[tr.type]}
       </div>
       <div className="flex-1">
         <div className="flex justify-between items-start">
           <div>
-            <h4 className="font-bold text-sm">{titles[tr.type]}</h4>
-            <p className="text-xs text-muted-foreground">{dateStr(tr.date)}</p>
+            <div className="flex items-center gap-2">
+              <h4 className="font-bold text-sm">{titles[tr.type]}</h4>
+              <Button variant="outline" size="sm" className="h-5 px-1.5 text-[10px] gap-1 hover:bg-primary hover:text-primary-foreground" onClick={onDetail}>
+                Detay <ArrowLeft className="h-2.5 w-2.5 rotate-180" />
+              </Button>
+            </div>
+            <p className="text-[11px] font-medium text-muted-foreground mt-0.5">
+              {tr.type === 'PURCHASE' && <span>{sourceName} üzerinden alındı</span>}
+              {tr.type === 'SALE' && <span>{sourceName} kişisine satıldı</span>}
+              {tr.type === 'RETURN' && <span>{sourceName} tarafından iade edildi</span>}
+              {tr.type === 'SUPPLIER_RETURN' && <span>{sourceName} tarafına iade edildi</span>}
+            </p>
+            <p className="text-[10px] text-muted-foreground/60 mt-1">{dateStr(tr.date)}</p>
           </div>
           <div className="text-right">
-            <p className="font-bold text-sm">{fmt(tr.unit_price || tr.unit_cost)}</p>
-            <p className="text-[10px] text-muted-foreground uppercase">Birim Fiyat</p>
+            <p className="font-bold text-sm text-primary">{fmt(tr.unit_price || tr.unit_cost)}</p>
+            <p className="text-[10px] text-muted-foreground uppercase tracking-tight">İşlem Tutarı</p>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4 mt-3 pt-3 border-t border-border/30">
           <div>
-            <p className="text-[10px] text-muted-foreground uppercase font-semibold">{sourceLabel}</p>
+            <p className="text-[10px] text-muted-foreground uppercase font-semibold">Tedarikçi/Müşteri</p>
             <p className="text-xs font-medium">{sourceName}</p>
           </div>
           <div>

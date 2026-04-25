@@ -2,6 +2,7 @@ import {
   Injectable,
   ConflictException,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateSingleDeviceDto } from './dto/create-single-device.dto';
@@ -262,6 +263,10 @@ export class SingleDeviceService {
 
     if (!product) {
       throw new NotFoundException('Ürün bulunamadı');
+    }
+
+    if (product.status !== DeviceStatus.IN_STOCK) {
+      throw new BadRequestException('Sadece stokta olan cihazlar silinebilir. Satılmış veya iade edilmiş cihazlar finansal kayıtlara bağlı olduğu için silinemez.');
     }
 
     await this.prisma.stockMovement.create({

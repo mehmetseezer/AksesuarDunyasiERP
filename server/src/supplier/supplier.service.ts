@@ -177,6 +177,37 @@ export class SupplierService {
     if (!supplier) throw new NotFoundException('Tedarikçi bulunamadı');
 
     return this.prisma.$transaction(async (tx) => {
+      // 1. Tedarikçiye ait tüm tamamlanmış alımları getir
+      const allPurchases = await tx.purchase.findMany({
+        where: {
+          company_id: companyId,
+          supplier_id: id,
+          status: 'COMPLETED',
+        },
+        orderBy: { created_at: 'asc' },
+      });
+
+      // 2. Sadece borcu kalanları filtrele
+      const unpaidPurchases = allPurchases.filter(p => Number(p.paid_amount) < Number(p.total_amount));
+
+      let remainingPayment = amount;
+
+      for (const purchase of unpaidPurchases) {
+        if (remainingPayment <= 0) break;
+
+        const purchaseDebt = Number(purchase.total_amount) - Number(purchase.paid_amount);
+        const paymentForThis = Math.min(remainingPayment, purchaseDebt);
+
+        await tx.purchase.update({
+          where: { id: purchase.id },
+          data: {
+            paid_amount: { increment: paymentForThis },
+          },
+        });
+
+        remainingPayment -= paymentForThis;
+      }
+
       // Find cash register
       let register = await tx.cashRegister.findUnique({
         where: { company_id: companyId },
@@ -188,9 +219,7 @@ export class SupplierService {
         });
       }
 
-      // Check balance (optional depending on business logic, usually we allow negative balance, but let's just proceed)
-      
-      // Update supplier debt
+      // Update supplier total debt
       const updatedSupplier = await tx.supplier.update({
         where: { id },
         data: {
@@ -210,19 +239,19 @@ export class SupplierService {
         },
       });
 
-      // Create transaction
+      // Create transaction record
       await tx.cashTransaction.create({
         data: {
           company_id: companyId,
           cash_register_id: register.id,
           type: 'SUPPLIER_PAYMENT',
           amount: amount,
-          description: description || `${supplier.name} - Tedarikçi Ödemesi`,
+          description: description || `${supplier.name} - Tedarikçi Ödemesi (Kronolojik Düzeltme)`,
           reference_id: supplier.id,
         },
       });
 
-      // Create Expense
+      // Create Expense record
       await tx.expense.create({
         data: {
           company_id: companyId,

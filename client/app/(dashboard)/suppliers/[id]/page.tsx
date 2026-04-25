@@ -16,6 +16,9 @@ import {
   CheckCircle2,
   RotateCcw,
   Eye,
+  Edit2,
+  Check,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -39,7 +42,7 @@ import { PaginationBar } from '@/components/ui/pagination';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
-import { Supplier, Purchase, PurchaseItem, BulkProduct, SingleDevice } from '@/lib/types';
+import { Supplier, Purchase, PurchaseItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useRole } from '@/hooks/useRole';
 import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
@@ -116,10 +119,6 @@ export default function SupplierDetailPage() {
     loadSupplier();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
-
-  const supplierPurchases = purchases.filter(
-    (p) => p.supplier_id !== undefined && String(p.supplier_id ?? '') === id,
-  );
 
   const columns: ColumnDef<Purchase>[] = [
     {
@@ -305,6 +304,7 @@ export default function SupplierDetailPage() {
           onSuccess={() => {
             setShowPaymentModal(false);
             loadSupplier();
+            refetchPurchases();
           }}
         />
       )}
@@ -313,6 +313,10 @@ export default function SupplierDetailPage() {
         <PurchaseDetailModal
           purchase={selectedPurchase}
           onClose={() => setSelectedPurchase(null)}
+          onUpdate={() => {
+            loadSupplier();
+            refetchPurchases();
+          }}
         />
       )}
 
@@ -332,7 +336,37 @@ export default function SupplierDetailPage() {
 }
 
 // ─── Purchase Detail Modal ────────────────────────────────────
-function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClose: () => void }) {
+function PurchaseDetailModal({ 
+  purchase, 
+  onClose,
+  onUpdate
+}: { 
+  purchase: Purchase; 
+  onClose: () => void;
+  onUpdate?: () => void;
+}) {
+  const { isAdmin, isManager } = useRole();
+  const [isEditingPayment, setIsEditingPayment] = useState(false);
+  const [newPaidAmount, setNewPaidAmount] = useState(purchase.paid_amount.toString());
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleUpdatePayment = async () => {
+    setIsUpdating(true);
+    setError(null);
+    try {
+      await api.post(`/purchases/${purchase.id}/payment`, {
+        paid_amount: Number(newPaidAmount)
+      });
+      setIsEditingPayment(false);
+      onUpdate?.();
+    } catch (e: any) {
+      setError(e?.response?.data?.message || 'Güncelleme başarısız');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-lg">
@@ -344,11 +378,11 @@ function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClos
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div><p className="text-muted-foreground">Tarih</p><p className="font-medium">{dateStr(purchase.created_at)}</p></div>
-            <div><p className="text-muted-foreground">Kaynak</p><p className="font-medium">{purchase.supplier?.name ?? purchase.customer?.name ?? '—'}</p></div>
-            <div><p className="text-muted-foreground">Personel</p><p className="font-medium">{purchase.employee?.name ?? '—'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(purchase.created_at)}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Kaynak</p><p className="font-medium">{purchase.supplier?.name ?? purchase.customer?.name ?? '—'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Personel</p><p className="font-medium">{purchase.employee?.name ?? '—'}</p></div>
             <div>
-              <p className="text-muted-foreground">Tip</p>
+              <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tip</p>
               <p className="font-medium">
                 {purchase.supplier ? <span className="badge-indigo">Tedarikçi</span> : <span className="badge-amber">Müşteri</span>}
               </p>
@@ -356,37 +390,83 @@ function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClos
           </div>
 
           {(purchase.items?.length ?? 0) > 0 && (
-            <div className="rounded-xl border border-border/60 divide-y divide-border/40">
-              {purchase.items?.map((item: PurchaseItem, i: number) => (
-                <div key={i} className="flex flex-col p-3 text-sm">
-                  <div className="flex justify-between font-medium">
-                    <div className="flex items-center">
-                      <span>
-                        {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
-                        {item.quantity > 1 ? ` ×${item.quantity}` : ''}
-                      </span>
-                      <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+            <div className="space-y-1.5">
+              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
+              <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+                {purchase.items?.map((item: PurchaseItem, i: number) => (
+                  <div key={i} className="flex flex-col p-3 text-sm bg-background/50">
+                    <div className="flex justify-between font-medium">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">
+                          {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                          {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic ml-1">x{item.quantity}</span>}
+                        </span>
+                        <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+                      </div>
+                      <span className="font-bold">{fmt(Number(item.unit_cost) * item.quantity)}</span>
                     </div>
-                    <span>{fmt(Number(item.unit_cost) * item.quantity)}</span>
+                    {item.singleDevice && (
+                      <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
+                        <span>IMEI: {item.singleDevice.imei}</span>
+                      </div>
+                    )}
+                    {item.bulkProduct?.barcode && (
+                      <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
+                        <span>Barkod: {item.bulkProduct.barcode}</span>
+                      </div>
+                    )}
                   </div>
-                  {item.singleDevice && (
-                    <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
-                      <span>IMEI: {item.singleDevice.imei}</span>
-                    </div>
-                  )}
-                  {item.bulkProduct?.barcode && (
-                    <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
-                      <span>Barkod: {item.bulkProduct.barcode}</span>
-                    </div>
-                  )}
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
 
-          <div className="flex flex-col gap-1 bg-muted/30 rounded-xl p-3 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Toplam</span><span className="font-bold">{fmt(purchase.total_amount)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Ödenen</span><span className="font-semibold text-success">{fmt(purchase.paid_amount)}</span></div>
+          <div className="flex flex-col gap-2 bg-muted/40 rounded-xl p-4 border border-border/60">
+            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{fmt(purchase.total_amount)}</span></div>
+            
+            <div className="flex justify-between items-center py-1 border-t border-border/20 mt-1 pt-2">
+              <span className="text-muted-foreground">Ödenen</span>
+              {isEditingPayment ? (
+                <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right-2 duration-200">
+                  <Input 
+                    type="number" 
+                    value={newPaidAmount} 
+                    onChange={(e) => setNewPaidAmount(e.target.value)}
+                    className="h-8 w-28 text-right font-bold py-0"
+                    autoFocus
+                  />
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50" onClick={handleUpdatePayment} disabled={isUpdating}>
+                    {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                  </Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-rose-600 hover:text-rose-700 hover:bg-rose-50" onClick={() => { setIsEditingPayment(false); setNewPaidAmount(purchase.paid_amount.toString()); }} disabled={isUpdating}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 group">
+                  <span className="font-bold text-emerald-600 text-lg">{fmt(purchase.paid_amount)}</span>
+                  {(isAdmin || isManager) && purchase.status !== 'RETURNED' && (
+                    <Button 
+                      size="icon" 
+                      variant="ghost" 
+                      className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-primary"
+                      onClick={() => setIsEditingPayment(true)}
+                    >
+                      <Edit2 className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {Number(purchase.total_amount) > Number(purchase.paid_amount) && (
+              <div className="flex justify-between items-center pt-2 border-t border-emerald-500/20 italic">
+                <span className="text-rose-600 font-bold">Kalan Borç</span>
+                <span className="text-rose-600 font-black">{fmt(Number(purchase.total_amount) - Number(purchase.paid_amount))}</span>
+              </div>
+            )}
+
+            {error && <p className="text-[10px] text-destructive font-bold text-right animate-pulse">{error}</p>}
           </div>
         </div>
       </DialogContent>
