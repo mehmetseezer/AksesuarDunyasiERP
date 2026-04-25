@@ -15,17 +15,16 @@ export class ExpenseService {
   constructor(private prisma: PrismaService) {}
 
   async create(companyId: number, employeeId: number, dto: CreateExpenseDto) {
-    let cashRegister = await this.prisma.cashRegister.findUnique({
-      where: { company_id: companyId },
-    });
-
-    if (!cashRegister) {
-      cashRegister = await this.prisma.cashRegister.create({
-        data: { company_id: companyId, balance: 0 },
-      });
-    }
-
     return this.prisma.$transaction(async (tx) => {
+      let cashRegister = await tx.cashRegister.findUnique({
+        where: { company_id: companyId },
+      });
+
+      if (!cashRegister) {
+        cashRegister = await tx.cashRegister.create({
+          data: { company_id: companyId, balance: 0 },
+        });
+      }
       const expense = await tx.expense.create({
         data: {
           company_id: companyId,

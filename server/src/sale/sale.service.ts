@@ -275,7 +275,12 @@ export class SaleService {
         include: {
           customer: { select: { name: true, id: true } },
           employee: { select: { name: true, id: true } },
-          items: true,
+          items: {
+            include: {
+              bulkProduct: true,
+              singleDevice: true,
+            },
+          },
         },
       }),
       this.prisma.sale.count({

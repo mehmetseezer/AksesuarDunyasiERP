@@ -218,7 +218,12 @@ export class ReturnService {
           sale: true,
           customer: { select: { name: true, id: true } },
           employee: { select: { name: true, id: true } },
-          items: true,
+          items: {
+            include: {
+              bulkProduct: true,
+              singleDevice: true,
+            },
+          },
         },
       }),
       this.prisma.return.count({ where: { company_id: companyId } }),
