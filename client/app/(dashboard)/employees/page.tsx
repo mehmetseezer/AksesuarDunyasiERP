@@ -309,6 +309,7 @@ export default function EmployeesPage() {
             emptyText="Personel bulunamadı"
             emptyIcon={<Briefcase className="h-8 w-8 text-muted-foreground/40" />}
             rowKey={(r) => r.id}
+            tableId="employees"
           />
           <PaginationBar page={empPage} totalPages={empMeta.totalPages} onPageChange={empGoTo}  limit={empLimit} onLimitChange={empChangeLimit} />
         </TabsContent>
@@ -329,6 +330,7 @@ export default function EmployeesPage() {
             emptyText="Komisyon kuralı tanımlanmamış"
             emptyIcon={<Settings className="h-8 w-8 text-muted-foreground/40" />}
             rowKey={(r) => r.id}
+            tableId="commission_rules"
           />
           <PaginationBar page={rulesPage} totalPages={rulesM.totalPages} onPageChange={rulesGoTo}  limit={rulesLimit} onLimitChange={rulesChangeLimit} />
         </TabsContent>

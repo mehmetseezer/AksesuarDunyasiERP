@@ -219,6 +219,7 @@ function AuditContent() {
         emptyText="Denetim kaydı bulunamadı"
         emptyIcon={<Shield className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
+        tableId="audit_logs"
       />
 
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />

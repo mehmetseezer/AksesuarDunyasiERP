@@ -229,6 +229,7 @@ export default function SuppliersPage() {
         emptyText="Tedarikçi bulunamadı"
         emptyIcon={<Building2 className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
+        tableId="suppliers"
       />
 
       {/* Pagination */}

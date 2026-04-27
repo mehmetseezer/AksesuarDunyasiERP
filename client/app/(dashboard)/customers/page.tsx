@@ -224,6 +224,7 @@ export default function CustomersPage() {
         emptyText="Müşteri bulunamadı"
         emptyIcon={<Users className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
+        tableId="customers"
       />
 
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />

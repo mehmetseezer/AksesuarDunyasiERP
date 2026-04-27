@@ -545,6 +545,7 @@ function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: 
         emptyText="Satış verisi bulunamadı"
         emptyIcon={<BarChart3 className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(_, i) => i}
+        tableId="reports_sales"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
     </div>
@@ -712,6 +713,7 @@ function TopProductsTab({ startDate, endDate }: { startDate?: string; endDate?: 
         emptyText="Satış verisi bulunamadı"
         emptyIcon={<TrendingUp className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(_, i) => i}
+        tableId="reports_top_products"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
     </div>
@@ -769,6 +771,7 @@ function CashFlowTab({ startDate, endDate }: { startDate?: string; endDate?: str
         emptyText="Nakit akışı verisi bulunamadı"
         emptyIcon={<LineChart className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(_, i) => i}
+        tableId="reports_cashflow"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
     </div>
@@ -826,6 +829,7 @@ function StockReportTab() {
         emptyText="Stok verisi bulunamadı"
         emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
+        tableId="reports_stock"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
     </div>

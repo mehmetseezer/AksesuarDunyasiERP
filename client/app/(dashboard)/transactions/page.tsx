@@ -235,6 +235,7 @@ function SalesTab() {
         emptyText="Satış kaydı bulunamadı"
         emptyIcon={<ShoppingCart className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
+        tableId="transactions_sales"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
 
@@ -355,6 +356,7 @@ function PurchasesTab() {
         emptyText="Alım kaydı bulunamadı"
         emptyIcon={<ShoppingBag className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
+        tableId="transactions_purchases"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
 
@@ -483,6 +485,7 @@ function ReturnsTab() {
         emptyText="İade kaydı bulunamadı"
         emptyIcon={<RotateCcw className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
+        tableId="transactions_returns"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
 
@@ -594,6 +597,7 @@ function TradesTab() {
         emptyText="Takas kaydı bulunamadı"
         emptyIcon={<ArrowRightLeft className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
+        tableId="transactions_trades"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
     </div>
@@ -1120,6 +1124,7 @@ function SupplierReturnsTab() {
         emptyText="Henüz bir tedarikçi iadesi bulunmuyor"
         emptyIcon={<RotateCcw className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
+        tableId="transactions_supplier_returns"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 

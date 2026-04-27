@@ -221,6 +221,7 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
         emptyText="Ürün bulunamadı"
         emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
+        tableId="bulk_products"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
@@ -410,6 +411,7 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
         emptyText="Cihaz bulunamadı"
         emptyIcon={<Smartphone className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
+        tableId="single_devices"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
