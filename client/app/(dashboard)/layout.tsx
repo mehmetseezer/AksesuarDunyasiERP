@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
+import Image from 'next/image';
 
 export default function DashboardLayout({
   children,
@@ -76,8 +77,14 @@ export default function DashboardLayout({
           {isMobile && (
             <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4">
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/25">
-                  <span className="text-sm font-bold tracking-tight">N</span>
+                <div className="flex h-8 w-8 items-center justify-center transition-transform hover:scale-105">
+                  <Image
+                    src="/logo-icon.png"
+                    alt="Nexus"
+                    width={32}
+                    height={32}
+                    className="object-contain dark:invert"
+                  />
                 </div>
                 <span className="text-sm font-bold tracking-tight text-foreground">{companyName}</span>
               </div>
