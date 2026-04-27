@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Money } from '@/components/ui/money';
 import { validatePhone } from '@/lib/validation';
 import {
   Truck,
@@ -51,9 +52,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
 // ─── Helpers ─────────────────────────────────────────────────
-function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 // ─── Page ────────────────────────────────────────────────────
 export default function SuppliersPage() {
@@ -114,7 +113,7 @@ export default function SuppliersPage() {
       header: 'Toplam Borç',
       render: (row) => (
         <span className={cn('font-semibold', Number(row.total_debt) > 0 ? 'text-destructive' : 'text-success')}>
-          {fmt(row.total_debt)}
+          {<Money amount={row.total_debt} />}
         </span>
       ),
     },
@@ -168,7 +167,7 @@ export default function SuppliersPage() {
               <div>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Toplam Borç</p>
                 <p className="text-2xl font-bold mt-1 text-destructive">
-                  {stats ? fmt(stats.totalDebt) : '...'}
+                  {stats ? <Money amount={stats.totalDebt} /> : '...'}
                 </p>
               </div>
               <div className="bg-destructive/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
@@ -186,7 +185,7 @@ export default function SuppliersPage() {
               <div>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Toplam Alacak</p>
                 <p className="text-2xl font-bold mt-1 text-success">
-                  {stats ? fmt(stats.totalReceivable) : '...'}
+                  {stats ? <Money amount={stats.totalReceivable} /> : '...'}
                 </p>
               </div>
               <div className="bg-success/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
@@ -207,7 +206,7 @@ export default function SuppliersPage() {
                   "text-2xl font-bold mt-1",
                   stats?.balance < 0 ? 'text-success' : stats?.balance > 0 ? 'text-destructive' : 'text-primary'
                 )}>
-                  {stats ? fmt(stats.balance) : '...'}
+                  {stats ? <Money amount={stats.balance} /> : '...'}
                 </p>
               </div>
               <div className="bg-primary/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">

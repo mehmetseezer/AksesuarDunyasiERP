@@ -22,6 +22,9 @@ interface AuthContextType {
   login: (email: string, password: string, subdomain: string) => Promise<void>;
   logout: () => Promise<void>;
   retryLoadUser: () => Promise<void>;
+  checkAuth: () => Promise<void>;
+  isAdmin: boolean;
+  isManager: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -111,6 +114,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const isAdmin = user?.role === 'ADMIN';
+  const isManager = user?.role === 'MANAGER';
+
   return (
     <AuthContext.Provider
       value={{
@@ -119,7 +125,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authError,
         login,
         logout,
-        retryLoadUser,
+        retryLoadUser: loadUser,
+        checkAuth: loadUser,
+        isAdmin,
+        isManager,
       }}
     >
       {children}

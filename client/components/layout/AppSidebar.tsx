@@ -71,7 +71,7 @@ const navGroups: NavGroup[] = [
       { title: 'Raporlar', url: '/reports', icon: BarChart3, allowedRoles: ['ADMIN', 'MANAGER'] },
       { title: 'Çalışanlar', url: '/employees', icon: UserCog, allowedRoles: ['ADMIN', 'MANAGER'] },
       { title: 'Denetim Günlüğü', url: '/audit', icon: ShieldCheck, allowedRoles: ['ADMIN'] },
-      { title: 'Ayarlar', url: '/settings', icon: Settings, allowedRoles: ['ADMIN'] },
+      { title: 'Ayarlar', url: '/settings', icon: Settings, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
     ],
   },
 ];

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { Money } from '@/components/ui/money';
 import {
   ShoppingCart,
   ArrowDownCircle,
@@ -82,10 +83,7 @@ interface TradeSaleItem {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────
-function fmt(n: string | number) {
-  const val = Number(n);
-  return `₺${(isNaN(val) ? 0 : val).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 // ─── Page ────────────────────────────────────────────────────
 export default function PosPage() {
@@ -355,8 +353,8 @@ function SaleTab() {
                   <Badge variant="secondary" className="text-[10px]">Stok: {p.quantity}</Badge>
                 </div>
                 <p className="font-bold text-foreground">{p.brand} {p.model}</p>
-                <p className="text-lg font-bold text-primary">{fmt(p.selling_price)}</p>
-                <p className="text-xs text-muted-foreground">Alış: {fmt(p.purchase_price)}</p>
+                <p className="text-lg font-bold text-primary">{<Money amount={p.selling_price} />}</p>
+                <p className="text-xs text-muted-foreground">Alış: {<Money amount={p.purchase_price} />}</p>
               </button>
             ))}
             {filteredNew.length === 0 && (
@@ -378,7 +376,7 @@ function SaleTab() {
                 </div>
                 <p className="font-bold text-foreground">{p.name}</p>
                 <p className="text-xs text-muted-foreground font-mono">IMEI: {p.imei || '—'}</p>
-                <p className="text-xs text-muted-foreground mt-1">Alış: {fmt(p.purchase_price)}</p>
+                <p className="text-xs text-muted-foreground mt-1">Alış: {<Money amount={p.purchase_price} />}</p>
               </button>
             ))}
             {filteredUsed.length === 0 && (
@@ -433,7 +431,7 @@ function SaleTab() {
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-sm font-bold text-primary">{fmt(item.unit_price * item.quantity)}</p>
+                      <p className="text-sm font-bold text-primary">{<Money amount={item.unit_price * item.quantity} />}</p>
                       <button onClick={() => removeItem(idx)} className="mt-1 text-muted-foreground hover:text-destructive transition-colors"><X className="h-3.5 w-3.5" /></button>
                     </div>
                   </div>
@@ -459,7 +457,7 @@ function SaleTab() {
               </Button>
             </div>
             {customer && (
-              <p className="text-xs text-muted-foreground mt-1 pl-6">{customer.phone} • Bakiye: {fmt(customer.balance)}</p>
+              <p className="text-xs text-muted-foreground mt-1 pl-6">{customer.phone} • Bakiye: {<Money amount={customer.balance} />}</p>
             )}
           </CardContent>
         </Card>
@@ -469,7 +467,7 @@ function SaleTab() {
           <CardContent className="p-4 flex flex-col gap-3">
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Toplam</span>
-              <span className="font-bold text-lg">{fmt(total)}</span>
+              <span className="font-bold text-lg">{<Money amount={total} />}</span>
             </div>
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
@@ -505,7 +503,7 @@ function SaleTab() {
             {paid > 0 && (
               <div className={cn('flex justify-between text-sm font-semibold rounded-lg p-2', remaining > 0 ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success')}>
                 <span>{remaining > 0 ? 'Kalan Borç' : 'Para Üstü'}</span>
-                <span>{fmt(Math.abs(remaining))}</span>
+                <span>{<Money amount={Math.abs(remaining)} />}</span>
               </div>
             )}
             <Button
@@ -531,7 +529,7 @@ function SaleTab() {
           </DialogHeader>
           <div className="grid gap-6 py-6">
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Bu satıştan alınan <strong className="text-foreground">{fmt(paid)}</strong> tutarındaki ödemeyi bir tedarikçinin hesabına mahsup etmek (borçtan düşmek) ister misiniz?
+              Bu satıştan alınan <strong className="text-foreground">{<Money amount={paid} />}</strong> tutarındaki ödemeyi bir tedarikçinin hesabına mahsup etmek (borçtan düşmek) ister misiniz?
             </p>
             <div className="space-y-5 rounded-2xl bg-muted/40 p-5 border border-border/50">
               <div className="space-y-2.5">
@@ -543,7 +541,7 @@ function SaleTab() {
                 >
                   <option value="">Tedarikçi seçilmedi...</option>
                   {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name} (Borç: {fmt(s.total_debt)})</option>
+                    <option key={s.id} value={s.id}>{s.name} (Borç: {<Money amount={s.total_debt} />})</option>
                   ))}
                 </select>
               </div>
@@ -882,7 +880,7 @@ function PurchaseTab() {
               parseFloat(paidAmount) < unitCostNum ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'
             )}>
               <span>Kalan Borç</span>
-              <span>{fmt(Math.max(0, unitCostNum - parseFloat(paidAmount)))}</span>
+              <span>{<Money amount={Math.max(0, unitCostNum - parseFloat(paidAmount))} />}</span>
             </div>
           )}
           <Button className="w-full gap-2" disabled={isSubmitting} onClick={handleSubmit}>
@@ -1092,7 +1090,7 @@ function TradeTab() {
                     {item.imei && <p className="text-xs font-mono text-muted-foreground">{item.imei}</p>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-warning">{fmt(item.unit_cost)}</span>
+                    <span className="font-semibold text-warning">{<Money amount={item.unit_cost} />}</span>
                     <button onClick={() => setTradeInItems((p) => p.filter((_, j) => j !== i))}>
                       <X className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
                     </button>
@@ -1101,7 +1099,7 @@ function TradeTab() {
               ))}
               <div className="p-3 flex justify-between text-sm font-bold">
                 <span>Toplam Trade-In</span>
-                <span className="text-warning">{fmt(tradeInTotal)}</span>
+                <span className="text-warning">{<Money amount={tradeInTotal} />}</span>
               </div>
             </div>
           )}
@@ -1132,7 +1130,7 @@ function TradeTab() {
                 <button key={p.id} onClick={() => addSaleItem(p, 'bulk')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'bulk')}
                   className="rounded-lg border border-border/60 p-2 text-left text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all">
                   <p className="font-semibold leading-tight">{p.brand} {p.model}</p>
-                  <p className="text-primary font-bold mt-0.5">{fmt(p.selling_price)}</p>
+                  <p className="text-primary font-bold mt-0.5">{<Money amount={p.selling_price} />}</p>
                   <p className="text-muted-foreground">{p.quantity} adet</p>
                 </button>
               ))}
@@ -1172,7 +1170,7 @@ function TradeTab() {
               ))}
               <div className="p-3 flex justify-between text-sm font-bold">
                 <span>Toplam Satış</span>
-                <span className="text-success">{fmt(saleTotal)}</span>
+                <span className="text-success">{<Money amount={saleTotal} />}</span>
               </div>
             </div>
           )}
@@ -1213,12 +1211,12 @@ function TradeTab() {
 
           <Separator />
           <div className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Trade-In Değeri</span><span className="font-semibold text-warning">{fmt(tradeInTotal)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Satış Tutarı</span><span className="font-semibold text-success">{fmt(saleTotal)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Trade-In Değeri</span><span className="font-semibold text-warning">{<Money amount={tradeInTotal} />}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Satış Tutarı</span><span className="font-semibold text-success">{<Money amount={saleTotal} />}</span></div>
             <Separator />
             <div className={cn('flex justify-between font-bold rounded-lg p-2', diff > 0 ? 'bg-warning/10' : diff < 0 ? 'bg-success/10' : 'bg-muted/30')}>
               <span>{diff > 0 ? 'Müşteri Öder' : diff < 0 ? 'Müşteriye İade' : 'Eşit'}</span>
-              <span>{fmt(Math.abs(diff))}</span>
+              <span>{<Money amount={Math.abs(diff)} />}</span>
             </div>
           </div>
 
@@ -1409,7 +1407,7 @@ function CustomerSelectModal({
                   </div>
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground">Bakiye</p>
-                    <p className={cn('text-xs font-semibold', Number(c.balance) > 0 ? 'text-destructive' : 'text-foreground')}>{fmt(c.balance)}</p>
+                    <p className={cn('text-xs font-semibold', Number(c.balance) > 0 ? 'text-destructive' : 'text-foreground')}>{<Money amount={c.balance} />}</p>
                   </div>
                 </button>
               ))}

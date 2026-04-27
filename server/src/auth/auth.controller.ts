@@ -1,7 +1,7 @@
-// src/auth/auth.controller.ts
 import {
   Controller,
   Post,
+  Patch,
   Body,
   HttpCode,
   HttpStatus,
@@ -24,10 +24,15 @@ import { Roles } from './decorators/roles.decorator';
 import { Response, Request as ExpressRequest } from 'express';
 import { Role } from '@prisma/client';
 
+import { PrismaService } from '../prisma/prisma.service';
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) { }
+  constructor(
+    private authService: AuthService,
+    private prisma: PrismaService,
+  ) { }
 
   @Public()
   @Post('register')
@@ -93,10 +98,16 @@ export class AuthController {
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({ summary: 'Giriş yapmış kullanıcının profil bilgileri' })
   @ApiResponse({ status: 200, description: 'Profil bilgileri' })
-  getProfile(@CurrentUser() user: any, @CompanyId() companyId: number) {
+  async getProfile(@CurrentUser() user: any, @CompanyId() companyId: number) {
+    const company = await this.prisma.company.findUnique({
+      where: { id: companyId },
+      select: { usd_rate: true },
+    });
+    
     return {
       ...user,
       companyId,
+      usd_rate: company?.usd_rate ? Number(company.usd_rate) : 0,
     };
   }
 
@@ -110,5 +121,29 @@ export class AuthController {
       message: 'Sadece adminler burayı görebilir',
       user,
     };
+  }
+
+  @Patch('company/settings')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Firma ayarlarını güncelle (Örn: USD kuru)' })
+  async updateCompanySettings(
+    @CompanyId() companyId: number,
+    @Body() body: { usd_rate?: number },
+  ) {
+    console.log('Update settings request:', { companyId, body });
+    const data: any = {};
+    if (body.usd_rate !== undefined) {
+      data.usd_rate = body.usd_rate;
+    }
+
+    const company = await this.prisma.company.update({
+      where: { id: companyId },
+      data,
+      select: { usd_rate: true },
+    });
+
+    return { message: 'Ayarlar güncellendi', usd_rate: company.usd_rate ? Number(company.usd_rate) : 0 };
   }
 }

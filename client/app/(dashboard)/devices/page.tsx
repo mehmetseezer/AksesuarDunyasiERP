@@ -1,6 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
+import { Money } from '@/components/ui/money';
 import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import {
@@ -48,9 +49,7 @@ import api from '@/lib/axios';
 import { BulkProduct, SingleDevice, DeviceCondition } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 export default function DevicesPage() {
   const { isAdmin, isManager } = useRole();
@@ -152,12 +151,12 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
     {
       key: 'purchase_price',
       header: 'Alış',
-      render: (row) => <span className="text-sm text-muted-foreground">{fmt(row.purchase_price)}</span>,
+      render: (row) => <span className="text-sm text-muted-foreground">{<Money amount={row.purchase_price} />}</span>,
     },
     {
       key: 'selling_price',
       header: 'Satış',
-      render: (row) => <span className="font-semibold">{fmt(row.selling_price)}</span>,
+      render: (row) => <span className="font-semibold">{<Money amount={row.selling_price} />}</span>,
     },
     {
       key: 'margin',
@@ -200,7 +199,7 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam SKU</p><p className="text-3xl font-bold mt-1">{meta.total}</p></CardContent></Card>
-        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stok Değeri</p><p className="text-2xl font-bold mt-1 text-primary">{fmt(totalValue)}</p></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stok Değeri</p><p className="text-2xl font-bold mt-1 text-primary">{<Money amount={totalValue} />}</p></CardContent></Card>
         <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Kritik Stok</p><p className="text-3xl font-bold mt-1 text-warning">{lowStock}</p></CardContent></Card>
         <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Tükenen</p><p className="text-3xl font-bold mt-1 text-destructive">{data.filter((p) => p.quantity === 0).length}</p></CardContent></Card>
       </div>
@@ -335,7 +334,7 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
     {
       key: 'purchase_price',
       header: 'Alış',
-      render: (row) => <span className="text-sm text-muted-foreground">{fmt(row.purchase_price)}</span>,
+      render: (row) => <span className="text-sm text-muted-foreground">{<Money amount={row.purchase_price} />}</span>,
     },
 
     {
@@ -517,7 +516,7 @@ function BulkProductFormModal({
               <span className="font-bold text-primary">
                 %{(((parseFloat(sellingPrice) - parseFloat(purchasePrice)) / parseFloat(purchasePrice)) * 100).toFixed(1)}
               </span>
-              <span className="text-muted-foreground ml-2">({fmt(parseFloat(sellingPrice) - parseFloat(purchasePrice))} / adet)</span>
+              <span className="text-muted-foreground ml-2">({<Money amount={parseFloat(sellingPrice) - parseFloat(purchasePrice)} />} / adet)</span>
             </div>
           )}
         </div>

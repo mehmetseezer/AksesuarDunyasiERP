@@ -37,41 +37,10 @@ import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
 import { cn } from '@/lib/utils';
 
-function fmt(n: number | string) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+import { Money } from '@/components/ui/money';
 
-function MoneyValue({ value, sub, valueClassName }: { value: string; sub?: string | null; valueClassName?: string }) {
-  const [show, setShow] = useState(false);
-  return (
-    <div className="relative group/money">
-      <div className="flex items-center justify-between gap-2">
-        <p className={cn(
-          valueClassName || "text-2xl font-black tracking-tight",
-          !show && "text-muted-foreground/50 tracking-[0.2em]"
-        )}>
-          {show ? value : "••••••"}
-        </p>
-        <Button 
-          variant="ghost" 
-          size="icon" 
-          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
-          onClick={() => setShow(!show)}
-        >
-          {show ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-        </Button>
-      </div>
-      {sub && (
-        <p className={cn(
-          "text-[10px] font-medium mt-0.5",
-          show ? "text-muted-foreground" : "text-muted-foreground/30 blur-[2px]"
-        )}>
-          {show ? sub : "••••••••••"}
-        </p>
-      )}
-    </div>
-  );
-}
+
+// Removed MoneyValue component
 
 function dateStr(d: string) {
   return new Date(d).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
@@ -120,7 +89,7 @@ export default function DashboardPage() {
     const kpis = [
     {
       label: 'Bugünkü Satış',
-      value: isLoadingSummary ? '...' : fmt(summary?.today.salesTotal ?? 0),
+      value: isLoadingSummary ? 0 : (summary?.today.salesTotal ?? 0),
       sub: `${summary?.today.salesCount ?? 0} işlem`,
       icon: ShoppingCart,
       color: 'text-primary',
@@ -129,8 +98,8 @@ export default function DashboardPage() {
     },
     {
       label: `${labelPrefix} Net Kâr`,
-      value: isLoadingSummary ? '...' : fmt(summary?.today.netProfit ?? 0),
-      sub: `Gelir: ${fmt(summary?.today.incomeTotal ?? 0)}`,
+      value: isLoadingSummary ? 0 : (summary?.today.netProfit ?? 0),
+      sub: `Gelir: ₺${summary?.today.incomeTotal ?? 0}`,
       icon: TrendingUp,
       color: 'text-success',
       bg: 'bg-success/8',
@@ -138,7 +107,7 @@ export default function DashboardPage() {
     },
     {
       label: 'Kasa Bakiyesi',
-      value: isLoadingSummary ? '...' : fmt(summary?.cashBalance ?? 0),
+      value: isLoadingSummary ? 0 : (summary?.cashBalance ?? 0),
       sub: null,
       icon: Wallet,
       color: 'text-warning',
@@ -147,8 +116,8 @@ export default function DashboardPage() {
     },
     {
       label: 'Müşteri Alacağı',
-      value: isLoadingSummary ? '...' : fmt(summary?.totalReceivable ?? 0),
-      sub: summary?.totalPayable ? `Tedarikçi borcu: ${fmt(summary.totalPayable)}` : null,
+      value: isLoadingSummary ? 0 : (summary?.totalReceivable ?? 0),
+      sub: summary?.totalPayable ? `Tedarikçi borcu: ₺${summary.totalPayable}` : null,
       icon: Users,
       color: Number(summary?.totalReceivable) > 0 ? 'text-destructive' : 'text-muted-foreground',
       bg: 'bg-muted/60',
@@ -206,7 +175,7 @@ export default function DashboardPage() {
           {Number(summary.totalPayable) > 0 && (
             <Link href="/suppliers" className="flex items-center gap-2 rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10">
               <Truck className="h-3.5 w-3.5 shrink-0" />
-              Tedarikçi borcu: {fmt(summary.totalPayable)}
+              Tedarikçi borcu: <Money amount={summary.totalPayable} />
               <ArrowRight className="h-3 w-3 ml-1" />
             </Link>
           )}
@@ -217,7 +186,7 @@ export default function DashboardPage() {
             </div>
           )}
           <div className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-[11px] font-semibold text-primary">
-            İadeler: {fmt(summary.today.returnsTotal)} | Ted. İade: {fmt(summary.today.supplierReturnsTotal)}
+            İadeler: <Money amount={summary.today.returnsTotal} className="inline-flex" /> | Ted. İade: <Money amount={summary.today.supplierReturnsTotal} className="inline-flex" />
           </div>
         </div>
       )}
@@ -233,7 +202,7 @@ export default function DashboardPage() {
                 </div>
               </div>
               <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">{kpi.label}</p>
-              <MoneyValue value={kpi.value} sub={kpi.sub} />
+              <Money amount={kpi.value} sub={kpi.sub} valueClassName="text-2xl font-black tracking-tight" iconClassName="h-7 w-7" />
             </CardContent>
           </Card>
         ))}
@@ -248,7 +217,7 @@ export default function DashboardPage() {
                 <p className="text-[10px] font-bold uppercase text-muted-foreground">Brüt Satışlar</p>
                 <ShoppingCart className="h-4 w-4 text-muted-foreground/40" />
               </div>
-              <MoneyValue value={fmt(summary.today.salesTotal)} valueClassName="text-lg font-bold" />
+              <Money amount={summary.today.salesTotal} valueClassName="text-lg font-bold" iconClassName="h-5 w-5" />
             </CardContent>
           </Card>
           <Card className="border-border/60 bg-destructive/5 shadow-sm">
@@ -257,7 +226,7 @@ export default function DashboardPage() {
                 <p className="text-[10px] font-bold uppercase text-destructive/70">Müşteri İadeleri</p>
                 <RotateCcw className="h-4 w-4 text-destructive/40" />
               </div>
-              <MoneyValue value={fmt(summary.today.returnsTotal)} valueClassName="text-lg font-bold text-destructive" />
+              <Money amount={summary.today.returnsTotal} valueClassName="text-lg font-bold text-destructive" iconClassName="h-5 w-5" />
             </CardContent>
           </Card>
           <Card className="border-border/60 bg-success/5 shadow-sm">
@@ -266,7 +235,7 @@ export default function DashboardPage() {
                 <p className="text-[10px] font-bold uppercase text-success/70">Tedarikçi İadeleri</p>
                 <Truck className="h-4 w-4 text-success/40" />
               </div>
-              <MoneyValue value={fmt(summary.today.supplierReturnsTotal)} valueClassName="text-lg font-bold text-success" />
+              <Money amount={summary.today.supplierReturnsTotal} valueClassName="text-lg font-bold text-success" iconClassName="h-5 w-5" />
             </CardContent>
           </Card>
         </section>
@@ -325,10 +294,10 @@ export default function DashboardPage() {
                       </div>
                       <div className="text-right shrink-0">
                         <p className={cn('text-sm font-semibold', sale.status === 'RETURNED' && 'line-through text-muted-foreground/60')}>
-                          {fmt(sale.total_amount)}
+                          <Money amount={sale.total_amount} />
                         </p>
                         <p className={cn('text-xs font-medium', isPositive ? 'text-success' : 'text-destructive')}>
-                          {isPositive ? '+' : ''}{fmt(sale.profit)}
+                          {isPositive ? '+' : ''}<Money amount={sale.profit} />
                         </p>
                       </div>
                     </div>

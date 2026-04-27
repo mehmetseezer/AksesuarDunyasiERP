@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { Money } from '@/components/ui/money';
 import {
   TrendingUp,
   Plus,
@@ -58,9 +59,7 @@ interface Income {
 
 const CATEGORIES = ["SATIS", "ALIM İADESİ", "HİZMET", "DİĞER"];
 
-function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 export default function IncomesPage() {
   const { isAdmin } = useRole();
@@ -129,7 +128,7 @@ export default function IncomesPage() {
     {
       key: 'amount',
       header: 'Tutar',
-      render: (row) => <span className="font-bold text-success">+ {fmt(row.amount)}</span>,
+      render: (row) => <span className="font-bold text-success">+ {<Money amount={row.amount} />}</span>,
     },
     {
       key: 'employee',
@@ -214,7 +213,7 @@ export default function IncomesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Geliri Sil?</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{deleteTarget?.title}</strong> başlıklı ({fmt(deleteTarget?.amount || 0)}) gelir kaydını silmek istediğinizden emin misiniz?
+              <strong>{deleteTarget?.title}</strong> başlıklı ({<Money amount={deleteTarget?.amount || 0} />}) gelir kaydını silmek istediğinizden emin misiniz?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

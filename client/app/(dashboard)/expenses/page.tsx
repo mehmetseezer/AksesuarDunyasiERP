@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { Money } from '@/components/ui/money';
 import {
   TrendingDown,
   Plus,
@@ -61,9 +62,7 @@ interface Expense {
 
 const CATEGORIES = ["ALIM", "SATIŞ İADESİ", "FATURA", "MAAŞ", "YEMEK", "KİRA", "ULAŞIM", "KARGO", "VERGİ", "DİĞER"];
 
-function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 export default function ExpensesPage() {
   const { isAdmin } = useRole();
@@ -132,7 +131,7 @@ export default function ExpensesPage() {
     {
       key: 'amount',
       header: 'Tutar',
-      render: (row) => <span className="font-bold text-destructive">- {fmt(row.amount)}</span>,
+      render: (row) => <span className="font-bold text-destructive">- {<Money amount={row.amount} />}</span>,
     },
     {
       key: 'employee',
@@ -220,7 +219,7 @@ export default function ExpensesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Gideri Sil?</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{deleteTarget?.title}</strong> başlıklı ({fmt(deleteTarget?.amount || 0)}) gider kaydını silmek istediğinizden emin misiniz? Bu işlem kasa bakiyesini etkileyebilir (eğer silme mantığı bunu içeriyorsa).
+              <strong>{deleteTarget?.title}</strong> başlıklı ({<Money amount={deleteTarget?.amount || 0} />}) gider kaydını silmek istediğinizden emin misiniz? Bu işlem kasa bakiyesini etkileyebilir (eğer silme mantığı bunu içeriyorsa).
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

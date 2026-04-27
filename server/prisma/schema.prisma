@@ -107,6 +107,9 @@ model Company {
   package_id           Int?
   subscription_ends_at DateTime?
   is_active            Boolean   @default(true)
+  
+  // Settings
+  usd_rate             Decimal   @default(0) @db.Decimal(10, 4)
 
   employees        Employee[]
   bulkProducts     BulkProduct[]

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { Money } from '@/components/ui/money';
 import {
   Briefcase,
   Plus,
@@ -78,9 +79,7 @@ function StatusBadge({ status }: { status: string }) {
   return <span className="badge-slate">Pasif</span>;
 }
 
-function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 export default function EmployeesPage() {
   const { isAdmin, isManager } = useRole();
@@ -200,7 +199,7 @@ export default function EmployeesPage() {
     {
       key: 'min_profit',
       header: 'Min. Kâr Eşiği',
-      render: (row) => <span className="font-mono text-sm">{fmt(row.min_profit)}</span>,
+      render: (row) => <span className="font-mono text-sm">{<Money amount={row.min_profit} />}</span>,
     },
     {
       key: 'type',
@@ -217,11 +216,11 @@ export default function EmployeesPage() {
       render: (row) => (
         <div className="flex flex-col">
           <span className="font-semibold text-primary">
-            {row.type === 'PERCENTAGE' ? `%${row.value}` : fmt(row.value)}
+            {row.type === 'PERCENTAGE' ? `%${row.value}` : <Money amount={row.value} />}
           </span>
           {row.type === 'TIERED' && (
             <span className="text-[10px] text-muted-foreground">
-              +{fmt(row.step_value || 0)} / her {fmt(row.step_amount || 0)}
+              +{<Money amount={row.step_value || 0} />} / her {<Money amount={row.step_amount || 0} />}
             </span>
           )}
         </div>

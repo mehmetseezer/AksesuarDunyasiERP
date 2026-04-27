@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Money } from '@/components/ui/money';
 import { validatePhone } from '@/lib/validation';
 import {
   Users,
@@ -45,9 +46,7 @@ import api from '@/lib/axios';
 import { Customer } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 export default function CustomersPage() {
   const { isAdmin } = useRole();
@@ -109,7 +108,7 @@ export default function CustomersPage() {
       header: 'Bakiye (Borç)',
       render: (row) => (
         <span className={cn('font-semibold', Number(row.balance) > 0 ? 'text-destructive' : 'text-muted-foreground')}>
-          {Number(row.balance) > 0 ? fmt(row.balance) : '—'}
+          {Number(row.balance) > 0 ? <Money amount={row.balance} /> : '—'}
         </span>
       ),
     },
@@ -203,7 +202,7 @@ export default function CustomersPage() {
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground uppercase tracking-wide">Toplam Alacak</p>
             <p className="text-3xl font-bold mt-1 text-destructive">
-              {fmt(customers.reduce((s, c) => s + Number(c.balance), 0))}
+              {<Money amount={customers.reduce((s, c) => s + Number(c.balance), 0)} />}
             </p>
           </CardContent>
         </Card>
@@ -258,7 +257,7 @@ export default function CustomersPage() {
               <strong>{deleteTarget?.name}</strong> isimli müşteri sistemden silinecek. 
               {Number(deleteTarget?.balance) > 0 && (
                 <div className="mt-2 p-2 bg-destructive/10 text-destructive rounded-lg text-xs font-bold">
-                  DİKKAT: Bu müşterinin {fmt(deleteTarget!.balance)} borcu bulunmaktadır!
+                  DİKKAT: Bu müşterinin {<Money amount={deleteTarget!.balance} />} borcu bulunmaktadır!
                 </div>
               )}
             </AlertDialogDescription>
@@ -322,7 +321,7 @@ function CustomerPaymentModal({
             <div className="flex justify-between mt-1">
               <span className="text-muted-foreground">Mevcut Bakiye:</span>
               <span className={cn('font-bold', Number(customer.balance) > 0 ? 'text-destructive' : 'text-success')}>
-                {fmt(customer.balance)}
+                {<Money amount={customer.balance} />}
               </span>
             </div>
           </div>

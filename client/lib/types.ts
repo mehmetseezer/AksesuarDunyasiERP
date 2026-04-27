@@ -107,7 +107,7 @@ export interface SaleItem {
   unit_price: string;
   status: ItemStatus;
   bulkProduct?: { brand: string; model: string; barcode?: string | null } | null;
-  singleDevice?: { name: string; imei: string } | null;
+  singleDevice?: { id: number; name: string; imei: string } | null;
 }
 
 export interface Commission {
@@ -152,7 +152,7 @@ export interface PurchaseItem {
   unit_cost: string;
   status: ItemStatus;
   bulkProduct?: { brand: string; model: string; barcode?: string | null; quantity: number } | null;
-  singleDevice?: { name: string; imei: string; status: DeviceStatus } | null;
+  singleDevice?: { id: number; name: string; imei: string; status: DeviceStatus } | null;
 }
 
 export interface Purchase {
@@ -183,7 +183,7 @@ export interface ReturnItem {
   quantity: number;
   unit_price: string;
   bulkProduct?: { brand: string; model: string; barcode?: string | null } | null;
-  singleDevice?: { name: string; imei: string } | null;
+  singleDevice?: { id: number; name: string; imei: string } | null;
 }
 
 export interface Return {
@@ -229,7 +229,7 @@ export interface Trade {
   purchase?: {
     id: number;
     total_amount: string;
-    items?: Array<{ singleDevice?: { name: string; imei: string } | null }>;
+    items?: Array<{ singleDevice?: { id: number; name: string; imei: string } | null }>;
   } | null;
 }
 
@@ -306,7 +306,7 @@ export interface SupplierReturnItem {
   quantity: number;
   unit_price: string;
   bulkProduct?: { brand: string; model: string; barcode?: string | null } | null;
-  singleDevice?: { name: string; imei: string } | null;
+  singleDevice?: { id: number; name: string; imei: string } | null;
   purchaseItem?: {
     purchase: { id: number; created_at: string };
   } | null;

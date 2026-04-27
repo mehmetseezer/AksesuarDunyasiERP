@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
+import { Money } from '@/components/ui/money';
 import {
   BarChart3,
   TrendingUp,
@@ -44,9 +45,7 @@ import api from '@/lib/axios';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
-function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 // ─── Real backend shapes from report.service.ts ───────────────
 interface DashboardData {
@@ -132,7 +131,7 @@ export default function ReportsPage() {
   const kpis = [
     {
       label: `${labelPrefix} Satış`,
-      value: isLoading ? '...' : fmt(dashboard?.today.salesTotal ?? 0),
+      value: isLoading ? '...' : <Money amount={dashboard?.today.salesTotal ?? 0} />,
       sub: `${dashboard?.today.salesCount ?? 0} işlem`,
       icon: ShoppingCart,
       color: 'text-primary',
@@ -140,23 +139,23 @@ export default function ReportsPage() {
     },
     {
       label: `${labelPrefix} Kâr`,
-      value: isLoading ? '...' : fmt(dashboard?.today.profit ?? 0),
-      sub: `Gider: ${fmt(dashboard?.today.expensesTotal ?? 0)}`,
+      value: isLoading ? '...' : <Money amount={dashboard?.today.profit ?? 0} />,
+      sub: `Gider: ${dashboard?.today.expensesTotal ?? 0}`,
       icon: TrendingUp,
       color: 'text-success',
       bg: 'bg-success/10',
     },
     {
       label: "Kasa Bakiyesi",
-      value: isLoading ? '...' : fmt(dashboard?.cashBalance ?? 0),
-      sub: `Alacak: ${fmt(dashboard?.totalReceivable ?? 0)}`,
+      value: isLoading ? '...' : <Money amount={dashboard?.cashBalance ?? 0} />,
+      sub: `Alacak: ${dashboard?.totalReceivable ?? 0}`,
       icon: DollarSign,
       color: 'text-warning',
       bg: 'bg-warning/10',
     },
     {
       label: "Stok Değeri",
-      value: isLoading ? '...' : fmt(inventory?.totalInventoryValue ?? 0),
+      value: isLoading ? '...' : <Money amount={inventory?.totalInventoryValue ?? 0} />,
       sub: `${inventory?.bulkProductCount ?? 0} sıfır + ${inventory?.singleDeviceCount ?? 0} 2.el`,
       icon: Package,
       color: 'text-foreground',
@@ -331,26 +330,26 @@ function EndOfDayTab() {
             <Card className="bg-primary/5 border-primary/20 shadow-sm overflow-hidden group hover:border-primary/40 transition-all">
               <CardContent className="p-4 text-center">
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satış Toplamı</p>
-                <p className="text-2xl font-black text-primary">{fmt(data.summary.totalSales)}</p>
+                <p className="text-2xl font-black text-primary">{<Money amount={data.summary.totalSales} />}</p>
               </CardContent>
             </Card>
             <Card className="bg-success/5 border-success/20 shadow-sm overflow-hidden group hover:border-success/40 transition-all">
               <CardContent className="p-4 text-center">
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satış Kârı</p>
-                <p className="text-2xl font-black text-success">{fmt(data.summary.salesProfit)}</p>
+                <p className="text-2xl font-black text-success">{<Money amount={data.summary.salesProfit} />}</p>
               </CardContent>
             </Card>
             <Card className="bg-destructive/5 border-destructive/20 shadow-sm overflow-hidden group hover:border-destructive/40 transition-all">
               <CardContent className="p-4 text-center">
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Giderler</p>
-                <p className="text-2xl font-black text-destructive">{fmt(data.summary.totalExpenses)}</p>
+                <p className="text-2xl font-black text-destructive">{<Money amount={data.summary.totalExpenses} />}</p>
               </CardContent>
             </Card>
             <Card className="bg-warning/5 border-warning/20 shadow-sm overflow-hidden group hover:border-warning/40 transition-all">
               <CardContent className="p-4 text-center">
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Net Kâr</p>
                 <p className={cn("text-2xl font-black", data.summary.netProfit >= 0 ? "text-success" : "text-destructive")}>
-                  {fmt(data.summary.netProfit)}
+                  {<Money amount={data.summary.netProfit} />}
                 </p>
               </CardContent>
             </Card>
@@ -396,8 +395,8 @@ function EndOfDayTab() {
                                <span className="text-xs bg-amber-50 text-amber-700 px-2 py-1 rounded border border-amber-100 italic">{s.description}</span>
                              ) : <span className="text-muted-foreground/40">—</span>}
                           </td>
-                          <td className="px-6 py-4 text-right font-black text-primary">{fmt(s.total_amount)}</td>
-                          <td className="px-6 py-4 text-right text-success font-bold">{fmt(s.profit)}</td>
+                          <td className="px-6 py-4 text-right font-black text-primary">{<Money amount={s.total_amount} />}</td>
+                          <td className="px-6 py-4 text-right text-success font-bold">{<Money amount={s.profit} />}</td>
                         </tr>
                       ))}
                       {data.details.sales.length === 0 && (
@@ -424,7 +423,7 @@ function EndOfDayTab() {
                           <tr key={e.id} className="hover:bg-muted/5 transition-colors">
                             <td className="px-6 py-3 font-bold">{e.title}</td>
                             <td className="px-6 py-3 text-xs uppercase tracking-tighter text-muted-foreground font-black">{e.category}</td>
-                            <td className="px-6 py-3 text-right font-black text-destructive">{fmt(e.amount)}</td>
+                            <td className="px-6 py-3 text-right font-black text-destructive">{<Money amount={e.amount} />}</td>
                           </tr>
                         ))}
                         {data.details.expenses.length === 0 && (
@@ -450,7 +449,7 @@ function EndOfDayTab() {
                           <tr key={i.id} className="hover:bg-muted/5 transition-colors">
                             <td className="px-6 py-3 font-bold">{i.title}</td>
                             <td className="px-4 py-3 text-xs uppercase tracking-tighter text-muted-foreground font-black">{i.category}</td>
-                            <td className="px-6 py-3 text-right font-black text-success">{fmt(i.amount)}</td>
+                            <td className="px-6 py-3 text-right font-black text-success">{<Money amount={i.amount} />}</td>
                           </tr>
                         ))}
                         {data.details.incomes.length === 0 && (
@@ -483,8 +482,8 @@ function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: 
   const columns: ColumnDef<any>[] = [
     { key: 'date', header: 'Tarih', render: (row) => <span className="font-medium">{row.date}</span> },
     { key: 'count', header: 'İşlem Sayısı', render: (row) => <span className="text-sm">{row.count}</span> },
-    { key: 'total', header: 'Toplam Gelir', render: (row) => <span className="font-semibold">{fmt(row.total ?? 0)}</span> },
-    { key: 'profit', header: 'Kâr', render: (row) => <span className={cn('font-semibold', Number(row.profit) >= 0 ? 'text-success' : 'text-destructive')}>{fmt(row.profit ?? 0)}</span> },
+    { key: 'total', header: 'Toplam Gelir', render: (row) => <span className="font-semibold">{<Money amount={row.total ?? 0} />}</span> },
+    { key: 'profit', header: 'Kâr', render: (row) => <span className={cn('font-semibold', Number(row.profit) >= 0 ? 'text-success' : 'text-destructive')}>{<Money amount={row.profit ?? 0} />}</span> },
   ];
 
   return (
@@ -492,10 +491,10 @@ function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: 
       {summary && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[
-            { label: 'Toplam Satış Tutarı', value: fmt(summary.totalSales ?? 0) },
-            { label: 'Toplam Kâr', value: fmt(summary.totalProfit ?? 0) },
+            { label: 'Toplam Satış Tutarı', value: <Money amount={summary.totalSales ?? 0} /> },
+            { label: 'Toplam Kâr', value: <Money amount={summary.totalProfit ?? 0} /> },
             { label: 'İşlem Sayısı', value: summary.totalCount ?? 0 },
-            { label: 'Ortalama Sepet', value: fmt(summary.averageTicket ?? 0) },
+            { label: 'Ortalama Sepet', value: <Money amount={summary.averageTicket ?? 0} /> },
           ].map((s) => (
             <Card key={s.label} className="border-border/60">
               <CardContent className="p-4">
@@ -527,7 +526,7 @@ function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: 
                 <YAxis fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `₺${v/1000}k`} />
                 <Tooltip
                   contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                  formatter={(v: any) => [fmt(v), 'Gelir']}
+                  formatter={(v: any) => [<Money amount={v} />, 'Gelir']}
                 />
                 <Area type="monotone" dataKey="total" stroke="#6366f1" fillOpacity={1} fill="url(#colorTotal)" strokeWidth={3} dot={{ r: 4, fill: '#6366f1', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} />
                 <Area type="monotone" dataKey="profit" stroke="#10b981" fillOpacity={0} strokeWidth={2} strokeDasharray="5 5" />
@@ -585,7 +584,7 @@ function EmployeeProductivityTab({ startDate, endDate }: { startDate?: string; e
                 <Tooltip
                   cursor={{ fill: 'var(--color-muted)', opacity: 0.4 }}
                   contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                  formatter={(v: any) => fmt(v)}
+                  formatter={(v: any) => <Money amount={v} />}
                 />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', paddingTop: '20px' }} />
                 <Bar dataKey="totalSales" name="Toplam Satış" fill="#6366f1" radius={[0, 4, 4, 0]} barSize={20} />
@@ -647,9 +646,9 @@ function EmployeeProductivityTab({ startDate, endDate }: { startDate?: string; e
                   <tr key={row.employee_id}>
                     <td className="px-6 py-4 font-semibold">{row.employee_name}</td>
                     <td className="px-6 py-4 text-right">{row.salesCount}</td>
-                    <td className="px-6 py-4 text-right font-medium text-primary">{fmt(row.totalSales)}</td>
-                    <td className="px-6 py-4 text-right font-medium text-success">{fmt(row.totalProfit)}</td>
-                    <td className="px-6 py-4 text-right font-bold text-amber-500">{fmt(row.totalCommission)}</td>
+                    <td className="px-6 py-4 text-right font-medium text-primary">{<Money amount={row.totalSales} />}</td>
+                    <td className="px-6 py-4 text-right font-medium text-success">{<Money amount={row.totalProfit} />}</td>
+                    <td className="px-6 py-4 text-right font-bold text-amber-500">{<Money amount={row.totalCommission} />}</td>
                   </tr>
                 ))}
                 {data.length === 0 && <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">Veri bulunamadı</td></tr>}
@@ -734,14 +733,14 @@ function CashFlowTab({ startDate, endDate }: { startDate?: string; endDate?: str
 
   const columns: ColumnDef<any>[] = [
     { key: 'date', header: 'Tarih', render: (row) => <span className="font-medium">{row.date}</span> },
-    { key: 'income', header: 'Giriş', render: (row) => <span className="font-semibold text-success">{fmt(row.income ?? 0)}</span> },
-    { key: 'expense', header: 'Çıkış', render: (row) => <span className="font-semibold text-destructive">{fmt(row.expense ?? 0)}</span> },
+    { key: 'income', header: 'Giriş', render: (row) => <span className="font-semibold text-success">{<Money amount={row.income ?? 0} />}</span> },
+    { key: 'expense', header: 'Çıkış', render: (row) => <span className="font-semibold text-destructive">{<Money amount={row.expense ?? 0} />}</span> },
     {
       key: 'net',
       header: 'Net',
       render: (row) => {
         const net = Number(row.net ?? 0);
-        return <span className={cn('font-bold', net >= 0 ? 'text-success' : 'text-destructive')}>{fmt(net)}</span>;
+        return <span className={cn('font-bold', net >= 0 ? 'text-success' : 'text-destructive')}>{<Money amount={net} />}</span>;
       },
     },
   ];
@@ -751,9 +750,9 @@ function CashFlowTab({ startDate, endDate }: { startDate?: string; endDate?: str
       {summary && (
         <div className="grid grid-cols-3 gap-4">
           {[
-            { label: 'Toplam Giriş', value: fmt(summary.totalIncome ?? 0), color: 'text-success' },
-            { label: 'Toplam Çıkış', value: fmt(summary.totalExpense ?? 0), color: 'text-destructive' },
-            { label: 'Net Akış', value: fmt(summary.netCashFlow ?? 0), color: Number(summary.netCashFlow) >= 0 ? 'text-success' : 'text-destructive' },
+            { label: 'Toplam Giriş', value: <Money amount={summary.totalIncome ?? 0} />, color: 'text-success' },
+            { label: 'Toplam Çıkış', value: <Money amount={summary.totalExpense ?? 0} />, color: 'text-destructive' },
+            { label: 'Net Akış', value: <Money amount={summary.netCashFlow ?? 0} />, color: Number(summary.netCashFlow) >= 0 ? 'text-success' : 'text-destructive' },
           ].map((s) => (
             <Card key={s.label} className="border-border/60">
               <CardContent className="p-4">
@@ -802,12 +801,12 @@ function StockReportTab() {
         </span>
       ),
     },
-    { key: 'purchase_price', header: 'Alış', render: (row) => <span className="text-sm text-muted-foreground">{fmt(row.purchase_price)}</span> },
-    { key: 'selling_price', header: 'Satış', render: (row) => <span className="font-semibold">{fmt(row.selling_price)}</span> },
+    { key: 'purchase_price', header: 'Alış', render: (row) => <span className="text-sm text-muted-foreground">{<Money amount={row.purchase_price} />}</span> },
+    { key: 'selling_price', header: 'Satış', render: (row) => <span className="font-semibold">{<Money amount={row.selling_price} />}</span> },
     {
       key: 'total_value',
       header: 'Stok Değeri',
-      render: (row) => <span className="font-semibold text-primary">{fmt(Number(row.purchase_price) * row.quantity)}</span>,
+      render: (row) => <span className="font-semibold text-primary">{<Money amount={Number(row.purchase_price) * row.quantity} />}</span>,
     },
     {
       key: 'status',

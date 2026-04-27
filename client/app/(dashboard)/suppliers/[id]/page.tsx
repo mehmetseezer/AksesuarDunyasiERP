@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Money } from '@/components/ui/money';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -47,10 +48,7 @@ import { cn } from '@/lib/utils';
 import { useRole } from '@/hooks/useRole';
 import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
 
-function fmt(n: string | number) {
-  const val = Number(n);
-  return `₺${(isNaN(val) ? 0 : val).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
@@ -157,19 +155,19 @@ export default function SupplierDetailPage() {
     {
       key: 'total_amount',
       header: 'Tutar',
-      render: (row) => <span className="font-semibold">{fmt(row.total_amount)}</span>,
+      render: (row) => <span className="font-semibold">{<Money amount={row.total_amount} />}</span>,
     },
     {
       key: 'paid_amount',
       header: 'Ödenen',
-      render: (row) => <span className="text-success font-semibold">{fmt(row.paid_amount)}</span>,
+      render: (row) => <span className="text-success font-semibold">{<Money amount={row.paid_amount} />}</span>,
     },
     {
       key: 'remaining',
       header: 'Kalan',
       render: (row) => {
         const rem = Number(row.total_amount) - Number(row.paid_amount);
-        return <span className={cn('font-semibold', rem > 0 ? 'text-destructive' : 'text-muted-foreground')}>{fmt(rem)}</span>;
+        return <span className={cn('font-semibold', rem > 0 ? 'text-destructive' : 'text-muted-foreground')}>{<Money amount={rem} />}</span>;
       },
     },
     {
@@ -262,7 +260,7 @@ export default function SupplierDetailPage() {
             <div className="flex flex-col justify-center">
               <p className="text-xs text-muted-foreground uppercase tracking-wide">Toplam Borç</p>
               <p className={cn('text-3xl sm:text-4xl font-bold mt-1', Number(supplier.total_debt) > 0 ? 'text-destructive' : 'text-success')}>
-                {fmt(supplier.total_debt)}
+                {<Money amount={supplier.total_debt} />}
               </p>
               {Number(supplier.total_debt) === 0 && (
                 <Badge className="mt-2 w-fit badge-emerald">Borç Yok</Badge>
@@ -421,7 +419,7 @@ function PurchaseDetailModal({
                         </span>
                         <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
                       </div>
-                      <span className="font-bold">{fmt(Number(item.unit_cost) * item.quantity)}</span>
+                      <span className="font-bold">{<Money amount={Number(item.unit_cost) * item.quantity} />}</span>
                     </div>
                     {item.singleDevice && (
                       <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
@@ -440,7 +438,7 @@ function PurchaseDetailModal({
           )}
 
           <div className="flex flex-col gap-2 bg-muted/40 rounded-xl p-4 border border-border/60">
-            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{fmt(purchase.total_amount)}</span></div>
+            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{<Money amount={purchase.total_amount} />}</span></div>
             
             <div className="flex justify-between items-center py-1 border-t border-border/20 mt-1 pt-2">
               <span className="text-muted-foreground">Ödenen</span>
@@ -462,7 +460,7 @@ function PurchaseDetailModal({
                 </div>
               ) : (
                 <div className="flex items-center gap-2 group">
-                  <span className="font-bold text-emerald-600 text-lg">{fmt(purchase.paid_amount)}</span>
+                  <span className="font-bold text-emerald-600 text-lg">{<Money amount={purchase.paid_amount} />}</span>
                   {(isAdmin || isManager) && purchase.status !== 'RETURNED' && purchase.status !== 'CANCELLED' && (
                     <Button 
                       size="icon" 
@@ -480,7 +478,7 @@ function PurchaseDetailModal({
             {Number(purchase.total_amount) > Number(isEditingPayment ? (newPaidAmount || 0) : purchase.paid_amount) && (
               <div className="flex justify-between items-center pt-2 border-t border-emerald-500/20 italic">
                 <span className="text-rose-600 font-bold">Kalan Borç</span>
-                <span className="text-rose-600 font-black">{fmt(Number(purchase.total_amount) - Number(isEditingPayment ? (newPaidAmount || 0) : purchase.paid_amount))}</span>
+                <span className="text-rose-600 font-black">{<Money amount={Number(purchase.total_amount) - Number(isEditingPayment ? (newPaidAmount || 0) : purchase.paid_amount)} />}</span>
               </div>
             )}
 
@@ -544,7 +542,7 @@ function SupplierPaymentModal({
         <div className="flex flex-col gap-4 py-2">
           <div className="rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm flex justify-between items-center">
             <span>Kalan Borç:</span>
-            <span className="font-bold text-destructive">{fmt(maxAmount)}</span>
+            <span className="font-bold text-destructive">{<Money amount={maxAmount} />}</span>
           </div>
           
           <div className="form-field">

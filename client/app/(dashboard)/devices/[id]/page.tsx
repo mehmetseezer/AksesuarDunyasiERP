@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Money } from '@/components/ui/money';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -44,9 +45,7 @@ import api from '@/lib/axios';
 import { SingleDevice } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
@@ -185,7 +184,7 @@ export default function DeviceDetailPage() {
               <div className="grid grid-cols-1 gap-4 pt-2">
                 <InfoItem icon={<Calendar className="h-4 w-4" />} label="Eklenme Tarihi" value={device.created_at ? dateStr(device.created_at) : '—'} />
                 <InfoItem icon={<BatteryMedium className="h-4 w-4" />} label="Batarya Sağlığı" value={device.battery_health ? `%${device.battery_health}` : '—'} />
-                <InfoItem icon={<DollarSign className="h-4 w-4" />} label="Alış Fiyatı" value={fmt(device.purchase_price)} />
+                <InfoItem icon={<DollarSign className="h-4 w-4" />} label="Alış Fiyatı" value={<Money amount={device.purchase_price} />} />
                 <InfoItem 
                   icon={<AlertCircle className="h-4 w-4" />} 
                   label="Durum" 
@@ -311,7 +310,7 @@ export default function DeviceDetailPage() {
                             {item.singleDevice?.imei && <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>}
                           </div>
                           <div className="text-right">
-                            <p className="font-bold">{fmt(item.unit_price || item.unit_cost)}</p>
+                            <p className="font-bold">{<Money amount={item.unit_price || item.unit_cost} />}</p>
                             <p className="text-[10px] text-muted-foreground">x{item.quantity}</p>
                           </div>
                         </div>
@@ -320,10 +319,10 @@ export default function DeviceDetailPage() {
                  </div>
 
                  <div className="bg-primary/5 p-4 rounded-xl space-y-2 border border-primary/10">
-                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{fmt(txData.total_amount)}</span></div>
-                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Ödenen</span><span className="font-bold text-emerald-600">{fmt(txData.paid_amount)}</span></div>
+                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{<Money amount={txData.total_amount} />}</span></div>
+                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Ödenen</span><span className="font-bold text-emerald-600">{<Money amount={txData.paid_amount} />}</span></div>
                     {Number(txData.total_amount) > Number(txData.paid_amount) && (
-                      <div className="flex justify-between items-center pt-2 border-t border-primary/10"><span className="text-muted-foreground font-bold italic">Kalan Borç</span><span className="font-black text-rose-600">{fmt(Number(txData.total_amount) - Number(txData.paid_amount))}</span></div>
+                      <div className="flex justify-between items-center pt-2 border-t border-primary/10"><span className="text-muted-foreground font-bold italic">Kalan Borç</span><span className="font-black text-rose-600">{<Money amount={Number(txData.total_amount) - Number(txData.paid_amount)} />}</span></div>
                     )}
                  </div>
               </div>
@@ -354,7 +353,7 @@ export default function DeviceDetailPage() {
   );
 }
 
-function InfoItem({ icon, label, value }: { icon: any; label: string; value: string }) {
+function InfoItem({ icon, label, value }: { icon: any; label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3">
       <div className="text-muted-foreground">{icon}</div>
@@ -429,7 +428,7 @@ function TransactionItem({ tr, onDetail }: { tr: any, onDetail: () => void }) {
             <p className="text-[10px] text-muted-foreground/60 mt-1">{dateStr(tr.date)}</p>
           </div>
           <div className="text-right">
-            <p className="font-bold text-sm text-primary">{fmt(tr.unit_price || tr.unit_cost)}</p>
+            <p className="font-bold text-sm text-primary">{<Money amount={tr.unit_price || tr.unit_cost} />}</p>
             <p className="text-[10px] text-muted-foreground uppercase tracking-tight">İşlem Tutarı</p>
           </div>
         </div>

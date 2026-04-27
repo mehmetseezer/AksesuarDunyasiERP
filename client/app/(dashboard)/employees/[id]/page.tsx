@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Money } from '@/components/ui/money';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -49,9 +50,7 @@ import api from '@/lib/axios';
 import { Employee, Sale, Commission, AuditLog } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -128,18 +127,18 @@ export default function EmployeeDetailPage() {
     {
       key: 'total_amount',
       header: 'Tutar',
-      render: (row) => <span className="font-semibold">{fmt(row.total_amount)}</span>,
+      render: (row) => <span className="font-semibold">{<Money amount={row.total_amount} />}</span>,
     },
     {
       key: 'profit',
       header: 'Kâr',
-      render: (row) => <span className={cn('font-semibold', Number(row.profit) >= 0 ? 'text-success' : 'text-destructive')}>{fmt(row.profit)}</span>,
+      render: (row) => <span className={cn('font-semibold', Number(row.profit) >= 0 ? 'text-success' : 'text-destructive')}>{<Money amount={row.profit} />}</span>,
     },
     {
       key: 'commission',
       header: 'Komisyon',
       render: (row) => (row as any).commission
-        ? <span className="badge-indigo">{fmt((row as any).commission.amount)}</span>
+        ? <span className="badge-indigo">{<Money amount={(row as any).commission.amount} />}</span>
         : <span className="text-muted-foreground text-sm">—</span>,
     },
   ];
@@ -223,15 +222,15 @@ export default function EmployeeDetailPage() {
             <div className="mt-6 pt-6 border-t border-border/40 grid grid-cols-2 sm:grid-cols-4 gap-4">
                <div className="space-y-1">
                  <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Sabit Maaş</p>
-                 <p className="text-lg font-black">{fmt(employee.salary || 0)}</p>
+                 <p className="text-lg font-black">{<Money amount={employee.salary || 0} />}</p>
                </div>
                <div className="space-y-1">
                  <p className="text-[10px] uppercase font-bold text-indigo-500 tracking-wider">Biriken Komisyon</p>
-                 <p className="text-lg font-black text-indigo-600">{fmt(employee.commission_balance || 0)}</p>
+                 <p className="text-lg font-black text-indigo-600">{<Money amount={employee.commission_balance || 0} />}</p>
                </div>
                <div className="space-y-1">
                  <p className="text-[10px] uppercase font-bold text-rose-500 tracking-wider">Alınan Avans</p>
-                 <p className="text-lg font-black text-rose-600">{fmt(employee.advance_balance || 0)}</p>
+                 <p className="text-lg font-black text-rose-600">{<Money amount={employee.advance_balance || 0} />}</p>
                </div>
                <div className="flex flex-col gap-2">
                  <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700" onClick={() => setShowAdvanceModal(true)}>
@@ -249,7 +248,7 @@ export default function EmployeeDetailPage() {
           {[
             { label: 'Toplam Satış', value: employee._count?.sales ?? 0, icon: ShoppingCart, color: 'text-primary', bg: 'bg-primary/10' },
             { label: 'Toplam Alım', value: employee._count?.purchases ?? 0, icon: TrendingUp, color: 'text-success', bg: 'bg-success/10' },
-            { label: 'Hak Edilen Komisyon', value: fmt(employee.commission_balance || 0), icon: Award, color: 'text-warning', bg: 'bg-warning/10' },
+            { label: 'Hak Edilen Komisyon', value: <Money amount={employee.commission_balance || 0} />, icon: Award, color: 'text-warning', bg: 'bg-warning/10' },
           ].map((s) => (
             <Card key={s.label} className="border-border/60">
               <CardContent className="p-4 flex items-center gap-3">
@@ -295,9 +294,9 @@ export default function EmployeeDetailPage() {
                 <div key={c.id} className="flex items-center justify-between p-4 text-sm">
                   <div>
                     <p className="font-medium">{c.rule_snapshot?.name ?? 'Komisyon'}</p>
-                    {c.sale && <p className="text-xs text-muted-foreground">Satış: {fmt(c.sale.total_amount)} • {dateStr(c.sale.created_at)}</p>}
+                    {c.sale && <p className="text-xs text-muted-foreground">Satış: {<Money amount={c.sale.total_amount} />} • {dateStr(c.sale.created_at)}</p>}
                   </div>
-                  <span className="text-warning font-bold">{fmt(c.amount)}</span>
+                  <span className="text-warning font-bold">{<Money amount={c.amount} />}</span>
                 </div>
               ))}
             </div>
@@ -457,11 +456,11 @@ function PaymentModal({ employee, onClose, onSuccess }: { employee: any; onClose
           <div className="bg-muted/30 p-3 rounded-lg space-y-1 text-[11px]">
              <div className="flex justify-between">
                <span className="text-muted-foreground">Biriken Komisyon:</span>
-               <span className="font-bold text-indigo-600">{fmt(employee.commission_balance || 0)}</span>
+               <span className="font-bold text-indigo-600">{<Money amount={employee.commission_balance || 0} />}</span>
              </div>
              <div className="flex justify-between">
                <span className="text-muted-foreground">Alınan Avans:</span>
-               <span className="font-bold text-rose-600">{fmt(employee.advance_balance || 0)}</span>
+               <span className="font-bold text-rose-600">{<Money amount={employee.advance_balance || 0} />}</span>
              </div>
           </div>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Money } from '@/components/ui/money';
 import { useState, useEffect } from 'react';
 import {
   ArrowRightLeft,
@@ -59,9 +60,7 @@ import { Sale, Purchase, Return, Trade, SupplierReturn, SaleItem, PurchaseItem, 
 import { cn } from '@/lib/utils';
 import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
 
-function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-}
+
 
 function ItemStatusBadge({ status, returnedQty, totalQty }: { status: string; returnedQty: number; totalQty: number }) {
   if (status === 'NORMAL') return null;
@@ -113,7 +112,7 @@ function renderProducts(items: any[] | undefined) {
 
   const href = first.bulkProduct 
     ? `/devices?search=${first.bulkProduct.barcode}` 
-    : first.singleDevice 
+    : (first.singleDevice && first.singleDevice.id) 
       ? `/devices/${first.singleDevice.id}` 
       : null;
 
@@ -197,18 +196,18 @@ function SalesTab() {
     {
       key: 'total_amount',
       header: 'Tutar',
-      render: (row) => <span className="font-semibold">{fmt(row.total_amount)}</span>,
+      render: (row) => <span className="font-semibold"><Money amount={row.total_amount} /></span>,
     },
     {
       key: 'profit',
       header: 'Kâr',
-      render: (row) => <span className="font-semibold text-success">{fmt(row.profit)}</span>,
+      render: (row) => <span className="font-semibold text-success"><Money amount={row.profit} /></span>,
     },
     {
       key: 'commission',
       header: 'Komisyon',
       render: (row) => row.commission
-        ? <span className="badge-indigo">{fmt(row.commission.amount)}</span>
+        ? <span className="badge-indigo"><Money amount={row.commission.amount} /></span>
         : <span className="text-muted-foreground text-sm">—</span>,
     },
     {
@@ -312,12 +311,12 @@ function PurchasesTab() {
     {
       key: 'total_amount',
       header: 'Tutar',
-      render: (row) => <span className="font-semibold">{fmt(row.total_amount)}</span>,
+      render: (row) => <span className="font-semibold"><Money amount={row.total_amount} /></span>,
     },
     {
       key: 'paid_amount',
       header: 'Ödendi',
-      render: (row) => <span className="font-semibold text-success">{fmt(row.paid_amount)}</span>,
+      render: (row) => <span className="font-semibold text-success"><Money amount={row.paid_amount} /></span>,
     },
     {
       key: 'status',
@@ -329,7 +328,7 @@ function PurchasesTab() {
       header: 'Kalan',
       render: (row) => {
         const r = Number(row.total_amount) - Number(row.paid_amount);
-        return r > 0 ? <span className="badge-rose">{fmt(r)}</span> : <span className="text-muted-foreground text-sm">—</span>;
+        return r > 0 ? <span className="badge-rose"><Money amount={r} /></span> : <span className="text-muted-foreground text-sm">—</span>;
       },
     },
     {
@@ -430,13 +429,13 @@ function ReturnsTab() {
     {
       key: 'total_amount',
       header: 'İade Tutarı',
-      render: (row) => <span className="font-semibold text-destructive">{fmt(row.total_amount)}</span>,
+      render: (row) => <span className="font-semibold text-destructive"><Money amount={row.total_amount} /></span>,
     },
     {
       key: 'refund_amount',
       header: 'Nakit İade',
       render: (row) => Number(row.refund_amount) > 0
-        ? <span className="badge-rose">{fmt(row.refund_amount)}</span>
+        ? <span className="badge-rose"><Money amount={row.refund_amount} /></span>
         : <span className="text-muted-foreground text-sm">—</span>,
     },
     {
@@ -539,12 +538,12 @@ function TradesTab() {
     {
       key: 'trade_in_value',
       header: 'Trade-In Değeri',
-      render: (row) => <span className="font-semibold text-warning">{fmt(row.trade_in_value)}</span>,
+      render: (row) => <span className="font-semibold text-warning"><Money amount={row.trade_in_value} /></span>,
     },
     {
       key: 'sale_total',
       header: 'Satış Tutarı',
-      render: (row) => <span className="font-semibold text-success">{fmt(row.sale_total)}</span>,
+      render: (row) => <span className="font-semibold text-success"><Money amount={row.sale_total} /></span>,
     },
     {
       key: 'remaining_amount',
@@ -552,16 +551,16 @@ function TradesTab() {
       render: (row) => {
         const diff = Number(row.remaining_amount);
         return diff > 0
-          ? <span className="badge-amber">+{fmt(diff)}</span>
+          ? <span className="badge-amber">+<Money amount={diff} /></span>
           : diff < 0
-          ? <span className="badge-rose">{fmt(diff)}</span>
+          ? <span className="badge-rose"><Money amount={diff} /></span>
           : <span className="badge-slate">Eşit</span>;
       },
     },
     {
       key: 'paid_amount',
       header: 'Ödenen',
-      render: (row) => <span className="font-semibold">{fmt(row.paid_amount)}</span>,
+      render: (row) => <span className="font-semibold"><Money amount={row.paid_amount} /></span>,
     },
     {
       key: 'employee',
@@ -691,7 +690,7 @@ function SaleDetailModal({
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(sale.created_at)}</p></div>
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Müşteri</p><p className="font-medium">{sale.customer?.name ?? 'Anonim'}</p></div>
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Personel</p><p className="font-medium">{sale.employee?.name ?? '—'}</p></div>
-            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Komisyon</p><p className="font-medium text-primary">{sale.commission ? fmt(sale.commission.amount) : '—'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Komisyon</p><p className="font-medium text-primary">{sale.commission ? <Money amount={sale.commission.amount} /> : '—'}</p></div>
           </div>
 
           {(sale.items?.length ?? 0) > 0 && (
@@ -702,7 +701,7 @@ function SaleDetailModal({
                   <div key={i} className="flex justify-between p-3 text-sm bg-background/50">
                     <div className="flex items-center gap-2">
                       <Link 
-                        href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : item.singleDevice ? `/devices/${item.singleDevice.id}` : '#'} 
+                        href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : (item.singleDevice && item.singleDevice.id) ? `/devices/${item.singleDevice.id}` : '#'} 
                         className="font-medium hover:text-primary transition-colors cursor-pointer"
                       >
                         {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
@@ -710,7 +709,7 @@ function SaleDetailModal({
                       {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
                       <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
                     </div>
-                    <span className="font-bold">{fmt(Number(item.unit_price) * item.quantity)}</span>
+                    <span className="font-bold"><Money amount={Number(item.unit_price) * item.quantity} /></span>
                   </div>
                 ))}
               </div>
@@ -718,7 +717,7 @@ function SaleDetailModal({
           )}
 
           <div className="flex flex-col gap-2 bg-muted/40 rounded-xl p-4 border border-border/60">
-            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam</span><span className="text-lg font-bold">{fmt(sale.total_amount)}</span></div>
+            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam</span><span className="text-lg font-bold"><Money amount={sale.total_amount} /></span></div>
             
             <div className="flex justify-between items-center py-1 border-t border-border/20 mt-1 pt-2">
               <span className="text-muted-foreground">Ödenen</span>
@@ -740,7 +739,7 @@ function SaleDetailModal({
                 </div>
               ) : (
                 <div className="flex items-center gap-2 group">
-                  <span className="font-bold text-emerald-600 text-lg">{fmt(sale.paid_amount)}</span>
+                  <span className="font-bold text-emerald-600 text-lg"><Money amount={sale.paid_amount} /></span>
                   {(isAdmin || isManager) && sale.status !== 'RETURNED' && sale.status !== 'CANCELLED' && (
                     <Button 
                       size="icon" 
@@ -758,7 +757,7 @@ function SaleDetailModal({
             {Number(sale.total_amount) > Number(sale.paid_amount) && (
               <div className="flex justify-between items-center pt-2 border-t border-emerald-500/20 italic">
                 <span className="text-rose-600 font-bold">Kalan Borç</span>
-                <span className="text-rose-600 font-black">{fmt(Number(sale.total_amount) - Number(sale.paid_amount))}</span>
+                <span className="text-rose-600 font-black"><Money amount={Number(sale.total_amount) - Number(sale.paid_amount)} /></span>
               </div>
             )}
           </div>
@@ -834,7 +833,7 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
                     <div className="flex justify-between font-medium">
                       <div className="flex items-center gap-2">
                         <Link
-                          href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : item.singleDevice ? `/devices/${item.singleDevice.id}` : '#'}
+                          href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : (item.singleDevice && item.singleDevice.id) ? `/devices/${item.singleDevice.id}` : '#'}
                           className="font-medium hover:text-primary transition-colors cursor-pointer"
                         >
                           {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
@@ -842,7 +841,7 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
                         </Link>
                         <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
                       </div>
-                      <span className="font-bold">{fmt(Number(item.unit_cost) * item.quantity)}</span>
+                      <span className="font-bold">{<Money amount={Number(item.unit_cost) * item.quantity} />}</span>
                     </div>
                     {item.singleDevice && (
                       <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
@@ -861,12 +860,12 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
           )}
 
           <div className="flex flex-col gap-1 bg-muted/30 rounded-xl p-3 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Toplam Tutar</span><span className="font-bold">{fmt(purchase.total_amount)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Ödenen</span><span className="font-semibold text-success">{fmt(purchase.paid_amount)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Toplam Tutar</span><span className="font-bold"><Money amount={purchase.total_amount} /></span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Ödenen</span><span className="font-semibold text-success"><Money amount={purchase.paid_amount} /></span></div>
             {Number(purchase.total_amount) > Number(purchase.paid_amount) && (
               <div className="flex justify-between pt-1 border-t border-border/40 mt-1">
                 <span className="text-muted-foreground font-semibold">Kalan Borç</span>
-                <span className="font-bold text-destructive">{fmt(Number(purchase.total_amount) - Number(purchase.paid_amount))}</span>
+                <span className="font-bold text-destructive"><Money amount={Number(purchase.total_amount) - Number(purchase.paid_amount)} /></span>
               </div>
             )}
           </div>
@@ -980,7 +979,7 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
               <div className="rounded-xl bg-muted/30 p-3 text-sm flex flex-col gap-1">
                 <div className="flex justify-between"><span className="text-muted-foreground">Müşteri</span><span>{saleData.customer?.name ?? 'Anonim'}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Tarih</span><span>{dateStr(saleData.created_at)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Toplam</span><span className="font-bold">{fmt(saleData.total_amount)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Toplam</span><span className="font-bold"><Money amount={saleData.total_amount} /></span></div>
               </div>
 
               <div>
@@ -996,7 +995,7 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
                           <span>{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}</span>
                           <span className="text-muted-foreground">×{item.quantity}</span>
                         </div>
-                        <span className="font-semibold">{fmt(Number(item.unit_price) * item.quantity)}</span>
+                        <span className="font-semibold"><Money amount={Number(item.unit_price) * item.quantity} /></span>
                       </div>
                     );
                   })}
@@ -1013,7 +1012,7 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
                   <div className="form-field">
                     <Label>Ürün Bedeli</Label>
                     <div className="h-9 flex items-center px-3 rounded-lg bg-muted/50 text-sm font-semibold">
-                      {fmt(totalReturn)}
+                      <Money amount={totalReturn} />
                     </div>
                   </div>
                   <div className="form-field">
@@ -1085,13 +1084,13 @@ function SupplierReturnsTab() {
     {
       key: 'total_amount',
       header: 'Toplam Tutar',
-      render: (row) => <span className="font-bold text-destructive">{fmt(row.total_amount)}</span>,
+      render: (row) => <span className="font-bold text-destructive"><Money amount={row.total_amount} /></span>,
     },
     {
       key: 'received_amount',
       header: 'Alınan Nakit',
       render: (row) => Number(row.received_amount) > 0 
-        ? <span className="badge-rose">{fmt(row.received_amount)}</span> 
+        ? <span className="badge-rose"><Money amount={row.received_amount} /></span> 
         : <span className="text-muted-foreground text-xs">Borçtan Düşüldü</span>,
     },
     {
@@ -1206,7 +1205,7 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
                           {item.quantity > 1 ? ` ×${item.quantity}` : ''}
                         </Link>
                       </div>
-                      <span className="font-black text-primary">{fmt(Number(item.unit_price) * item.quantity)}</span>
+                      <span className="font-black text-primary"><Money amount={Number(item.unit_price) * item.quantity} /></span>
                     </div>
                     {(item.purchaseItem as any) && (
                       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-1">
@@ -1225,16 +1224,16 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
           <div className="bg-muted/20 rounded-2xl p-4 border border-border/40 space-y-2">
              <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Toplam İade Değeri</span>
-                <span className="font-bold">{fmt(data.total_amount)}</span>
+                <span className="font-bold"><Money amount={data.total_amount} /></span>
              </div>
              <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground text-success font-medium">Alınan Nakit</span>
-                <span className="font-bold text-success">{fmt(data.received_amount)}</span>
+                <span className="font-bold text-success"><Money amount={data.received_amount} /></span>
              </div>
              <div className="flex justify-between items-center pt-2 border-t border-border/40">
                 <span className="text-sm font-bold">Borçtan Düşülen</span>
                 <span className="text-xl font-black text-destructive">
-                   {fmt(Number(data.total_amount) - Number(data.received_amount))}
+                   <Money amount={Number(data.total_amount) - Number(data.received_amount)} />
                 </span>
              </div>
           </div>
