@@ -362,6 +362,17 @@ export class TradeService {
         let commissionAmount = 0;
         if (rule.type === 'PERCENTAGE') {
           commissionAmount = (profit * Number(rule.value)) / 100;
+        } else if (rule.type === 'TIERED') {
+          const baseThreshold = Number(rule.min_profit);
+          const baseCommission = Number(rule.value);
+          const stepAmount = Number(rule.step_amount || 0);
+          const stepValue = Number(rule.step_value || 0);
+
+          commissionAmount = baseCommission;
+          if (stepAmount > 0 && profit > baseThreshold) {
+            const extraSteps = Math.floor((profit - baseThreshold) / stepAmount);
+            commissionAmount += extraSteps * stepValue;
+          }
         } else {
           commissionAmount = Number(rule.value);
         }
@@ -375,6 +386,8 @@ export class TradeService {
               name: rule.name,
               type: rule.type,
               value: rule.value.toString(),
+              step_amount: rule.step_amount?.toString(),
+              step_value: rule.step_value?.toString(),
             },
             amount: commissionAmount,
           },

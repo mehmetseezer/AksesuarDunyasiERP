@@ -234,7 +234,7 @@ export interface Trade {
 }
 
 // ==================== KOMİSYON ====================
-export type CommissionType = 'PERCENTAGE' | 'STATIC';
+export type CommissionType = 'PERCENTAGE' | 'STATIC' | 'TIERED';
 
 export interface CommissionRule {
   id: number;
@@ -244,6 +244,8 @@ export interface CommissionRule {
   min_profit: string;
   type: CommissionType;
   value: string;
+  step_amount: string | null;
+  step_value: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;

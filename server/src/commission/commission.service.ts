@@ -17,6 +17,8 @@ export class CommissionService {
         min_profit: dto.min_profit,
         type: dto.type,
         value: dto.value,
+        step_amount: dto.step_amount,
+        step_value: dto.step_value,
         is_active: dto.is_active !== undefined ? dto.is_active : true,
       },
     });
@@ -71,6 +73,8 @@ export class CommissionService {
         min_profit: dto.min_profit,
         type: dto.type,
         value: dto.value,
+        step_amount: dto.step_amount,
+        step_value: dto.step_value,
         is_active: dto.is_active,
       },
     });

@@ -198,12 +198,27 @@ export default function EmployeesPage() {
     {
       key: 'type',
       header: 'Tip',
-      render: (row) => <span className={row.type === 'PERCENTAGE' ? 'badge-indigo' : 'badge-amber'}>{row.type === 'PERCENTAGE' ? 'Yüzde' : 'Sabit'}</span>,
+      render: (row) => {
+        if (row.type === 'PERCENTAGE') return <span className="badge-indigo">Yüzde</span>;
+        if (row.type === 'STATIC') return <span className="badge-amber">Sabit</span>;
+        return <span className="badge-violet">Kademeli</span>;
+      },
     },
     {
       key: 'value',
-      header: 'Değer',
-      render: (row) => <span className="font-semibold text-primary">{row.type === 'PERCENTAGE' ? `%${row.value}` : fmt(row.value)}</span>,
+      header: 'Değer / Artış',
+      render: (row) => (
+        <div className="flex flex-col">
+          <span className="font-semibold text-primary">
+            {row.type === 'PERCENTAGE' ? `%${row.value}` : fmt(row.value)}
+          </span>
+          {row.type === 'TIERED' && (
+            <span className="text-[10px] text-muted-foreground">
+              +{fmt(row.step_value || 0)} / her {fmt(row.step_amount || 0)}
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       key: 'is_active',
@@ -462,8 +477,10 @@ function EmployeeFormModal({ employee, onClose, onSuccess }: { employee: Employe
 function CommissionFormModal({ rule, onClose, onSuccess }: { rule: CommissionRule | null; onClose: () => void; onSuccess: () => void }) {
   const [name, setName] = useState(rule?.name ?? '');
   const [minProfit, setMinProfit] = useState(rule?.min_profit ?? '0');
-  const [type, setType] = useState<'PERCENTAGE' | 'STATIC'>(rule?.type ?? 'PERCENTAGE');
+  const [type, setType] = useState<'PERCENTAGE' | 'STATIC' | 'TIERED'>(rule?.type ?? 'PERCENTAGE');
   const [value, setValue] = useState(rule?.value ?? '');
+  const [stepAmount, setStepAmount] = useState(rule?.step_amount ?? '');
+  const [stepValue, setStepValue] = useState(rule?.step_value ?? '');
   const [isActive, setIsActive] = useState(rule?.is_active ?? true);
   const [employeeId, setEmployeeId] = useState<string>(rule?.employee_id ? String(rule.employee_id) : '');
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -483,6 +500,8 @@ function CommissionFormModal({ rule, onClose, onSuccess }: { rule: CommissionRul
         min_profit: parseFloat(String(minProfit)),
         type,
         value: parseFloat(String(value)),
+        step_amount: type === 'TIERED' ? parseFloat(String(stepAmount || '0')) : null,
+        step_value: type === 'TIERED' ? parseFloat(String(stepValue || '0')) : null,
         is_active: isActive,
         employee_id: employeeId === 'none' || !employeeId ? null : parseInt(employeeId),
       };
@@ -529,14 +548,37 @@ function CommissionFormModal({ rule, onClose, onSuccess }: { rule: CommissionRul
                 <SelectContent>
                   <SelectItem value="PERCENTAGE">Yüzde (%)</SelectItem>
                   <SelectItem value="STATIC">Sabit Tutar (₺)</SelectItem>
+                  <SelectItem value="TIERED">Kademeli Artış</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <div className="form-field">
-            <Label>{type === 'PERCENTAGE' ? 'Yüzde Oranı (%)' : 'Sabit Tutar (₺)'} *</Label>
+            <Label>
+              {type === 'PERCENTAGE' ? 'Yüzde Oranı (%)' : 
+               type === 'STATIC' ? 'Sabit Tutar (₺)' : 
+               'Başlangıç Komisyonu (₺)'} *
+            </Label>
             <Input type="number" value={value} onChange={(e) => setValue(e.target.value)} placeholder={type === 'PERCENTAGE' ? '10' : '500'} />
           </div>
+
+          {type === 'TIERED' && (
+            <div className="grid grid-cols-2 gap-3 p-3 bg-muted/40 rounded-lg border border-border/50">
+              <div className="form-field">
+                <Label className="text-xs">Artış Adımı (₺)</Label>
+                <Input type="number" value={stepAmount} onChange={(e) => setStepAmount(e.target.value)} placeholder="10000" className="h-8 text-sm" />
+                <p className="text-[9px] text-muted-foreground mt-1">Her X₺ kâr artışında</p>
+              </div>
+              <div className="form-field">
+                <Label className="text-xs">Ek Komisyon (₺)</Label>
+                <Input type="number" value={stepValue} onChange={(e) => setStepValue(e.target.value)} placeholder="1000" className="h-8 text-sm" />
+                <p className="text-[9px] text-muted-foreground mt-1">Y₺ ekle</p>
+              </div>
+              <div className="col-span-2 text-[10px] text-primary/80 italic">
+                Örn: {minProfit}₺ kâr sonrası her {stepAmount || '...'}₺ için +{stepValue || '...'}₺ eklenir.
+              </div>
+            </div>
+          )}
           {rule && (
             <div className="flex items-center gap-2">
               <input type="checkbox" id="is_active" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="rounded" />

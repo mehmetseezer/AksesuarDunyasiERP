@@ -21,6 +21,18 @@ export class CreateCommissionRuleDto {
   @Min(0)
   value: number;
 
+  @ApiPropertyOptional({ description: 'Kademeli artış için adım miktarı (örn: her 10.000 artışta)' })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  step_amount?: number;
+
+  @ApiPropertyOptional({ description: 'Kademeli artış için eklenecek komisyon miktarı (örn: 1.000 ekle)' })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  step_value?: number;
+
   @ApiPropertyOptional({ description: 'Kural aktif mi?' })
   @IsBoolean()
   @IsOptional()

@@ -30,6 +30,7 @@ enum DeviceCondition {
 enum CommissionType {
   PERCENTAGE
   STATIC
+  TIERED
 }
 
 enum MovementType {
@@ -405,6 +406,8 @@ model CommissionRule {
   min_profit  Decimal        @db.Decimal(12, 2)
   type       CommissionType
   value      Decimal        @db.Decimal(12, 2)
+  step_amount Decimal?       @db.Decimal(12, 2)
+  step_value  Decimal?       @db.Decimal(12, 2)
   is_active  Boolean        @default(true)
   created_at DateTime       @default(now())
   updated_at DateTime       @updatedAt
