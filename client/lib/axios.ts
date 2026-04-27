@@ -22,12 +22,21 @@ api.interceptors.response.use(
     const originalRequest = error.config;
     
     // Eğer istek login ise refresh token döngüsüne girmesin, direkt hatayı fırlatsın.
-    if (originalRequest.url?.includes('/auth/login')) {
+    if (originalRequest.url?.includes('/auth/login') || originalRequest.url?.includes('/super-admin/auth/login')) {
       return Promise.reject(error);
     }
     
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
+      
+      // Eğer süper admin isteğiyse refresh denemesi yapma, direkt super-admin/login'e at
+      if (originalRequest.url?.includes('/super-admin/')) {
+        if (typeof window !== 'undefined') {
+          window.location.href = '/super-admin/login';
+        }
+        return Promise.reject(error);
+      }
+
       try {
         const { data } = await axios.post(
           `${process.env.NEXT_PUBLIC_API_URL}/auth/refresh`,
@@ -39,7 +48,9 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         localStorage.removeItem('accessToken');
-        window.location.href = '/login';
+        if (typeof window !== 'undefined' && !window.location.pathname.includes('/super-admin')) {
+          window.location.href = '/login';
+        }
         return Promise.reject(refreshError);
       }
     }

@@ -33,6 +33,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   const loadUser = async () => {
+    // Süper admin rotalarında normal kullanıcı yüklemesini yapma
+    if (typeof window !== 'undefined' && window.location.pathname.includes('/super-admin')) {
+      setIsLoading(false);
+      return;
+    }
+
     const token = localStorage.getItem('accessToken');
     if (!token) {
       setIsLoading(false);

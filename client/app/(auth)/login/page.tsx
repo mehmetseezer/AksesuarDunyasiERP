@@ -28,6 +28,8 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
+import Cookies from "js-cookie";
+
 const loginSchema = z.object({
   subdomain: z
     .string()
@@ -48,15 +50,8 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [isLoading, setIsLoading] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
+  const [hasStoredSubdomain, setHasStoredSubdomain] = React.useState(false);
   const searchParams = useSearchParams();
-
-  // URL'den gelen hata parametresini kontrol et
-  React.useEffect(() => {
-    const error = searchParams.get("error");
-    if (error === "connection_failed") {
-      toast.error("İnternet bağlantınızı kontrol edin veya daha sonra tekrar deneyin.");
-    }
-  }, [searchParams]);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -67,10 +62,29 @@ export default function LoginPage() {
     },
   });
 
+  // Çerez kontrolü
+  React.useEffect(() => {
+    const stored = Cookies.get("last_subdomain");
+    if (stored) {
+      form.setValue("subdomain", stored);
+      setHasStoredSubdomain(true);
+    }
+  }, [form]);
+
+  // URL'den gelen hata parametresini kontrol et
+  React.useEffect(() => {
+    const error = searchParams.get("error");
+    if (error === "connection_failed") {
+      toast.error("İnternet bağlantınızı kontrol edin veya daha sonra tekrar deneyin.");
+    }
+  }, [searchParams]);
+
   async function onSubmit(data: LoginFormValues) {
     setIsLoading(true);
     try {
       await login(data.email, data.password, data.subdomain);
+      // Başarılı girişte subdomaini çereze kaydet (30 gün)
+      Cookies.set("last_subdomain", data.subdomain, { expires: 30 });
       toast.success("Giriş başarılı. Panel hazırlanıyor.");
     } catch (error) {
       const message =
@@ -99,37 +113,57 @@ export default function LoginPage() {
           Panele giriş yap
         </CardTitle>
         <CardDescription className="text-sm text-muted-foreground">
-          Şirket kodunuz ve kullanıcı bilgilerinizle oturumu başlatın.
+          {hasStoredSubdomain 
+            ? "Kayıtlı şirketinizle oturumu başlatın." 
+            : "Şirket kodunuz ve kullanıcı bilgilerinizle oturumu başlatın."}
         </CardDescription>
       </CardHeader>
 
       <CardContent className="pb-4">
         <form id="login-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
           <FieldGroup className="space-y-5">
-            {/* Şirket Kodu */}
-            <Controller
-              name="subdomain"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="login-subdomain" className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Şirket Kodu
-                  </FieldLabel>
-                  <div className="relative">
-                    <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
-                    <Input
-                      {...field}
-                      id="login-subdomain"
-                      placeholder="ornekmagaza"
-                      autoComplete="organization"
-                      aria-invalid={fieldState.invalid}
-                      className="pl-10 transition-shadow focus:shadow-md"
-                    />
-                  </div>
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                </Field>
-              )}
-            />
+            {/* Şirket Kodu (Sadece çerezde yoksa gösterilir) */}
+            {!hasStoredSubdomain && (
+              <Controller
+                name="subdomain"
+                control={form.control}
+                render={({ field, fieldState }) => (
+                  <Field data-invalid={fieldState.invalid}>
+                    <FieldLabel htmlFor="login-subdomain" className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                      Şirket Kodu
+                    </FieldLabel>
+                    <div className="relative">
+                      <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
+                      <Input
+                        {...field}
+                        id="login-subdomain"
+                        placeholder="ornekmagaza"
+                        autoComplete="organization"
+                        aria-invalid={fieldState.invalid}
+                        className="pl-10 transition-shadow focus:shadow-md"
+                      />
+                    </div>
+                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  </Field>
+                )}
+              />
+            )}
+
+            {hasStoredSubdomain && (
+              <div className="flex items-center justify-between px-3 py-2 bg-primary/5 rounded-xl border border-primary/10">
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-primary" />
+                  <span className="text-sm font-bold text-slate-700">{form.watch("subdomain")}</span>
+                </div>
+                <button 
+                  type="button" 
+                  onClick={() => setHasStoredSubdomain(false)}
+                  className="text-[10px] font-bold text-primary hover:underline"
+                >
+                  Şirketi Değiştir
+                </button>
+              </div>
+            )}
 
             {/* E-posta */}
             <Controller

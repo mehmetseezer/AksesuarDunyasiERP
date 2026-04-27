@@ -1,14 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Shield,
   Search,
   Filter,
   Clock,
-  User,
   Tag,
-  ChevronDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +22,7 @@ import { PaginationBar } from '@/components/ui/pagination';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import { useRole } from '@/hooks/useRole';
-import { AuditLog, AuditAction } from '@/lib/types';
+import { AuditLog } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 
@@ -70,7 +68,6 @@ export default function AuditPage() {
   const { isAdmin } = useRole();
   const router = useRouter();
 
-  // Redirect non-admins
   if (!isAdmin) {
     router.replace('/dashboard');
     return null;
@@ -83,19 +80,25 @@ function AuditContent() {
   const [actionFilter, setActionFilter] = useState('');
   const [search, setSearch] = useState('');
 
+  // Parametreleri memoize ederek sonsuz döngüyü ve filtreleme hatalarını önle
+  const params = useMemo(() => ({
+    action: actionFilter || undefined
+  }), [actionFilter]);
+
   const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<AuditLog>(
     '/audit-logs',
-    actionFilter ? { action: actionFilter } : {},
+    params,
     { initialLimit: 20 },
   );
 
-  const filtered = search
-    ? data.filter(
-        (log) =>
-          (log.employee?.name ?? '').toLowerCase().includes(search.toLowerCase()) ||
-          log.entity.toLowerCase().includes(search.toLowerCase()),
-      )
-    : data;
+  const filtered = useMemo(() => {
+    if (!search) return data;
+    return data.filter(
+      (log) =>
+        (log.employee?.name ?? '').toLowerCase().includes(search.toLowerCase()) ||
+        log.entity.toLowerCase().includes(search.toLowerCase()),
+    );
+  }, [data, search]);
 
   const columns: ColumnDef<AuditLog>[] = [
     {

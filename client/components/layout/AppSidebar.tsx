@@ -113,7 +113,7 @@ export function AppSidebar({ isMobileView, onNavigate }: { isMobileView?: boolea
             />
           </div>
         ) : (
-          <div className="relative h-8 w-32 transition-transform hover:scale-105">
+          <div className="relative h-12 w-48 transition-transform hover:scale-105">
             <Image
               src="/logo-full.png"
               alt="Nexus"

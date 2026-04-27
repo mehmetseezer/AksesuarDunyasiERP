@@ -22,6 +22,11 @@ export default function DashboardLayout({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
+    // Süper admin rotalarındaysak bu layout'un yönlendirme yapmasına izin verme
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/super-admin')) {
+      return;
+    }
+
     if (!isLoading && !user && !authError) {
       router.replace('/login');
     }

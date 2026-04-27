@@ -100,6 +100,11 @@ model Company {
   updated_at DateTime  @updatedAt
   deleted_at DateTime?
 
+  // Subscription Details
+  package_id           Int?
+  subscription_ends_at DateTime?
+  is_active            Boolean   @default(true)
+
   employees        Employee[]
   bulkProducts     BulkProduct[]
   singleDevices    SingleDevice[]
@@ -117,6 +122,8 @@ model Company {
   trades           Trade[]
   supplierReturns  SupplierReturn[]
   incomes          Income[]
+
+  package          Package?  @relation(fields: [package_id], references: [id])
 
   @@map("companies")
 }
@@ -632,4 +639,33 @@ model SupplierReturnItem {
   singleDevice    SingleDevice?  @relation(fields: [single_device_id], references: [id])
 
   @@map("supplier_return_items")
+}
+
+// ==================== SÜPER ADMİN VE PAKET YÖNETİMİ ====================
+
+model SystemAdmin {
+  id            Int      @id @default(autoincrement())
+  name          String
+  email         String   @unique
+  password_hash String
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@map("system_admins")
+}
+
+model Package {
+  id             Int       @id @default(autoincrement())
+  name           String
+  price          Decimal   @db.Decimal(12, 2)
+  max_employees  Int       @default(1)
+  max_products   Int       @default(100)
+  features       Json?     // Ekstra özellikler için esnek yapı
+  is_active      Boolean   @default(true)
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+
+  companies      Company[]
+
+  @@map("packages")
 }

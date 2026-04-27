@@ -17,6 +17,7 @@ import { CommissionModule } from './commission/commission.module';
 import { AuditModule } from './audit/audit.module';
 import { SupplierReturnModule } from './supplier-return/supplier-return.module';
 import { IncomeModule } from './income/income.module';
+import { SuperAdminModule } from './super-admin/super-admin.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { IncomeModule } from './income/income.module';
     AuditModule,
     SupplierReturnModule,
     IncomeModule,
+    SuperAdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

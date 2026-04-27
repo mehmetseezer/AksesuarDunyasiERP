@@ -23,10 +23,24 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // Ancak kullanıcının hala var olduğunu doğrulayalım
     const user = await this.prisma.employee.findUnique({
       where: { id: payload.sub },
+      include: { company: true },
     });
 
     if (!user) {
       throw new UnauthorizedException('Kullanıcı artık mevcut değil');
+    }
+
+    const company = user.company;
+    if (!company) {
+      throw new UnauthorizedException('Kullanıcının şirketi bulunamadı');
+    }
+
+    if (!company.is_active) {
+      throw new UnauthorizedException('Şirket hesabı aktif değil. Lütfen yöneticiyle iletişime geçin.');
+    }
+
+    if (company.subscription_ends_at && new Date() > company.subscription_ends_at) {
+      throw new UnauthorizedException('Şirket abonelik süresi dolmuştur. Lütfen aboneliğinizi yenileyin.');
     }
 
     return {
@@ -40,4 +54,4 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       name: payload.name || user.name,
     };
   }
-}
+}

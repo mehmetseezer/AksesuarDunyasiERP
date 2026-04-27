@@ -20,19 +20,27 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
-  async validateUser(email: string, subdomain: string, password: string) {
-    const company = await this.prisma.company.findUnique({
-      where: { subdomain },
-    });
-    if (!company) return null;
+  async validateUser(email: string, password: string, subdomain?: string) {
+    let user;
 
-    const user = await this.prisma.employee.findFirst({
-      where: {
-        email,
-        company_id: company.id,
-      },
-      include: { company: true },
-    });
+    if (subdomain) {
+      const company = await this.prisma.company.findUnique({
+        where: { subdomain },
+      });
+      if (!company) return null;
+
+      user = await this.prisma.employee.findFirst({
+        where: { email, company_id: company.id },
+        include: { company: true },
+      });
+    } else {
+      // Global search by email
+      user = await this.prisma.employee.findFirst({
+        where: { email },
+        include: { company: true },
+        orderBy: { last_login_at: 'desc' } // Birden fazla varsa en son gireni al
+      });
+    }
 
     if (!user) return null;
 
@@ -46,8 +54,8 @@ export class AuthService {
   async login(loginDto: LoginDto, response?: Response) {
     const user = await this.validateUser(
       loginDto.email,
-      loginDto.subdomain,
       loginDto.password,
+      loginDto.subdomain,
     );
 
     if (!user) {

@@ -1,0 +1,228 @@
+import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcrypt';
+import { Response } from 'express';
+
+@Injectable()
+export class SuperAdminService {
+  constructor(
+    private prisma: PrismaService,
+    private jwtService: JwtService,
+  ) {}
+
+  // ==============================
+  // AUTHENTICATION
+  // ==============================
+  async login(loginDto: any, response: Response) {
+    const admin = await this.prisma.systemAdmin.findUnique({
+      where: { email: loginDto.email },
+    });
+
+    if (!admin) {
+      throw new UnauthorizedException('Geçersiz kimlik bilgileri');
+    }
+
+    const isMatch = await bcrypt.compare(loginDto.password, admin.password_hash);
+    if (!isMatch) {
+      throw new UnauthorizedException('Geçersiz kimlik bilgileri');
+    }
+
+    const payload = { sub: admin.id, email: admin.email, isSuperAdmin: true };
+    const token = this.jwtService.sign(payload);
+
+    response.cookie('superAdminToken', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    });
+
+    return {
+      message: 'Giriş başarılı',
+      token,
+      admin: {
+        id: admin.id,
+        email: admin.email,
+        name: admin.name,
+      },
+    };
+  }
+
+  async logout(response: Response) {
+    response.clearCookie('superAdminToken');
+    return { message: 'Çıkış başarılı' };
+  }
+
+  // ==============================
+  // COMPANIES (TENANTS)
+  // ==============================
+  async getCompanies() {
+    return this.prisma.company.findMany({
+      include: {
+        package: true,
+        _count: {
+          select: { employees: true, bulkProducts: true, singleDevices: true },
+        },
+      },
+      orderBy: { created_at: 'desc' },
+    });
+  }
+
+  private slugify(text: string): string {
+    return text
+      .toString()
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, '-')     // Space'leri - yap
+      .replace(/[^\w\-]+/g, '') // Alfanümerik olmayanları kaldır
+      .replace(/\-\-+/g, '-');  // Çift -'leri tek yap
+  }
+
+  async createCompany(data: any) {
+    const subdomain = data.subdomain || this.slugify(data.name) || `comp-${Date.now()}`;
+    
+    // Check if subdomain exists
+    const existing = await this.prisma.company.findUnique({
+      where: { subdomain },
+    });
+    if (existing) {
+      // Eğer otomatik üretilen varsa sonuna rastgele ekle
+      data.subdomain = `${subdomain}-${Math.floor(Math.random() * 1000)}`;
+    } else {
+      data.subdomain = subdomain;
+    }
+
+    return this.prisma.company.create({
+      data: {
+        name: data.name,
+        subdomain: data.subdomain,
+        package_id: data.package_id || null,
+        subscription_ends_at: data.subscription_ends_at ? new Date(data.subscription_ends_at) : null,
+        is_active: data.is_active ?? true,
+      },
+    });
+  }
+
+  async updateCompany(id: number, data: any) {
+    const company = await this.prisma.company.findUnique({ where: { id } });
+    if (!company) throw new BadRequestException('Şirket bulunamadı');
+
+    // Subdomain'i manuel olarak veya isme göre güncelle
+    let newSubdomain = data.subdomain || (data.name ? this.slugify(data.name) : company.subdomain);
+
+    // Eğer subdomain değişmişse benzersizlik kontrolü yap
+    if (newSubdomain !== company.subdomain) {
+      const existing = await this.prisma.company.findUnique({ where: { subdomain: newSubdomain } });
+      if (existing) {
+        throw new BadRequestException('Bu subdomain zaten başka bir şirket tarafından kullanılıyor');
+      }
+    }
+
+    return this.prisma.company.update({
+      where: { id },
+      data: {
+        name: data.name,
+        subdomain: newSubdomain,
+        package_id: data.package_id,
+        subscription_ends_at: data.subscription_ends_at ? new Date(data.subscription_ends_at) : null,
+        is_active: data.is_active,
+      },
+    });
+  }
+
+  async toggleCompanyStatus(id: number) {
+    const company = await this.prisma.company.findUnique({ where: { id } });
+    if (!company) throw new BadRequestException('Şirket bulunamadı');
+
+    return this.prisma.company.update({
+      where: { id },
+      data: { is_active: !company.is_active },
+    });
+  }
+
+  // ==============================
+  // PACKAGES
+  // ==============================
+  async getPackages() {
+    return this.prisma.package.findMany({
+      orderBy: { price: 'asc' },
+    });
+  }
+
+  async createPackage(data: any) {
+    return this.prisma.package.create({
+      data: {
+        name: data.name,
+        price: data.price,
+        max_employees: data.max_employees,
+        max_products: data.max_products,
+        features: data.features || null,
+        is_active: data.is_active ?? true,
+      },
+    });
+  }
+
+  async updatePackage(id: number, data: any) {
+    return this.prisma.package.update({
+      where: { id },
+      data: {
+        name: data.name,
+        price: data.price,
+        max_employees: data.max_employees,
+        max_products: data.max_products,
+        features: data.features,
+        is_active: data.is_active,
+      },
+    });
+  }
+
+  // ==============================
+  // DASHBOARD STATS
+  // ==============================
+  async getDashboardStats() {
+    const totalCompanies = await this.prisma.company.count();
+    const activeCompanies = await this.prisma.company.count({ where: { is_active: true } });
+    const packagesCount = await this.prisma.package.count();
+    
+    // Monthly recurring revenue
+    const activeWithPackages = await this.prisma.company.findMany({
+      where: { is_active: true, package_id: { not: null } },
+      include: { package: true },
+    });
+
+    const mrr = activeWithPackages.reduce((acc, comp) => {
+      return acc + (comp.package ? Number(comp.package.price) : 0);
+    }, 0);
+
+    // Package distribution for chart
+    const packageStats = await this.prisma.package.findMany({
+      include: { _count: { select: { companies: true } } }
+    });
+
+    const packageDistribution = packageStats.map(p => ({
+      name: p.name,
+      value: p._count.companies
+    }));
+
+    // Growth data (last 6 months) - Simplified grouping
+    const companies = await this.prisma.company.findMany({
+      select: { created_at: true }
+    });
+
+    const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    const growthData = months.map((month, index) => {
+      const count = companies.filter(c => new Date(c.created_at).getMonth() === index).length;
+      return { month, count };
+    }).slice(0, new Date().getMonth() + 1);
+
+    return {
+      totalCompanies,
+      activeCompanies,
+      totalPackages: packagesCount,
+      mrr,
+      packageDistribution,
+      growthData
+    };
+  }
+}
