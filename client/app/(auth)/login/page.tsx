@@ -234,6 +234,26 @@ export default function LoginPage() {
             Yöneticinizle iletişime geçin
           </Link>
         </p>
+        <div className="mt-2 flex w-full flex-col items-center gap-3 border-t border-border/40 pt-4">
+          <Link
+            href="https://www.sezkon.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center gap-2 transition-opacity hover:opacity-80"
+          >
+            <span className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/50 transition-colors group-hover:text-muted-foreground">
+              Powered by
+            </span>
+            <div className="relative h-4 w-14 opacity-40 grayscale transition-all group-hover:opacity-100 group-hover:grayscale-0">
+              <Image
+                src="/sezkon-logo.png"
+                alt="Sezkon"
+                fill
+                className="object-contain"
+              />
+            </div>
+          </Link>
+        </div>
       </CardFooter>
     </Card>
   );

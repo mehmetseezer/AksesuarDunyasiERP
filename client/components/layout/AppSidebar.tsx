@@ -231,6 +231,33 @@ export function AppSidebar({ isMobileView, onNavigate }: { isMobileView?: boolea
         )}
       </div>
 
+      {/* ── Powered By ── */}
+      <div className={cn(
+        'flex shrink-0 items-center justify-center border-t border-border/40 py-2.5 transition-colors hover:bg-muted/30',
+        collapsed && !isMobileView ? 'px-0' : 'px-4'
+      )}>
+        <Link 
+          href="https://www.sezkon.com" 
+          target="_blank" 
+          rel="noopener noreferrer"
+          className="group flex items-center gap-2"
+        >
+          {(!collapsed || isMobileView) && (
+            <span className="text-[10px] font-medium text-muted-foreground/60 transition-colors group-hover:text-muted-foreground">
+              Powered by
+            </span>
+          )}
+          <div className="relative h-4 w-12 opacity-40 grayscale transition-all group-hover:opacity-100 group-hover:grayscale-0">
+            <Image
+              src="/sezkon-logo.png"
+              alt="Sezkon"
+              fill
+              className="object-contain"
+            />
+          </div>
+        </Link>
+      </div>
+
       {/* ── Collapse toggle ── */}
       {!isMobileView && (
         <button

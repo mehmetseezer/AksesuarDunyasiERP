@@ -21,7 +21,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
                 src="/logo-full.png"
                 alt="Nexus Logo"
                 fill
-                className="object-contain object-left invert"
+                className="object-contain object-left brightness-0 invert"
                 priority
               />
             </div>
@@ -56,9 +56,31 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             </div>
           </div>
 
-          <div className="flex items-center gap-4 text-sm text-primary-foreground/58">
-            <div className="h-px w-16 bg-primary-foreground/24" />
-            <span>Merkez ofis ve mağaza ekipleri için ortak çalışma yüzeyi</span>
+          <div className="flex flex-col gap-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4 text-sm text-primary-foreground/58">
+                <div className="h-px w-16 bg-primary-foreground/24" />
+                <span>Merkez ofis ve mağaza ekipleri için ortak çalışma yüzeyi</span>
+              </div>
+              <a 
+                href="https://www.sezkon.com" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="group flex items-center gap-2 opacity-50 transition-all hover:opacity-100"
+              >
+                <span className="text-[10px] font-medium uppercase tracking-widest text-primary-foreground/60">
+                  Powered by
+                </span>
+                <div className="relative h-6 w-18 grayscale invert transition-all group-hover:grayscale-0 group-hover:brightness-110">
+                  <Image
+                    src="/sezkon-logo.png"
+                    alt="Sezkon"
+                    fill
+                    className="object-contain"
+                  />
+                </div>
+              </a>
+            </div>
           </div>
         </div>
       </div>
