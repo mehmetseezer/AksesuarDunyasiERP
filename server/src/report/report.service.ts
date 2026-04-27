@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { Prisma } from '@prisma/client';
+import { Prisma, TransactionStatus, DeviceStatus } from '@prisma/client';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResult } from '../common/interfaces/pagination.interface';
 
@@ -15,8 +15,8 @@ export class ReportService {
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    const where: Prisma.SaleWhereInput = { company_id: companyId };
-    const purchaseWhere: Prisma.PurchaseWhereInput = { company_id: companyId };
+    const where: Prisma.SaleWhereInput = { company_id: companyId, status: { not: TransactionStatus.CANCELLED } };
+    const purchaseWhere: Prisma.PurchaseWhereInput = { company_id: companyId, status: { not: TransactionStatus.CANCELLED } };
     const expenseWhere: Prisma.ExpenseWhereInput = { company_id: companyId, deleted_at: null };
 
     if (startDate || endDate) {
@@ -87,7 +87,11 @@ export class ReportService {
         where: { company_id: companyId, deleted_at: null, quantity: { lt: 5 } },
       }),
       this.prisma.return.findMany({
-        where: { company_id: companyId, created_at: where.created_at as any },
+        where: { 
+          company_id: companyId, 
+          created_at: where.created_at as any,
+          status: { not: TransactionStatus.CANCELLED }
+        },
         include: {
           items: {
             include: {
@@ -98,7 +102,11 @@ export class ReportService {
         },
       }),
       this.prisma.supplierReturn.aggregate({
-        where: { company_id: companyId, created_at: where.created_at as any },
+        where: { 
+          company_id: companyId, 
+          created_at: where.created_at as any,
+          status: { not: TransactionStatus.CANCELLED }
+        },
         _sum: { total_amount: true },
       }),
     ]);
@@ -166,13 +174,12 @@ export class ReportService {
 
     const salesCount = await this.prisma.sale.count({ 
       where: { 
-        company_id: companyId,
-        created_at: where.created_at,
-        status: { not: 'RETURNED' }
+        ...where,
+        status: { notIn: [TransactionStatus.RETURNED, TransactionStatus.CANCELLED] }
       } 
     });
     const usedStockCount = await this.prisma.singleDevice.count({
-      where: { company_id: companyId, deleted_at: null, status: 'IN_STOCK' },
+      where: { company_id: companyId, deleted_at: null, status: DeviceStatus.IN_STOCK },
     });
 
     const grossSales = Number(salesAgg._sum.total_amount || 0);
@@ -207,6 +214,13 @@ export class ReportService {
     const where = {
       company_id: companyId,
       created_at: { gte: targetDate, lt: nextDay },
+      status: { not: TransactionStatus.CANCELLED }
+    };
+
+    const incomeExpenseWhere = {
+      company_id: companyId,
+      created_at: { gte: targetDate, lt: nextDay },
+      deleted_at: null
     };
 
     const [
@@ -236,12 +250,12 @@ export class ReportService {
         orderBy: { created_at: 'desc' },
       }),
       this.prisma.expense.findMany({
-        where: { ...where, deleted_at: null },
+        where: incomeExpenseWhere,
         include: { employee: { select: { name: true } } },
         orderBy: { created_at: 'desc' },
       }),
       this.prisma.income.findMany({
-        where: { ...where, deleted_at: null },
+        where: incomeExpenseWhere,
         include: { employee: { select: { name: true } } },
         orderBy: { created_at: 'desc' },
       }),
@@ -297,7 +311,7 @@ export class ReportService {
     endDate?: string,
   ): Promise<PaginatedResult<any> & { summary: any }> {
     const { page, limit } = pagination;
-    const where: Prisma.SaleWhereInput = { company_id: companyId };
+    const where: Prisma.SaleWhereInput = { company_id: companyId, status: { not: TransactionStatus.CANCELLED } };
 
     if (startDate) {
       const s = new Date(startDate);
@@ -330,6 +344,7 @@ export class ReportService {
       where: {
         company_id: companyId,
         created_at: where.created_at as any,
+        status: { not: TransactionStatus.CANCELLED }
       },
       include: {
         items: {
@@ -351,6 +366,7 @@ export class ReportService {
       where: {
         company_id: companyId,
         created_at: where.created_at as any,
+        status: { not: TransactionStatus.CANCELLED }
       },
       _sum: { refund_amount: true },
     });

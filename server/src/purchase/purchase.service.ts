@@ -286,8 +286,8 @@ export class PurchaseService {
           employee: { select: { name: true, id: true } },
           items: {
             include: {
-              bulkProduct: { select: { brand: true, model: true, quantity: true } },
-              singleDevice: { select: { name: true, imei: true, status: true } },
+              bulkProduct: { select: { id: true, brand: true, model: true, quantity: true, barcode: true } },
+              singleDevice: { select: { id: true, name: true, imei: true, status: true } },
             },
           },
         },

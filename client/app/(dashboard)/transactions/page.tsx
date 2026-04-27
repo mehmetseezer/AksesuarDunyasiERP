@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import {
   ArrowRightLeft,
@@ -110,15 +111,30 @@ function renderProducts(items: any[] | undefined) {
     ? `${first.bulkProduct.brand} ${first.bulkProduct.model}` 
     : first.singleDevice?.name || '—';
 
-  if (items.length > 1) {
+  const href = first.bulkProduct 
+    ? `/devices?search=${first.bulkProduct.barcode}` 
+    : first.singleDevice 
+      ? `/devices/${first.singleDevice.id}` 
+      : null;
+
+  const content = items.length > 1 ? (
+    <div className="flex flex-col">
+      <span className="text-sm font-medium truncate max-w-[180px]">{name}</span>
+      <span className="text-[10px] text-muted-foreground">ve {items.length - 1} ürün daha</span>
+    </div>
+  ) : (
+    <span className="text-sm font-medium truncate max-w-[180px] block">{name}</span>
+  );
+
+  if (href) {
     return (
-      <div className="flex flex-col">
-        <span className="text-sm font-medium truncate max-w-[180px]">{name}</span>
-        <span className="text-[10px] text-muted-foreground">ve {items.length - 1} ürün daha</span>
-      </div>
+      <Link href={href} className="hover:text-primary transition-colors cursor-pointer">
+        {content}
+      </Link>
     );
   }
-  return <span className="text-sm font-medium truncate max-w-[180px] block">{name}</span>;
+
+  return content;
 }
 
 export default function TransactionsPage() {
@@ -685,7 +701,12 @@ function SaleDetailModal({
                 {sale.items?.map((item: SaleItem, i: number) => (
                   <div key={i} className="flex justify-between p-3 text-sm bg-background/50">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}</span>
+                      <Link 
+                        href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : item.singleDevice ? `/devices/${item.singleDevice.id}` : '#'} 
+                        className="font-medium hover:text-primary transition-colors cursor-pointer"
+                      >
+                        {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                      </Link>
                       {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
                       <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
                     </div>
@@ -812,10 +833,13 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
                   <div key={i} className="flex flex-col p-3 text-sm bg-background/50">
                     <div className="flex justify-between font-medium">
                       <div className="flex items-center gap-2">
-                        <span className="font-medium">
+                        <Link
+                          href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : item.singleDevice ? `/devices/${item.singleDevice.id}` : '#'}
+                          className="font-medium hover:text-primary transition-colors cursor-pointer"
+                        >
                           {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
                           {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic ml-1">x{item.quantity}</span>}
-                        </span>
+                        </Link>
                         <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
                       </div>
                       <span className="font-bold">{fmt(Number(item.unit_cost) * item.quantity)}</span>
@@ -1174,10 +1198,13 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
                     <div className="flex justify-between items-start mb-1">
                       <div className="flex items-center gap-2">
                         {item.bulk_product_id ? <Package className="h-4 w-4 text-indigo-500" /> : <Smartphone className="h-4 w-4 text-amber-500" />}
-                        <span className="font-bold">
+                        <Link
+                          href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : item.singleDevice ? `/devices/${item.singleDevice.id}` : '#'}
+                          className="font-bold hover:text-primary transition-colors cursor-pointer"
+                        >
                           {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
                           {item.quantity > 1 ? ` ×${item.quantity}` : ''}
-                        </span>
+                        </Link>
                       </div>
                       <span className="font-black text-primary">{fmt(Number(item.unit_price) * item.quantity)}</span>
                     </div>

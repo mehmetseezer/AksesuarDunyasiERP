@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import {
   Package,
@@ -64,22 +65,24 @@ export default function DevicesPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="new">
-        <TabsList>
-          <TabsTrigger value="new" className="gap-1.5">
-            <Package className="h-3.5 w-3.5" />Toptan Ürünler
-          </TabsTrigger>
-          <TabsTrigger value="used" className="gap-1.5">
-            <Smartphone className="h-3.5 w-3.5" />Tekil Cihazlar
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="new" className="mt-4">
-          <BulkProductsTab canEdit={canEdit} isAdmin={isAdmin} />
-        </TabsContent>
-        <TabsContent value="used" className="mt-4">
-          <SingleDevicesTab canEdit={canEdit} isAdmin={isAdmin} />
-        </TabsContent>
-      </Tabs>
+      <Suspense fallback={<div className="flex h-40 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+        <Tabs defaultValue="new">
+          <TabsList>
+            <TabsTrigger value="new" className="gap-1.5">
+              <Package className="h-3.5 w-3.5" />Toptan Ürünler
+            </TabsTrigger>
+            <TabsTrigger value="used" className="gap-1.5">
+              <Smartphone className="h-3.5 w-3.5" />Tekil Cihazlar
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="new" className="mt-4">
+            <BulkProductsTab canEdit={canEdit} isAdmin={isAdmin} />
+          </TabsContent>
+          <TabsContent value="used" className="mt-4">
+            <SingleDevicesTab canEdit={canEdit} isAdmin={isAdmin} />
+          </TabsContent>
+        </Tabs>
+      </Suspense>
     </div>
   );
 }
@@ -88,7 +91,8 @@ export default function DevicesPage() {
 //  NEW PRODUCTS TAB
 // ══════════════════════════════════════════════════════════════
 function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
-  const [search, setSearch] = useState('');
+  const searchParams = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('search') || '');
   const [showForm, setShowForm] = useState(false);
   const [editTarget, setEditTarget] = useState<BulkProduct | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<BulkProduct | null>(null);
@@ -255,7 +259,8 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
 //  USED PRODUCTS TAB
 // ══════════════════════════════════════════════════════════════
 function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
-  const [search, setSearch] = useState('');
+  const searchParams = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [editTarget, setEditTarget] = useState<SingleDevice | null>(null);
   const [showForm, setShowForm] = useState(false);

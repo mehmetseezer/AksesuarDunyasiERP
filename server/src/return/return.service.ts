@@ -26,6 +26,9 @@ export class ReturnService {
     });
 
     if (!sale) throw new NotFoundException('Satış bulunamadı');
+    if (sale.status === TransactionStatus.CANCELLED) {
+      throw new BadRequestException('İptal edilmiş bir satış için iade oluşturulamaz');
+    }
 
     return this.prisma.$transaction(async (tx) => {
       let totalReturnAmount = 0;

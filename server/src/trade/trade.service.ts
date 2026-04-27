@@ -426,8 +426,8 @@ export class TradeService {
               total_amount: true,
               items: {
                 include: {
-                  bulkProduct: { select: { brand: true, model: true } },
-                  singleDevice: { select: { name: true, imei: true } },
+                  bulkProduct: { select: { id: true, brand: true, model: true, barcode: true } },
+                  singleDevice: { select: { id: true, name: true, imei: true } },
                 },
               },
             },
@@ -438,7 +438,7 @@ export class TradeService {
               total_amount: true,
               items: {
                 include: {
-                  singleDevice: { select: { name: true, imei: true } },
+                  singleDevice: { select: { id: true, name: true, imei: true } },
                 },
               },
             },
@@ -464,8 +464,8 @@ export class TradeService {
           include: {
             items: {
               include: {
-                bulkProduct: { select: { brand: true, model: true } },
-                singleDevice: { select: { name: true, imei: true } },
+                bulkProduct: { select: { id: true, brand: true, model: true, barcode: true } },
+                singleDevice: { select: { id: true, name: true, imei: true } },
               },
             },
           },
@@ -474,7 +474,7 @@ export class TradeService {
           include: {
             items: {
               include: {
-                singleDevice: { select: { name: true, imei: true } },
+                singleDevice: { select: { id: true, name: true, imei: true } },
               },
             },
           },

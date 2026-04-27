@@ -13,6 +13,13 @@ export class SupplierReturnService {
     });
     if (!supplier) throw new NotFoundException('Tedarikçi bulunamadı');
 
+    if (dto.purchase_id) {
+      const purchase = await this.prisma.purchase.findUnique({ where: { id: dto.purchase_id } });
+      if (purchase && (purchase as any).status === TransactionStatus.CANCELLED) {
+        throw new BadRequestException('İptal edilmiş bir alım için iade oluşturulamaz');
+      }
+    }
+
     return this.prisma.$transaction(async (tx) => {
       // 1. İade kaydı oluştur
       const supplierReturn = await tx.supplierReturn.create({
@@ -182,8 +189,8 @@ export class SupplierReturnService {
           employee: { select: { name: true } },
           items: {
             include: {
-              bulkProduct: { select: { brand: true, model: true } },
-              singleDevice: { select: { name: true, imei: true } },
+              bulkProduct: { select: { id: true, brand: true, model: true, barcode: true } },
+              singleDevice: { select: { id: true, name: true, imei: true } },
               purchaseItem: { include: { purchase: { select: { id: true, created_at: true } } } },
             },
           },
