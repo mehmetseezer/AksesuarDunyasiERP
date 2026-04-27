@@ -15,16 +15,19 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_0%,color-mix(in_oklab,var(--foreground)_84%,transparent)_100%)]" />
 
         <div className="relative z-10 flex h-full flex-col justify-between p-12 text-primary-foreground">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25">
-              <span className="text-lg font-semibold tracking-tight">N</span>
+          <div className="flex flex-col gap-6">
+            <div className="relative h-12 w-48">
+              <Image
+                src="/logo-full.png"
+                alt="Nexus Logo"
+                fill
+                className="object-contain object-left invert"
+                priority
+              />
             </div>
-            <div>
-              <p className="text-xs uppercase tracking-[0.32em] text-primary-foreground/60">
-                Nexus Suite
-              </p>
-              <p className="text-lg font-semibold tracking-tight">Telefon mağazaları için operasyon merkezi</p>
-            </div>
+            <p className="text-xl font-medium tracking-tight text-primary-foreground/90">
+              Telefon mağazaları için operasyon merkezi
+            </p>
           </div>
 
           <div className="max-w-xl space-y-8">

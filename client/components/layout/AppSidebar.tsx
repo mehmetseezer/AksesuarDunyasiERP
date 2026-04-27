@@ -28,6 +28,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import Image from 'next/image';
 
 type NavItem = {
   title: string;
@@ -101,17 +102,24 @@ export function AppSidebar({ isMobileView, onNavigate }: { isMobileView?: boolea
         'flex h-16 shrink-0 items-center border-b border-border/50 px-4',
         collapsed ? 'justify-center px-0' : 'gap-3',
       )}>
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/25">
-          <span className="text-sm font-bold tracking-tight">N</span>
-        </div>
-        {!collapsed && (
-          <div className="flex flex-col justify-center overflow-hidden">
-            <span className="text-[13px] font-bold leading-tight tracking-tight text-foreground truncate">
-              {companyName}
-            </span>
-            <span className="text-[10px] font-medium text-muted-foreground leading-tight">
-              Yönetim Paneli
-            </span>
+        {collapsed ? (
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center transition-transform hover:scale-105">
+            <Image
+              src="/logo-icon.png"
+              alt="N"
+              width={32}
+              height={32}
+              className="object-contain dark:invert"
+            />
+          </div>
+        ) : (
+          <div className="relative h-8 w-32 transition-transform hover:scale-105">
+            <Image
+              src="/logo-full.png"
+              alt="Nexus"
+              fill
+              className="object-contain object-left dark:invert"
+            />
           </div>
         )}
       </div>

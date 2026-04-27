@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
@@ -82,7 +83,18 @@ export default function LoginPage() {
 
   return (
     <Card className="w-full border-border/40 bg-background/95 shadow-xl backdrop-blur-sm transition-all sm:max-w-md">
-      <CardHeader className="space-y-1 pb-6">
+      <CardHeader className="space-y-1 pb-6 text-center">
+        <div className="flex justify-center pb-6">
+          <div className="relative h-12 w-48 transition-transform hover:scale-105">
+            <Image
+              src="/logo-full.png"
+              alt="Nexus Logo"
+              fill
+              className="object-contain dark:invert"
+              priority
+            />
+          </div>
+        </div>
         <CardTitle className="text-2xl font-semibold tracking-tight">
           Panele giriş yap
         </CardTitle>
