@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
-import { Building2, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Building, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -133,7 +133,7 @@ export default function LoginPage() {
                       Şirket Kodu
                     </FieldLabel>
                     <div className="relative">
-                      <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
+                      <Building className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
                       <Input
                         {...field}
                         id="login-subdomain"
@@ -152,7 +152,7 @@ export default function LoginPage() {
             {hasStoredSubdomain && (
               <div className="flex items-center justify-between px-3 py-2 bg-primary/5 rounded-xl border border-primary/10">
                 <div className="flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-primary" />
+                  <Building className="h-4 w-4 text-primary" />
                   <span className="text-sm font-bold text-slate-700">{form.watch("subdomain")}</span>
                 </div>
                 <button 

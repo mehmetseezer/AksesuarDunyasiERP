@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
-  Building2,
+  Truck,
   ArrowLeft,
   Phone,
   TrendingDown,
@@ -241,7 +241,7 @@ export default function SupplierDetailPage() {
         <Card className="border-border/60 sm:col-span-2">
           <CardContent className="p-6 flex items-start gap-5">
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-              <Building2 className="h-7 w-7 text-primary" />
+              <Truck className="h-7 w-7 text-primary" />
             </div>
             <div className="flex-1">
               <h1 className="text-2xl font-bold tracking-tight">{supplier.name}</h1>

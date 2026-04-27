@@ -51,7 +51,17 @@ export class IncomeService {
         },
       });
 
-      // Audit Log (OPSİYONEL: Income için ayrı bir AuditAction eklenebilir ama şimdilik gerek yok)
+      // Audit Log
+      await tx.auditLog.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          action: AuditAction.INCOME_CREATE,
+          entity: 'Income',
+          entity_id: income.id,
+          new_value: { title: dto.title, amount: dto.amount, category: income.category },
+        },
+      });
 
       return income;
     });
@@ -60,16 +70,20 @@ export class IncomeService {
   async findAll(
     companyId: number,
     pagination: PaginationDto,
+    category?: string,
   ): Promise<PaginatedResult<any>> {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
+    const where = {
+      company_id: companyId,
+      deleted_at: null,
+      ...(category && { category }),
+    };
+
     const [data, total] = await Promise.all([
       this.prisma.income.findMany({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
+        where,
         orderBy: { created_at: 'desc' },
         skip,
         take: limit,
@@ -77,12 +91,7 @@ export class IncomeService {
           employee: { select: { name: true, id: true } },
         },
       }),
-      this.prisma.income.count({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
-      }),
+      this.prisma.income.count({ where }),
     ]);
 
     return {
@@ -139,7 +148,7 @@ export class IncomeService {
     });
   }
 
-  async remove(companyId: number, id: number) {
+  async remove(companyId: number, id: number, employeeId: number) {
     const income = await this.prisma.income.findFirst({
       where: {
         id,
@@ -152,9 +161,50 @@ export class IncomeService {
       throw new NotFoundException('Gelir kaydı bulunamadı');
     }
 
-    return this.prisma.income.update({
-      where: { id },
-      data: { deleted_at: new Date() },
+    const cashRegister = await this.prisma.cashRegister.findUnique({
+      where: { company_id: companyId },
+    });
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Soft delete income
+      const updatedIncome = await tx.income.update({
+        where: { id },
+        data: { deleted_at: new Date() },
+      });
+
+      if (cashRegister) {
+        // 2. Decrement balance
+        await tx.cashRegister.update({
+          where: { id: cashRegister.id },
+          data: { balance: { decrement: income.amount } },
+        });
+
+        // 3. Create reversal transaction
+        await tx.cashTransaction.create({
+          data: {
+            company_id: companyId,
+            cash_register_id: cashRegister.id,
+            type: CashTransactionType.EXPENSE_OUT,
+            amount: income.amount,
+            reference_id: income.id,
+            description: `Gelir İptali (Silindi): ${income.title}`,
+          },
+        });
+
+        // 4. Audit Log
+        await tx.auditLog.create({
+          data: {
+            company_id: companyId,
+            employee_id: employeeId,
+            action: AuditAction.INCOME_DELETE,
+            entity: 'Income',
+            entity_id: income.id,
+            old_value: { title: income.title, amount: income.amount },
+          },
+        });
+      }
+
+      return updatedIncome;
     });
   }
 }

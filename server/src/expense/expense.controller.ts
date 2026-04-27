@@ -22,13 +22,13 @@ import {
 import { ExpenseService } from './expense.service';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
-import { PaginationDto } from '../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CompanyId } from '../auth/decorators/company.decorator';
 import { CurrentUser } from '../auth/decorators/user.decorator';
 import { Role } from '@prisma/client';
+import { ExpenseQueryDto } from './dto/expense-query.dto';
 
 @ApiTags('expenses')
 @ApiBearerAuth('JWT-auth')
@@ -53,11 +53,12 @@ export class ExpenseController {
   @ApiOperation({ summary: 'Tüm giderleri listele (sayfalama)' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({ name: 'category', required: false, type: String })
   findAll(
     @CompanyId() companyId: number,
-    @Query() pagination: PaginationDto,
+    @Query() query: ExpenseQueryDto,
   ) {
-    return this.expenseService.findAll(companyId, pagination);
+    return this.expenseService.findAll(companyId, query, query.category);
   }
 
   @Get(':id')
@@ -91,8 +92,9 @@ export class ExpenseController {
   @ApiResponse({ status: 404, description: 'Gider bulunamadı' })
   async remove(
     @CompanyId() companyId: number,
+    @CurrentUser() currentUser: any,
     @Param('id', ParseIntPipe) id: number,
   ) {
-    await this.expenseService.remove(companyId, id);
+    await this.expenseService.remove(companyId, id, currentUser.id);
   }
 }

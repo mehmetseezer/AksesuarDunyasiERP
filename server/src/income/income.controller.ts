@@ -17,7 +17,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { IncomeQueryDto } from './dto/income-query.dto';
 
 @Controller('incomes')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -32,8 +32,11 @@ export class IncomeController {
 
   @Get()
   @Roles(Role.ADMIN, Role.MANAGER)
-  findAll(@Request() req, @Query() pagination: PaginationDto) {
-    return this.incomeService.findAll(req.user.companyId, pagination);
+  findAll(
+    @Request() req,
+    @Query() query: IncomeQueryDto,
+  ) {
+    return this.incomeService.findAll(req.user.companyId, query, query.category);
   }
 
   @Get(':id')
@@ -55,6 +58,6 @@ export class IncomeController {
   @Delete(':id')
   @Roles(Role.ADMIN)
   remove(@Request() req, @Param('id') id: string) {
-    return this.incomeService.remove(req.user.companyId, +id);
+    return this.incomeService.remove(req.user.companyId, +id, req.user.id);
   }
 }

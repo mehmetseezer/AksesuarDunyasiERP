@@ -170,7 +170,10 @@ export default function CustomersPage() {
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Müşteriler</h1>
+          <h1 className="page-title flex items-center gap-2">
+            <Users className="h-6 w-6 text-primary" />
+            Müşteriler
+          </h1>
           <p className="page-description">Müşteri kayıtları ve bakiye durumu</p>
         </div>
         <Button className="gap-2" onClick={() => { setEditTarget(null); setShowForm(true); }}>

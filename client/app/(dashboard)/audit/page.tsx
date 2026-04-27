@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import {
-  Shield,
+  ShieldCheck,
   Search,
   Filter,
   Clock,
@@ -38,6 +38,9 @@ const ACTION_LABEL: Record<string, string> = {
   SALE_DELETE: 'Satış Silindi',
   PURCHASE_CREATE: 'Alım Oluşturuldu',
   EXPENSE_CREATE: 'Gider Eklendi',
+  EXPENSE_DELETE: 'Gider Silindi',
+  INCOME_CREATE: 'Gelir Eklendi',
+  INCOME_DELETE: 'Gelir Silindi',
   PRICE_UPDATE: 'Fiyat Güncellendi',
   STOCK_ADJUSTMENT: 'Stok Düzeltmesi',
 };
@@ -54,6 +57,9 @@ const ACTION_BADGE: Record<string, string> = {
   SALE_DELETE: 'badge-rose',
   PURCHASE_CREATE: 'badge-indigo',
   EXPENSE_CREATE: 'badge-amber',
+  EXPENSE_DELETE: 'badge-rose',
+  INCOME_CREATE: 'badge-indigo',
+  INCOME_DELETE: 'badge-rose',
   PRICE_UPDATE: 'badge-amber',
   STOCK_ADJUSTMENT: 'badge-amber',
 };
@@ -168,10 +174,13 @@ function AuditContent() {
       <div className="page-header">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10">
-            <Shield className="h-5 w-5 text-destructive" />
+            <ShieldCheck className="h-5 w-5 text-destructive" />
           </div>
           <div>
-            <h1 className="page-title">Denetim Günlüğü</h1>
+            <h1 className="page-title flex items-center gap-2">
+              <ShieldCheck className="h-6 w-6 text-primary" />
+              Denetim Günlüğü
+            </h1>
             <p className="page-description">Sistemdeki tüm kritik işlemler</p>
           </div>
         </div>
@@ -220,7 +229,7 @@ function AuditContent() {
         data={filtered}
         isLoading={isLoading}
         emptyText="Denetim kaydı bulunamadı"
-        emptyIcon={<Shield className="h-8 w-8 text-muted-foreground/40" />}
+        emptyIcon={<ShieldCheck className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
         tableId="audit_logs"
       />

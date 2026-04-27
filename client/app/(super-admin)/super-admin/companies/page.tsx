@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
-import { Plus, Building2, Calendar, Edit2, Play, Pause } from 'lucide-react';
+import { Plus, Building, Calendar, Edit2, Play, Pause } from 'lucide-react';
 import api from '@/lib/axios';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -46,130 +46,147 @@ export default function CompaniesPage() {
   };
 
   const columns: ColumnDef<any>[] = [
-    { key: 'id', header: '#', render: (row) => <span className="font-mono text-[10px] font-bold text-muted-foreground/60">{row.id}</span> },
-    { key: 'name', header: 'Firma Detayları', render: (row) => (
-      <div className="flex items-center gap-3">
-        <div className="h-10 w-10 rounded-xl bg-primary/5 border border-primary/10 flex items-center justify-center font-bold text-primary text-sm">
-          {row.name.substring(0, 2).toUpperCase()}
+    { 
+      key: 'name', 
+      header: 'Şirket', 
+      render: (row) => (
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-9 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center font-bold text-slate-600 text-xs">
+            {row.name.substring(0, 2).toUpperCase()}
+          </div>
+          <div>
+            <p className="font-semibold text-sm text-slate-900">{row.name}</p>
+            <p className="text-[10px] text-slate-500 font-medium tracking-tight">{row.subdomain}.nexus.com</p>
+          </div>
         </div>
-        <div>
-          <p className="font-bold text-sm tracking-tight">{row.name}</p>
-        </div>
-      </div>
-    )},
-    { key: 'package', header: 'Abonelik Paketi', render: (row) => (
-      row.package ? (
-        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-100/50">
-          <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-          <span className="text-xs font-bold text-indigo-700">{row.package.name}</span>
-        </div>
-      ) : (
-        <span className="text-muted-foreground italic text-[11px]">Paket Atanmamış</span>
       )
-    )},
-    { key: 'stats', header: 'Sistem Yükü', render: (row) => (
-      <div className="flex items-center gap-4 text-[11px]">
-        <div className="space-y-0.5 text-center">
-          <p className="text-muted-foreground font-medium uppercase tracking-tighter text-[9px]">Personel</p>
-          <p className="font-bold">{row._count.employees}</p>
+    },
+    { 
+      key: 'package', 
+      header: 'Paket', 
+      render: (row) => (
+        row.package ? (
+          <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-1 rounded-md border border-indigo-100/50">
+            {row.package.name}
+          </span>
+        ) : (
+          <span className="text-[11px] text-slate-400">Tanımsız</span>
+        )
+      )
+    },
+    { 
+      key: 'stats', 
+      header: 'Kullanım', 
+      render: (row) => (
+        <div className="text-[11px] text-slate-600 font-medium">
+          {row._count.employees} Pers. / {row._count.bulkProducts + row._count.singleDevices} Ürün
         </div>
-        <div className="space-y-0.5 text-center">
-          <p className="text-muted-foreground font-medium uppercase tracking-tighter text-[9px]">Envanter</p>
-          <p className="font-bold">{row._count.bulkProducts + row._count.singleDevices}</p>
-        </div>
-      </div>
-    )},
-    { key: 'expires_at', header: 'Vade Durumu', render: (row) => {
-      if (!row.subscription_ends_at) return <span className="text-muted-foreground text-xs">—</span>;
-      const date = new Date(row.subscription_ends_at);
-      const isExpired = date < new Date();
-      return (
-        <div className={cn(
-          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border",
-          isExpired ? "bg-rose-50 border-rose-100 text-rose-700" : "bg-emerald-50 border-emerald-100 text-emerald-700"
-        )}>
-          <Calendar className="h-3 w-3 opacity-70" />
-          <span className="text-xs font-bold">
+      )
+    },
+    { 
+      key: 'expires_at', 
+      header: 'Bitiş Tarihi', 
+      render: (row) => {
+        if (!row.subscription_ends_at) return <span className="text-slate-400 text-xs">—</span>;
+        const date = new Date(row.subscription_ends_at);
+        const isExpired = date < new Date();
+        return (
+          <span className={cn(
+            "text-xs font-bold px-2 py-1 rounded-md",
+            isExpired ? "text-rose-600 bg-rose-50" : "text-emerald-600 bg-emerald-50"
+          )}>
             {date.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' })}
           </span>
+        );
+      }
+    },
+    { 
+      key: 'status', 
+      header: 'Durum', 
+      render: (row) => (
+        <span className={cn(
+          "inline-flex items-center px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border",
+          row.is_active ? "bg-emerald-50 text-emerald-700 border-emerald-100" : "bg-slate-50 text-slate-500 border-slate-200"
+        )}>
+          {row.is_active ? "Aktif" : "Pasif"}
+        </span>
+      )
+    },
+    { 
+      key: 'actions', 
+      header: '', 
+      headerClassName: 'w-24', 
+      render: (row) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className="h-8 w-8 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
+            onClick={() => handleEdit(row)}
+          >
+            <Edit2 className="h-4 w-4" />
+          </Button>
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className={cn(
+              "h-8 w-8 rounded-lg transition-all",
+              row.is_active ? "text-slate-400 hover:text-rose-600 hover:bg-rose-50" : "text-slate-400 hover:text-emerald-600 hover:bg-emerald-50"
+            )}
+            onClick={() => handleToggleStatus(row.id)}
+          >
+            {row.is_active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          </Button>
         </div>
-      );
-    }},
-    { key: 'status', header: 'Durum', render: (row) => (
-      row.is_active 
-        ? <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 uppercase tracking-wider">Aktif</span> 
-        : <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 uppercase tracking-wider">Pasif</span>
-    )},
-    { key: 'actions', header: '', headerClassName: 'w-28', render: (row) => (
-      <div className="flex items-center justify-end gap-2">
-        <Button 
-          variant="secondary" 
-          size="icon" 
-          className="h-8 w-8 rounded-lg text-slate-600 hover:text-primary transition-colors"
-          onClick={() => handleEdit(row)}
-        >
-          <Edit2 className="h-4 w-4" />
-        </Button>
-        <Button 
-          variant="secondary" 
-          size="icon" 
-          className={cn(
-            "h-8 w-8 rounded-lg transition-all",
-            row.is_active ? "text-rose-500 hover:bg-rose-100" : "text-emerald-500 hover:bg-emerald-100"
-          )}
-          onClick={() => handleToggleStatus(row.id)}
-          title={row.is_active ? "Erişimi Durdur" : "Erişime Aç"}
-        >
-          {row.is_active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-        </Button>
-      </div>
-    )}
+      )
+    }
   ];
 
   return (
-    <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-end justify-between">
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto px-4 py-6">
+      <div className="flex justify-between items-center mb-8">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Building2 className="h-5 w-5 text-primary" />
-            <span className="text-xs font-bold text-primary uppercase tracking-[0.2em]">Sistem Yönetimi</span>
-          </div>
-          <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">Kiracı Firmalar</h1>
-          <p className="text-muted-foreground mt-2 text-sm max-w-md">Nexus ekosistemine dahil olan tüm şirketleri, limitlerini ve abonelik durumlarını buradan yönetebilirsiniz.</p>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+            <Building className="h-8 w-8 text-indigo-600" />
+            Şirket Yönetimi
+          </h1>
+          <p className="text-slate-500 font-medium mt-1">Sistemdeki tüm kayıtlı firmaları yönetin</p>
         </div>
         <Button 
-          className="gap-2.5 px-6 h-11 rounded-xl shadow-lg shadow-primary/20 font-bold"
+          className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm rounded-xl px-5 h-11 font-semibold"
           onClick={() => {
             setSelectedCompany(null);
             setIsEditOpen(true);
           }}
         >
-          <Plus className="h-5 w-5" /> Yeni Firma Tanımla
+          <Plus className="h-4 w-4 mr-2" /> Yeni Firma
         </Button>
       </div>
 
-      <Card className="border-none shadow-xl shadow-slate-200/50 overflow-hidden rounded-3xl">
-        <CardContent className="p-0">
-          <DataTable
-            columns={columns}
-            data={companies}
-            isLoading={isLoading}
-            emptyText="Sistemde henüz kayıtlı bir firma bulunamadı."
-            emptyIcon={<Building2 className="h-12 w-12 text-muted-foreground/20" />}
-            rowKey={(r) => r.id}
-          />
-        </CardContent>
-      </Card>
+      <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+        <DataTable
+          columns={columns}
+          data={companies}
+          isLoading={isLoading}
+          emptyText="Henüz bir firma bulunamadı."
+          emptyIcon={<Building className="h-8 w-8 text-slate-300" />}
+          rowKey={(r) => r.id}
+          tableId="companies_table"
+        />
+      </div>
 
-      <EditCompanyDialog 
-        company={selectedCompany}
-        isOpen={isEditOpen}
-        onClose={() => {
-          setIsEditOpen(false);
-          setSelectedCompany(null);
-        }}
-        onSuccess={fetchCompanies}
-      />
+      {isEditOpen && (
+        <EditCompanyDialog 
+          key={selectedCompany?.id || 'new'}
+          company={selectedCompany}
+          isOpen={isEditOpen}
+          onClose={() => {
+            setIsEditOpen(false);
+            setSelectedCompany(null);
+          }}
+          onSuccess={fetchCompanies}
+        />
+      )}
     </div>
   );
 }

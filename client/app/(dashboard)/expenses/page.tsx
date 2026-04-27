@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
-  Receipt,
+  TrendingDown,
   Plus,
   Search,
   Trash2,
@@ -73,9 +73,12 @@ export default function ExpensesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Pagination hook
-  const filters: Record<string, string> = {};
-  if (categoryFilter !== 'all') filters.category = categoryFilter;
+  // Pagination hook - Parametreleri stabilize et
+  const filters = useMemo(() => {
+    const f: Record<string, string> = {};
+    if (categoryFilter !== 'all') f.category = categoryFilter;
+    return f;
+  }, [categoryFilter]);
 
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } =
     usePagination<Expense>('/expenses', filters, { initialLimit: 15 });
@@ -159,7 +162,10 @@ export default function ExpensesPage() {
     <div className="page-container">
       <div className="page-header flex gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="page-title">Giderler</h1>
+          <h1 className="page-title flex items-center gap-2">
+            <TrendingDown className="h-6 w-6 text-primary" />
+            Giderler
+          </h1>
           <p className="page-description">Şirket giderleri takibi ve ödeme çıkışları</p>
         </div>
         <div className="flex items-center gap-2">
@@ -191,7 +197,7 @@ export default function ExpensesPage() {
           data={filtered}
           isLoading={isLoading}
           emptyText="Herhangi bir gider kaydı bulunamadı"
-          emptyIcon={<Receipt className="h-8 w-8 text-muted-foreground/40" />}
+          emptyIcon={<TrendingDown className="h-8 w-8 text-muted-foreground/40" />}
           rowKey={(r) => r.id}
           tableId="expenses"
         />

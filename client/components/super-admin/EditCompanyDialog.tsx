@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import api from '@/lib/axios';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 const companySchema = z.object({
   name: z.string().min(2, 'En az 2 karakter olmalıdır'),
@@ -35,40 +36,21 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
   const [packages, setPackages] = useState<any[]>([]);
   const isEdit = !!company;
 
-  const { register, handleSubmit, setValue, watch, reset, formState: { errors } } = useForm<CompanyFormValues>({
+  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<CompanyFormValues>({
     resolver: zodResolver(companySchema),
     defaultValues: {
-      name: '',
-      subdomain: '',
-      package_id: null,
-      subscription_ends_at: null,
-      is_active: true,
+      name: company?.name || '',
+      subdomain: company?.subdomain || '',
+      package_id: company?.package_id?.toString() || 'unassigned',
+      subscription_ends_at: company?.subscription_ends_at 
+        ? new Date(company.subscription_ends_at).toISOString().split('T')[0] 
+        : '',
+      is_active: company?.is_active ?? true,
     },
   });
 
   const isActive = watch('is_active');
-
-  const hasBeenReset = useRef(false);
-
-  // Formu sadece modal açıldığında veya şirket değiştiğinde BİR KEZ sıfırla
-  useEffect(() => {
-    if (isOpen && !hasBeenReset.current) {
-      reset({
-        name: company?.name || '',
-        subdomain: company?.subdomain || '',
-        package_id: company?.package_id?.toString() || 'unassigned',
-        subscription_ends_at: company?.subscription_ends_at 
-          ? new Date(company.subscription_ends_at).toISOString().split('T')[0] 
-          : '',
-        is_active: company?.is_active ?? true,
-      });
-      hasBeenReset.current = true;
-    }
-
-    if (!isOpen) {
-      hasBeenReset.current = false;
-    }
-  }, [isOpen, company, reset]);
+  const packageId = watch('package_id');
 
   useEffect(() => {
     api.get('/super-admin/packages').then(res => setPackages(res.data));
@@ -85,12 +67,11 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
 
       if (isEdit) {
         await api.put(`/super-admin/companies/${company.id}`, payload);
-        toast.success('Şirket bilgileri güncellendi');
+        toast.success('Şirket güncellendi');
       } else {
         await api.post('/super-admin/companies', payload);
-        toast.success('Yeni şirket başarıyla oluşturuldu');
+        toast.success('Şirket oluşturuldu');
       }
-      
       onSuccess();
       onClose();
     } catch (error: any) {
@@ -102,71 +83,80 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px] border-none shadow-2xl">
-        <DialogHeader>
-          <DialogTitle className="text-2xl font-bold tracking-tight">
-            {isEdit ? 'Şirketi Düzenle' : 'Yeni Firma Tanımla'}
+      <DialogContent className="sm:max-w-[440px] border-none shadow-xl rounded-[1.5rem] p-0 overflow-hidden bg-white">
+        <DialogHeader className="p-8 pb-4 bg-slate-50/50 border-b border-slate-100">
+          <DialogTitle className="text-xl font-bold text-slate-900">
+            {isEdit ? 'Şirketi Düzenle' : 'Yeni Firma'}
           </DialogTitle>
-          <p className="text-sm text-muted-foreground mt-1">
-            {isEdit ? `"${company?.name}" şirketinin parametrelerini güncelleyin.` : 'Sisteme yeni bir kiracı firma kaydedin.'}
-          </p>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 py-4">
-          <div className="grid gap-5">
-            <div className="space-y-2">
-              <Label htmlFor="name" className="text-sm font-semibold">Şirket Adı</Label>
-              <Input id="name" {...register('name')} className="rounded-xl" placeholder="Örn: Nexus Ltd. Şti." />
-              {errors.name && <p className="text-xs text-rose-500 font-medium">{errors.name.message}</p>}
+        <form onSubmit={handleSubmit(onSubmit)} className="p-8 space-y-5">
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-500 uppercase ml-0.5">Şirket Adı</Label>
+              <Input 
+                {...register('name')} 
+                className="bg-slate-50/50 border-slate-200 focus-visible:ring-indigo-500/10 focus-visible:border-indigo-500 h-11 rounded-xl" 
+                placeholder="Örn: Nexus Tech" 
+              />
+              {errors.name && <p className="text-[10px] text-rose-500 font-bold ml-1">{errors.name.message}</p>}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="subdomain" className="text-sm font-semibold">Şirket Kodu (Subdomain)</Label>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-500 uppercase ml-0.5">Şirket Kodu</Label>
               <div className="relative">
-                <Input id="subdomain" {...register('subdomain')} className="rounded-xl pr-24" placeholder="firma-adi" />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-primary bg-primary/5 px-2 py-1 rounded">.nexus.com</span>
+                <Input 
+                  {...register('subdomain')} 
+                  className="bg-slate-50/50 border-slate-200 focus-visible:ring-indigo-500/10 focus-visible:border-indigo-500 h-11 rounded-xl pr-20" 
+                  placeholder="firma-kodu" 
+                />
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-400">.nexus</div>
               </div>
-              <p className="text-[10px] text-muted-foreground italic">Giriş sırasında hatırlanması gereken benzersiz şirket kodudur.</p>
-              {errors.subdomain && <p className="text-xs text-rose-500 font-medium">{errors.subdomain.message}</p>}
+              {errors.subdomain && <p className="text-[10px] text-rose-500 font-bold ml-1">{errors.subdomain.message}</p>}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold">Üyelik Paketi</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-500 uppercase ml-0.5">Abonelik Paketi</Label>
                 <Select 
-                  onValueChange={(v) => setValue('package_id', v)} 
-                  value={watch('package_id') || 'unassigned'}
+                  value={packageId || 'unassigned'}
+                  onValueChange={(v) => setValue('package_id', v)}
                 >
-                  <SelectTrigger className="rounded-xl">
-                    <SelectValue placeholder="Paket Seçin" />
+                  <SelectTrigger className="bg-slate-50/50 border-slate-200 h-11 rounded-xl focus:ring-indigo-500/10 focus:border-indigo-500">
+                    <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="unassigned">Paket Atanmamış</SelectItem>
+                  <SelectContent className="rounded-xl border-slate-200">
+                    <SelectItem value="unassigned">Seçilmedi</SelectItem>
                     {packages.map((pkg) => (
-                      <SelectItem key={pkg.id} value={pkg.id.toString()}>
-                        {pkg.name} - ₺{pkg.price}
-                      </SelectItem>
+                      <SelectItem key={pkg.id} value={pkg.id.toString()}>{pkg.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="expires_at" className="text-sm font-semibold">Bitiş Tarihi</Label>
-                <Input id="expires_at" type="date" {...register('subscription_ends_at')} className="rounded-xl" />
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-500 uppercase ml-0.5">Bitiş Tarihi</Label>
+                <Input 
+                  type="date" 
+                  {...register('subscription_ends_at')} 
+                  className="bg-slate-50/50 border-slate-200 focus-visible:ring-indigo-500/10 focus-visible:border-indigo-500 h-11 rounded-xl" 
+                />
               </div>
             </div>
 
-            <div className="flex items-center justify-between p-4 bg-muted/30 rounded-2xl border border-border/50">
+            <div className="flex items-center justify-between p-4 bg-slate-50/50 rounded-xl border border-slate-100">
               <div className="space-y-0.5">
-                <Label className="text-sm font-bold">Hesap Durumu</Label>
-                <p className="text-xs text-muted-foreground">Şirketin sisteme erişimini yönetin.</p>
+                <p className="text-xs font-bold text-slate-700 uppercase">Erişim Durumu</p>
+                <p className="text-[10px] text-slate-500">Hesabın aktifliğini yönetin.</p>
               </div>
               <Button 
                 type="button"
-                variant={isActive ? "outline" : "default"}
+                variant="ghost"
                 size="sm"
-                className="rounded-full px-6 h-9"
+                className={cn(
+                  "h-8 px-4 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
+                  isActive ? "bg-emerald-500 text-white hover:bg-emerald-600" : "bg-slate-200 text-slate-600 hover:bg-slate-300"
+                )}
                 onClick={() => setValue('is_active', !isActive)}
               >
                 {isActive ? "Aktif" : "Pasif"}
@@ -174,11 +164,13 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
             </div>
           </div>
 
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="ghost" onClick={onClose} className="rounded-xl">İptal</Button>
-            <Button type="submit" disabled={isLoading} className="rounded-xl px-8 bg-primary shadow-lg shadow-primary/20">
-              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEdit ? 'Değişiklikleri Kaydet' : 'Firmayı Oluştur'}
+          <DialogFooter className="pt-2">
+            <Button 
+              type="submit" 
+              disabled={isLoading} 
+              className="w-full h-12 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-100 transition-all"
+            >
+              {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (isEdit ? 'Güncelle' : 'Oluştur')}
             </Button>
           </DialogFooter>
         </form>

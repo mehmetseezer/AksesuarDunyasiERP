@@ -11,7 +11,7 @@ import {
   Loader2,
   AlertCircle,
   CheckCircle2,
-  Shield,
+  ShieldCheck,
   UserCheck,
   UserX,
   Settings,
@@ -266,7 +266,7 @@ export default function EmployeesPage() {
           { label: 'Toplam Personel', value: empMeta.total, icon: Briefcase },
           { label: 'Aktif', value: employees.filter((e) => e.status === 'ACTIVE').length, icon: UserCheck },
           { label: 'Askıda', value: employees.filter((e) => e.status === 'SUSPENDED').length, icon: UserX },
-          { label: 'Komisyon Kuralı', value: rulesM.total, icon: Settings },
+          { label: 'Komisyon Kuralı', value: rulesM.total, icon: ShieldCheck },
         ].map((s) => (
           <Card key={s.label} className="border-border/60">
             <CardContent className="p-4 flex items-center gap-3">

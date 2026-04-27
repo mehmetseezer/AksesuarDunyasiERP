@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield, Loader2, Lock } from 'lucide-react';
+import { ShieldCheck, Loader2, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -98,7 +98,7 @@ export default function SuperAdminLoginPage() {
                   <Loader2 className="h-6 w-6 animate-spin" />
                 ) : (
                   <span className="flex items-center gap-2">
-                    Sisteme Güvenli Giriş <Shield className="h-4 w-4" />
+                    Sisteme Güvenli Giriş <ShieldCheck className="h-4 w-4" />
                   </span>
                 )}
               </Button>

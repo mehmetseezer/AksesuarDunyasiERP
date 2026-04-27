@@ -5,7 +5,7 @@ import { Inter } from 'next/font/google';
 import '../globals.css';
 import { Toaster } from 'sonner';
 import { SuperAdminSidebar } from '@/components/layout/SuperAdminSidebar';
-import { Shield } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';

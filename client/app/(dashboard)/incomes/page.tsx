@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   TrendingUp,
   Plus,
@@ -70,9 +70,12 @@ export default function IncomesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Income | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Pagination hook
-  const filters: Record<string, string> = {};
-  if (categoryFilter !== 'all') filters.category = categoryFilter;
+  // Pagination hook - Parametreleri stabilize et
+  const filters = useMemo(() => {
+    const f: Record<string, string> = {};
+    if (categoryFilter !== 'all') f.category = categoryFilter;
+    return f;
+  }, [categoryFilter]);
 
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } =
     usePagination<Income>('/incomes', filters, { initialLimit: 15 });

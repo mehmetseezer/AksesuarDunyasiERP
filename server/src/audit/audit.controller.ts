@@ -11,12 +11,12 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { AuditService } from './audit.service';
-import { PaginationDto } from '../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CompanyId } from '../auth/decorators/company.decorator';
 import { Role, AuditAction } from '@prisma/client';
+import { AuditQueryDto } from './dto/audit-query.dto';
 
 @ApiTags('audit')
 @ApiBearerAuth('JWT-auth')
@@ -33,9 +33,8 @@ export class AuditController {
   @ApiQuery({ name: 'action', required: false, enum: AuditAction })
   findAll(
     @CompanyId() companyId: number,
-    @Query() pagination: PaginationDto,
-    @Query('action') action?: AuditAction,
+    @Query() query: AuditQueryDto,
   ) {
-    return this.auditService.findAll(companyId, pagination, action);
+    return this.auditService.findAll(companyId, query, query.action);
   }
 }

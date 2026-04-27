@@ -16,7 +16,7 @@ import {
   Loader2,
   X,
   ChevronRight,
-  Building2,
+  Truck,
   Plus,
   Smartphone,
   Edit2,
@@ -136,7 +136,7 @@ export default function TransactionsPage() {
           <TabsTrigger value="sales" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><ShoppingCart className="h-3.5 w-3.5" />Satışlar</TabsTrigger>
           <TabsTrigger value="purchases" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><ShoppingBag className="h-3.5 w-3.5" />Alımlar</TabsTrigger>
           <TabsTrigger value="returns" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><RotateCcw className="h-3.5 w-3.5" />İadeler</TabsTrigger>
-          <TabsTrigger value="supplier-returns" className="gap-1.5 whitespace-nowrap min-w-[160px] md:min-w-0"><Building2 className="h-3.5 w-3.5" />Tedarikçi İadeleri</TabsTrigger>
+          <TabsTrigger value="supplier-returns" className="gap-1.5 whitespace-nowrap min-w-[160px] md:min-w-0"><Truck className="h-3.5 w-3.5" />Tedarikçi İadeleri</TabsTrigger>
           <TabsTrigger value="trades" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><ArrowRightLeft className="h-3.5 w-3.5" />Takaslar</TabsTrigger>
         </TabsList>
 
@@ -1047,7 +1047,7 @@ function SupplierReturnsTab() {
       render: (row) => (
         <div className="flex items-center gap-2">
           <div className="h-7 w-7 rounded-lg bg-indigo-500/10 flex items-center justify-center">
-            <Building2 className="h-3.5 w-3.5 text-indigo-500" />
+            <Truck className="h-3.5 w-3.5 text-indigo-500" />
           </div>
           <span className="text-sm font-semibold">{row.supplier?.name ?? '—'}</span>
         </div>

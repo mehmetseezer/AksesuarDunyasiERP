@@ -19,7 +19,7 @@ import {
   Users,
   Wallet,
   AlertTriangle,
-  Building2,
+  Truck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -106,7 +106,7 @@ export default function DashboardPage() {
       label: 'Kasa Bakiyesi',
       value: isLoadingSummary ? '...' : fmt(summary?.cashBalance ?? 0),
       sub: null,
-      icon: DollarSign,
+      icon: Wallet,
       color: 'text-warning',
       bg: 'bg-warning/8',
       trend: null,
@@ -115,7 +115,7 @@ export default function DashboardPage() {
       label: 'Müşteri Alacağı',
       value: isLoadingSummary ? '...' : fmt(summary?.totalReceivable ?? 0),
       sub: summary?.totalPayable ? `Tedarikçi borcu: ${fmt(summary.totalPayable)}` : null,
-      icon: Wallet,
+      icon: Users,
       color: Number(summary?.totalReceivable) > 0 ? 'text-destructive' : 'text-muted-foreground',
       bg: 'bg-muted/60',
       trend: null,
@@ -127,7 +127,7 @@ export default function DashboardPage() {
     { href: '/pos', label: 'POS — Alım/Takas', icon: ArrowRightLeft, color: 'text-success' },
     { href: '/customers', label: 'Yeni Müşteri', icon: Users, color: 'text-warning' },
     { href: '/transactions', label: 'İade Oluştur', icon: RotateCcw, color: 'text-destructive' },
-    { href: '/suppliers', label: 'Tedarikçiler', icon: Building2, color: 'text-primary' },
+    { href: '/suppliers', label: 'Tedarikçiler', icon: Truck, color: 'text-primary' },
     { href: '/devices', label: 'Stok Yönetimi', icon: Smartphone, color: 'text-muted-foreground' },
   ];
 
@@ -171,7 +171,7 @@ export default function DashboardPage() {
           )}
           {Number(summary.totalPayable) > 0 && (
             <Link href="/suppliers" className="flex items-center gap-2 rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10">
-              <Building2 className="h-3.5 w-3.5 shrink-0" />
+              <Truck className="h-3.5 w-3.5 shrink-0" />
               Tedarikçi borcu: {fmt(summary.totalPayable)}
               <ArrowRight className="h-3 w-3 ml-1" />
             </Link>
@@ -233,7 +233,7 @@ export default function DashboardPage() {
                 <p className="text-[10px] font-bold uppercase text-success/70">Tedarikçi İadeleri</p>
                 <p className="text-lg font-bold text-success">{fmt(summary.today.supplierReturnsTotal)}</p>
               </div>
-              <Building2 className="h-5 w-5 text-success/40" />
+              <Truck className="h-5 w-5 text-success/40" />
             </CardContent>
           </Card>
         </section>

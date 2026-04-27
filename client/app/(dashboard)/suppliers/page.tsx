@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import {
-  Building2,
+  Truck,
   Plus,
   Search,
   Phone,
@@ -94,7 +94,7 @@ export default function SuppliersPage() {
       header: 'Tedarikçi',
       render: (row) => (
         <Link href={`/suppliers/${row.id}`} className="font-semibold text-foreground hover:text-primary transition-colors flex items-center gap-1.5">
-          <Building2 className="h-3.5 w-3.5 text-primary shrink-0" />
+          <Truck className="h-3.5 w-3.5 text-primary shrink-0" />
           {row.name}
         </Link>
       ),
@@ -144,7 +144,10 @@ export default function SuppliersPage() {
       {/* Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Tedarikçiler</h1>
+          <h1 className="page-title flex items-center gap-2">
+            <Truck className="h-6 w-6 text-primary" />
+            Tedarikçiler
+          </h1>
           <p className="page-description">Tedarikçi firmalar ve borç durumu</p>
         </div>
         {canEdit && (
@@ -186,7 +189,7 @@ export default function SuppliersPage() {
                 </p>
               </div>
               <div className="bg-success/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
-                <Building2 className="h-5 w-5 text-success" />
+                <Truck className="h-5 w-5 text-success" />
               </div>
             </div>
             <p className="text-[10px] text-muted-foreground mt-2 font-medium">Eksi borçların toplamı (Alacaklarımız)</p>
@@ -227,7 +230,7 @@ export default function SuppliersPage() {
         data={filtered}
         isLoading={isLoading}
         emptyText="Tedarikçi bulunamadı"
-        emptyIcon={<Building2 className="h-8 w-8 text-muted-foreground/40" />}
+        emptyIcon={<Truck className="h-8 w-8 text-muted-foreground/40" />}
         rowKey={(r) => r.id}
         tableId="suppliers"
       />

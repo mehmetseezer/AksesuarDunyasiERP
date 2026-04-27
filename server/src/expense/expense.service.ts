@@ -71,16 +71,20 @@ export class ExpenseService {
   async findAll(
     companyId: number,
     pagination: PaginationDto,
+    category?: string,
   ): Promise<PaginatedResult<any>> {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
+    const where = {
+      company_id: companyId,
+      deleted_at: null,
+      ...(category && { category }),
+    };
+
     const [data, total] = await Promise.all([
       this.prisma.expense.findMany({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
+        where,
         orderBy: { created_at: 'desc' },
         skip,
         take: limit,
@@ -88,12 +92,7 @@ export class ExpenseService {
           employee: { select: { name: true, id: true } },
         },
       }),
-      this.prisma.expense.count({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
-      }),
+      this.prisma.expense.count({ where }),
     ]);
 
     return {
@@ -150,7 +149,7 @@ export class ExpenseService {
     });
   }
 
-  async remove(companyId: number, id: number) {
+  async remove(companyId: number, id: number, employeeId: number) {
     const expense = await this.prisma.expense.findFirst({
       where: {
         id,
@@ -163,9 +162,50 @@ export class ExpenseService {
       throw new NotFoundException('Gider kaydı bulunamadı');
     }
 
-    return this.prisma.expense.update({
-      where: { id },
-      data: { deleted_at: new Date() },
+    const cashRegister = await this.prisma.cashRegister.findUnique({
+      where: { company_id: companyId },
+    });
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Soft delete expense
+      const updatedExpense = await tx.expense.update({
+        where: { id },
+        data: { deleted_at: new Date() },
+      });
+
+      if (cashRegister) {
+        // 2. Increment balance (reversing the expense)
+        await tx.cashRegister.update({
+          where: { id: cashRegister.id },
+          data: { balance: { increment: expense.amount } },
+        });
+
+        // 3. Create reversal transaction
+        await tx.cashTransaction.create({
+          data: {
+            company_id: companyId,
+            cash_register_id: cashRegister.id,
+            type: CashTransactionType.OTHER_INCOME,
+            amount: expense.amount,
+            reference_id: expense.id,
+            description: `Gider İptali (Silindi): ${expense.title}`,
+          },
+        });
+
+        // 4. Audit Log
+        await tx.auditLog.create({
+          data: {
+            company_id: companyId,
+            employee_id: employeeId,
+            action: AuditAction.EXPENSE_DELETE,
+            entity: 'Expense',
+            entity_id: expense.id,
+            old_value: { title: expense.title, amount: expense.amount },
+          },
+        });
+      }
+
+      return updatedExpense;
     });
   }
 }

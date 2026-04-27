@@ -17,7 +17,7 @@ export class ReportService {
 
     const where: Prisma.SaleWhereInput = { company_id: companyId };
     const purchaseWhere: Prisma.PurchaseWhereInput = { company_id: companyId };
-    const expenseWhere: Prisma.ExpenseWhereInput = { company_id: companyId };
+    const expenseWhere: Prisma.ExpenseWhereInput = { company_id: companyId, deleted_at: null };
 
     if (startDate || endDate) {
       const dateFilter: any = {};
@@ -68,7 +68,7 @@ export class ReportService {
         _sum: { amount: true },
       }),
       this.prisma.income.aggregate({
-        where: { company_id: companyId, created_at: where.created_at as any },
+        where: { company_id: companyId, created_at: where.created_at as any, deleted_at: null },
         _sum: { amount: true },
       }),
       this.prisma.cashRegister.findUnique({
@@ -236,12 +236,12 @@ export class ReportService {
         orderBy: { created_at: 'desc' },
       }),
       this.prisma.expense.findMany({
-        where,
+        where: { ...where, deleted_at: null },
         include: { employee: { select: { name: true } } },
         orderBy: { created_at: 'desc' },
       }),
       this.prisma.income.findMany({
-        where,
+        where: { ...where, deleted_at: null },
         include: { employee: { select: { name: true } } },
         orderBy: { created_at: 'desc' },
       }),

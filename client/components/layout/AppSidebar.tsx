@@ -12,13 +12,16 @@ import {
   LogOut,
   MonitorPlay,
   Settings,
-  Shield,
+  ShieldCheck,
   Smartphone,
   Users,
   ChevronLeft,
   ChevronRight,
   User2,
-  Receipt,
+  TrendingUp,
+  TrendingDown,
+  Truck,
+  UserCog,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRole, Role } from '@/hooks/useRole';
@@ -52,22 +55,22 @@ const navGroups: NavGroup[] = [
       { title: 'Cihazlar & Stok', url: '/devices', icon: Smartphone, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
       { title: 'İşlemler', url: '/transactions', icon: ArrowRightLeft, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
       { title: 'Müşteriler', url: '/customers', icon: Users, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
-      { title: 'Tedarikçiler', url: '/suppliers', icon: Building2, allowedRoles: ['ADMIN', 'MANAGER'] },
+      { title: 'Tedarikçiler', url: '/suppliers', icon: Truck, allowedRoles: ['ADMIN', 'MANAGER'] },
     ],
   },
   {
     label: 'Finans',
     items: [
-      { title: 'Gelirler', url: '/incomes', icon: ArrowRightLeft, allowedRoles: ['ADMIN', 'MANAGER'] },
-      { title: 'Giderler', url: '/expenses', icon: Receipt, allowedRoles: ['ADMIN', 'MANAGER'] },
+      { title: 'Gelirler', url: '/incomes', icon: TrendingUp, allowedRoles: ['ADMIN', 'MANAGER'] },
+      { title: 'Giderler', url: '/expenses', icon: TrendingDown, allowedRoles: ['ADMIN', 'MANAGER'] },
     ],
   },
   {
     label: 'Yönetim',
     items: [
       { title: 'Raporlar', url: '/reports', icon: BarChart3, allowedRoles: ['ADMIN', 'MANAGER'] },
-      { title: 'Çalışanlar', url: '/employees', icon: Briefcase, allowedRoles: ['ADMIN', 'MANAGER'] },
-      { title: 'Denetim Günlüğü', url: '/audit', icon: Shield, allowedRoles: ['ADMIN'] },
+      { title: 'Çalışanlar', url: '/employees', icon: UserCog, allowedRoles: ['ADMIN', 'MANAGER'] },
+      { title: 'Denetim Günlüğü', url: '/audit', icon: ShieldCheck, allowedRoles: ['ADMIN'] },
       { title: 'Ayarlar', url: '/settings', icon: Settings, allowedRoles: ['ADMIN'] },
     ],
   },
