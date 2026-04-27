@@ -7,6 +7,7 @@ import {
   UseGuards,
   ParseIntPipe,
   Query,
+  Patch,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -65,5 +66,16 @@ export class TradeController {
     @Param('id', ParseIntPipe) id: number,
   ) {
     return this.tradeService.findOne(companyId, id);
+  }
+
+  @Patch(':id/cancel')
+  @ApiOperation({ summary: 'Takas işlemini iptal et' })
+  @ApiResponse({ status: 200, description: 'Takas başarıyla iptal edildi' })
+  cancel(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() currentUser: any,
+  ) {
+    return this.tradeService.cancel(companyId, id, currentUser.id);
   }
 }

@@ -48,7 +48,8 @@ import { useRole } from '@/hooks/useRole';
 import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
 
 function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+  const val = Number(n);
+  return `₺${(isNaN(val) ? 0 : val).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
 }
 
 function dateStr(d: string) {
@@ -81,11 +82,13 @@ function TransactionStatusBadge({ status }: { status: string }) {
     COMPLETED: 'badge-emerald',
     RETURNED: 'badge-rose',
     PARTIALLY_RETURNED: 'badge-amber',
+    CANCELLED: 'bg-slate-500/10 text-slate-500 border-slate-500/20 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border',
   };
   const lbl: Record<string, string> = {
     COMPLETED: 'Tamamlandı',
     RETURNED: 'İade Edildi',
     PARTIALLY_RETURNED: 'Kısmi İade',
+    CANCELLED: 'İptal Edildi',
   };
   return <span className={cls[status] ?? 'badge-slate'}>{lbl[status] ?? status}</span>;
 }
@@ -367,6 +370,21 @@ function PurchaseDetailModal({
     }
   };
 
+  const handleCancel = async () => {
+    if (!confirm('Bu alımı iptal etmek istediğinize emin misiniz? Tüm stok ve finansal etkiler geri alınacaktır.')) return;
+    setIsUpdating(true);
+    setError(null);
+    try {
+      await api.patch(`/purchases/${purchase.id}/cancel`);
+      onUpdate?.();
+      onClose();
+    } catch (e: any) {
+      setError(e?.response?.data?.message || 'İptal işlemi başarısız');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-lg">
@@ -445,7 +463,7 @@ function PurchaseDetailModal({
               ) : (
                 <div className="flex items-center gap-2 group">
                   <span className="font-bold text-emerald-600 text-lg">{fmt(purchase.paid_amount)}</span>
-                  {(isAdmin || isManager) && purchase.status !== 'RETURNED' && (
+                  {(isAdmin || isManager) && purchase.status !== 'RETURNED' && purchase.status !== 'CANCELLED' && (
                     <Button 
                       size="icon" 
                       variant="ghost" 
@@ -459,15 +477,21 @@ function PurchaseDetailModal({
               )}
             </div>
 
-            {Number(purchase.total_amount) > Number(purchase.paid_amount) && (
+            {Number(purchase.total_amount) > Number(isEditingPayment ? (newPaidAmount || 0) : purchase.paid_amount) && (
               <div className="flex justify-between items-center pt-2 border-t border-emerald-500/20 italic">
                 <span className="text-rose-600 font-bold">Kalan Borç</span>
-                <span className="text-rose-600 font-black">{fmt(Number(purchase.total_amount) - Number(purchase.paid_amount))}</span>
+                <span className="text-rose-600 font-black">{fmt(Number(purchase.total_amount) - Number(isEditingPayment ? (newPaidAmount || 0) : purchase.paid_amount))}</span>
               </div>
             )}
 
             {error && <p className="text-[10px] text-destructive font-bold text-right animate-pulse">{error}</p>}
           </div>
+
+          {(isAdmin || isManager) && purchase.status !== 'CANCELLED' && (
+            <Button variant="destructive" className="w-full mt-2 gap-2" onClick={handleCancel} disabled={isUpdating}>
+              {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} Alımı İptal Et
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>

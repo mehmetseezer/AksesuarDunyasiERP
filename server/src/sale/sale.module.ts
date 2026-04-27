@@ -4,6 +4,7 @@ import { SaleService } from './sale.service';
 
 @Module({
   controllers: [SaleController],
-  providers: [SaleService]
+  providers: [SaleService],
+  exports: [SaleService],
 })
 export class SaleModule {}

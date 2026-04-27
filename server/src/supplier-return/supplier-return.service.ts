@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto';
-import { MovementType, DeviceStatus, CashTransactionType } from '@prisma/client';
+import { MovementType, DeviceStatus, CashTransactionType, TransactionStatus } from '@prisma/client';
 
 @Injectable()
 export class SupplierReturnService {
@@ -215,5 +215,128 @@ export class SupplierReturnService {
     });
     if (!res) throw new NotFoundException('İade kaydı bulunamadı');
     return res;
+  }
+
+  async cancel(companyId: number, id: number, employeeId: number) {
+    const supplierReturn = await this.prisma.supplierReturn.findFirst({
+      where: { id, company_id: companyId },
+      include: {
+        items: true,
+        supplier: true,
+      },
+    });
+
+    if (!supplierReturn) throw new NotFoundException('İade bulunamadı');
+    if ((supplierReturn as any).status === TransactionStatus.CANCELLED) throw new BadRequestException('Bu iade zaten iptal edilmiş');
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Stokları ve PurchaseItem'ları Geri Al
+      for (const item of supplierReturn.items) {
+        if (item.purchase_item_id) {
+          const pi = await tx.purchaseItem.findUnique({ where: { id: item.purchase_item_id } });
+          if (pi) {
+            const newReturnedQty = Number((pi as any).returned_quantity) - item.quantity;
+            const status = newReturnedQty === 0 ? 'NORMAL' : 'PARTIALLY_RETURNED';
+            await tx.purchaseItem.update({
+              where: { id: item.purchase_item_id },
+              data: {
+                returned_quantity: newReturnedQty,
+                status: status,
+              } as any
+            });
+          }
+        }
+
+        if (item.bulk_product_id) {
+          await tx.bulkProduct.update({
+            where: { id: item.bulk_product_id },
+            data: { quantity: { increment: item.quantity } },
+          });
+          await tx.stockMovement.create({
+            data: {
+              company_id: companyId,
+              bulk_product_id: item.bulk_product_id,
+              type: MovementType.IN,
+              quantity: item.quantity,
+              reason: `Tedarikçi İade İptali #${supplierReturn.id}`,
+            },
+          });
+        } else if (item.single_device_id) {
+          await tx.singleDevice.update({
+            where: { id: item.single_device_id },
+            data: { status: DeviceStatus.IN_STOCK },
+          });
+          await tx.stockMovement.create({
+            data: {
+              company_id: companyId,
+              single_device_id: item.single_device_id,
+              type: MovementType.IN,
+              quantity: 1,
+              reason: `Tedarikçi İade İptali #${supplierReturn.id}`,
+            },
+          });
+        }
+      }
+
+      // 2. Borç Düzeltmesini Geri Al
+      const debtAdjustment = Number(supplierReturn.total_amount) - Number(supplierReturn.received_amount);
+      if (debtAdjustment > 0) {
+        await tx.supplier.update({
+          where: { id: supplierReturn.supplier_id },
+          data: { total_debt: { increment: debtAdjustment } },
+        });
+      }
+
+      // 3. Kasa ve Nakit İşlemlerini Geri Al
+      if (Number(supplierReturn.received_amount) > 0) {
+        const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+        if (cashRegister) {
+          await tx.cashRegister.update({
+            where: { id: cashRegister.id },
+            data: { balance: { decrement: supplierReturn.received_amount } },
+          });
+
+          await tx.cashTransaction.create({
+            data: {
+              company_id: companyId,
+              cash_register_id: cashRegister.id,
+              type: CashTransactionType.REFUND_OUT,
+              amount: supplierReturn.received_amount,
+              reference_id: supplierReturn.id,
+              description: `Tedarikçi İade İptali #${supplierReturn.id} (Geri Ödeme)`,
+            },
+          });
+        }
+
+        // Gelir kaydını sil
+        await tx.income.deleteMany({
+          where: {
+            company_id: companyId,
+            title: `Tedarikçi İadesi #${supplierReturn.id}`,
+          },
+        });
+      }
+
+      // 4. Alım Durumunu Güncelle
+      if (supplierReturn.purchase_id) {
+        const allItems = await tx.purchaseItem.findMany({ where: { purchase_id: supplierReturn.purchase_id } });
+        const allReturned = allItems.every(i => (i as any).status === 'RETURNED');
+        const anyReturned = allItems.some(i => (i as any).status === 'RETURNED' || (i as any).status === 'PARTIALLY_RETURNED');
+        const purchaseStatus = allReturned ? 'RETURNED' : (anyReturned ? 'PARTIALLY_RETURNED' : 'COMPLETED');
+        
+        await tx.purchase.update({
+          where: { id: supplierReturn.purchase_id },
+          data: { status: purchaseStatus } as any
+        });
+      }
+
+      // 5. İade Durumunu Güncelle
+      const updatedReturn = await tx.supplierReturn.update({
+        where: { id },
+        data: { status: TransactionStatus.CANCELLED },
+      });
+
+      return updatedReturn;
+    });
   }
 }

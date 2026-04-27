@@ -7,6 +7,7 @@ import {
   UseGuards,
   ParseIntPipe,
   Query,
+  Patch,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -75,4 +76,16 @@ export class SaleController {
   ) {
     return this.saleService.updatePayment(companyId, id, paidAmount, user.id);
   }
-}
+
+  @Patch(':id/cancel')
+  @ApiOperation({ summary: 'Satışı iptal et' })
+  @ApiResponse({ status: 200, description: 'Satış başarıyla iptal edildi' })
+  @ApiResponse({ status: 400, description: 'Satış iptal edilemez' })
+  cancel(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: any,
+  ) {
+    return this.saleService.cancel(companyId, id, user.id);
+  }
+}

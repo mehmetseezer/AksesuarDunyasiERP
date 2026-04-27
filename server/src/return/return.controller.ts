@@ -7,6 +7,7 @@ import {
   UseGuards,
   ParseIntPipe,
   Query,
+  Patch,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -66,5 +67,16 @@ export class ReturnController {
     @Param('id', ParseIntPipe) id: number,
   ) {
     return this.returnService.findOne(companyId, id);
+  }
+
+  @Patch(':id/cancel')
+  @ApiOperation({ summary: 'İadeyi iptal et' })
+  @ApiResponse({ status: 200, description: 'İade başarıyla iptal edildi' })
+  cancel(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() currentUser: any,
+  ) {
+    return this.returnService.cancel(companyId, id, currentUser.id);
   }
 }

@@ -94,7 +94,7 @@ export interface Supplier {
 }
 
 export type ItemStatus = 'NORMAL' | 'RETURNED' | 'PARTIALLY_RETURNED';
-export type TransactionStatus = 'COMPLETED' | 'RETURNED' | 'PARTIALLY_RETURNED';
+export type TransactionStatus = 'COMPLETED' | 'RETURNED' | 'PARTIALLY_RETURNED' | 'CANCELLED';
 
 // ==================== TİCARİ HAREKETLER ====================
 export interface SaleItem {
@@ -196,7 +196,7 @@ export interface Return {
   refund_amount: string;
   reason: string | null;
   created_at: string;
-  updated_at: string;
+  status: TransactionStatus;
   customer?: { name: string; phone?: string } | null;
   employee?: { name: string } | null;
   sale?: { id: number; trade_id: string | null } | null;
@@ -216,6 +216,7 @@ export interface Trade {
   paid_amount: string;
   trade_id: string | null;
   description: string | null;
+  status: TransactionStatus;
   created_at: string;
   updated_at: string;
   customer?: { name: string; phone?: string } | null;
@@ -318,6 +319,7 @@ export interface SupplierReturn {
   total_amount: string;
   received_amount: string;
   reason: string | null;
+  status: TransactionStatus;
   created_at: string;
   updated_at: string;
   supplier?: { name: string } | null;

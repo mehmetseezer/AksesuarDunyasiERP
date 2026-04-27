@@ -4,6 +4,7 @@ import { PurchaseController } from './purchase.controller';
 
 @Module({
   providers: [PurchaseService],
-  controllers: [PurchaseController]
+  controllers: [PurchaseController],
+  exports: [PurchaseService],
 })
 export class PurchaseModule {}

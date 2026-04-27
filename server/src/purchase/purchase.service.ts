@@ -7,7 +7,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { PurchaseQueryDto } from './dto/purchase-query.dto';
 import { PaginatedResult } from '../common/interfaces/pagination.interface';
-import { DeviceStatus, MovementType, CashTransactionType, ItemStatus, AuditAction } from '@prisma/client';
+import {
+  DeviceStatus,
+  MovementType,
+  CashTransactionType,
+  ItemStatus,
+  AuditAction,
+  TransactionStatus,
+} from '@prisma/client';
 
 @Injectable()
 export class PurchaseService {
@@ -51,19 +58,71 @@ export class PurchaseService {
             });
             bulkProductId = bulk.id;
           } else {
-            // Tekil Cihaz Oluştur
-            const device = await tx.singleDevice.create({
-              data: {
-                company_id: companyId,
-                name: item.name || `${item.brand || ''} ${item.model || ''}`.trim() || 'Bilinmiyor',
-                imei: item.imei || item.single_device_imei || `TEMP-${Date.now()}`,
-                device_condition: item.condition || item.device_condition || 'USED',
-                purchase_price: item.unit_cost,
-                battery_health: item.battery_health,
-                condition_note: item.condition_note,
-                status: DeviceStatus.IN_STOCK,
-              },
-            });
+            const imei = item.imei || item.single_device_imei;
+            let device;
+
+            if (imei) {
+              const existingDevice = await tx.singleDevice.findUnique({
+                where: {
+                  company_id_imei: {
+                    company_id: companyId,
+                    imei: imei,
+                  },
+                },
+              });
+
+              if (existingDevice) {
+                if (existingDevice.status !== DeviceStatus.SOLD) {
+                  throw new BadRequestException(
+                    `Sistemde zaten bu IMEI'li (${imei}) cihaz var (Mevcut Durum: ${existingDevice.status})`,
+                  );
+                }
+
+                // Cihaz daha önce satılmış, geri alınıyor
+                const lastExit = await tx.stockMovement.findFirst({
+                  where: {
+                    single_device_id: existingDevice.id,
+                    type: MovementType.OUT,
+                  },
+                  orderBy: { created_at: 'desc' },
+                });
+
+                const lastExitInfo = lastExit
+                  ? ` (Daha önce sistemde vardı. Son çıkış: ${new Date(lastExit.created_at).toLocaleDateString('tr-TR')} - ${lastExit.reason})`
+                  : ' (Daha önce sistemde vardı)';
+
+                device = await tx.singleDevice.update({
+                  where: { id: existingDevice.id },
+                  data: {
+                    name: item.name || existingDevice.name,
+                    device_condition: item.condition || item.device_condition || 'USED',
+                    purchase_price: item.unit_cost,
+                    battery_health: item.battery_health,
+                    condition_note: item.condition_note,
+                    status: DeviceStatus.IN_STOCK,
+                    deleted_at: null,
+                  },
+                });
+                
+                // Stok hareketi için ek bilgi saklayalım
+                (tx as any)._currentDeviceLastExitInfo = lastExitInfo;
+              }
+            }
+
+            if (!device) {
+              device = await tx.singleDevice.create({
+                data: {
+                  company_id: companyId,
+                  name: item.name || `${item.brand || ''} ${item.model || ''}`.trim() || 'Bilinmiyor',
+                  imei: imei || `TEMP-${Date.now()}`,
+                  device_condition: item.condition || item.device_condition || 'USED',
+                  purchase_price: item.unit_cost,
+                  battery_health: item.battery_health,
+                  condition_note: item.condition_note,
+                  status: DeviceStatus.IN_STOCK,
+                },
+              });
+            }
             singleDeviceId = device.id;
           }
         }
@@ -122,9 +181,11 @@ export class PurchaseService {
               single_device_id: singleDeviceId,
               type: MovementType.IN,
               quantity: 1,
-              reason: `Alım #${purchase.id}: ${sourceName} üzerinden alındı`,
+              reason: `Alım #${purchase.id}: ${sourceName} üzerinden alındı${(tx as any)._currentDeviceLastExitInfo || ''}`,
             },
           });
+          // Temizle
+          (tx as any)._currentDeviceLastExitInfo = '';
         }
       }
 
@@ -330,6 +391,146 @@ export class PurchaseService {
           amount: diff,
           category: 'ALIM',
           description: `Alım #${id} için yapılan ödeme güncellemesi`,
+        },
+      });
+
+      return updatedPurchase;
+    });
+  }
+
+  async cancel(companyId: number, id: number, employeeId: number) {
+    const purchase = await this.prisma.purchase.findFirst({
+      where: { id, company_id: companyId },
+      include: {
+        items: true,
+        supplierReturns: {
+          where: { status: { not: TransactionStatus.CANCELLED } },
+        },
+      },
+    });
+
+    if (!purchase) throw new NotFoundException('Alım bulunamadı');
+    if (purchase.status === TransactionStatus.CANCELLED) throw new BadRequestException('Bu alım zaten iptal edilmiş');
+    if ((purchase as any).supplierReturns.length > 0) {
+      throw new BadRequestException('Bu alımın aktif tedarikçi iadeleri var. Önce iadeleri iptal etmelisiniz.');
+    }
+
+    // Stok kontrolü yapalım (Ürünler hala stokta mı?)
+    for (const item of purchase.items) {
+      if (item.bulk_product_id) {
+        const product = await this.prisma.bulkProduct.findUnique({ where: { id: item.bulk_product_id } });
+        if (product && product.quantity < item.quantity) {
+          throw new BadRequestException(`Ürün (${product.brand} ${product.model}) stokta yeterli değil. Satılmış olabilir.`);
+        }
+      } else if (item.single_device_id) {
+        const device = await this.prisma.singleDevice.findUnique({ where: { id: item.single_device_id } });
+        if (device && device.status !== DeviceStatus.IN_STOCK) {
+          throw new BadRequestException(`Cihaz (${device.name}) stokta değil (Durum: ${device.status}). Satılmış olabilir.`);
+        }
+      }
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Stokları Geri Al (Düşür)
+      for (const item of purchase.items) {
+        if (item.bulk_product_id) {
+          await tx.bulkProduct.update({
+            where: { id: item.bulk_product_id },
+            data: { quantity: { decrement: item.quantity } },
+          });
+
+          await tx.stockMovement.create({
+            data: {
+              company_id: companyId,
+              bulk_product_id: item.bulk_product_id,
+              type: MovementType.OUT,
+              quantity: item.quantity,
+              reason: `Alım İptali #${purchase.id}`,
+            },
+          });
+        } else if (item.single_device_id) {
+          await tx.singleDevice.update({
+            where: { id: item.single_device_id },
+            data: { deleted_at: new Date() },
+          });
+
+          await tx.stockMovement.create({
+            data: {
+              company_id: companyId,
+              single_device_id: item.single_device_id,
+              type: MovementType.OUT,
+              quantity: 1,
+              reason: `Alım İptali #${purchase.id}`,
+            },
+          });
+        }
+      }
+
+      // 2. Borç/Bakiye Geri Al
+      const debt = Number(purchase.total_amount) - Number(purchase.paid_amount);
+      if (purchase.supplier_id && debt !== 0) {
+        await tx.supplier.update({
+          where: { id: purchase.supplier_id },
+          data: { total_debt: { decrement: debt } },
+        });
+      } else if (purchase.customer_id) {
+        const balanceChange = Number(purchase.total_amount) - Number(purchase.paid_amount);
+        if (balanceChange !== 0) {
+          await tx.customer.update({
+            where: { id: purchase.customer_id },
+            data: { balance: { decrement: balanceChange } },
+          });
+        }
+      }
+
+      // 3. Kasa ve Nakit İşlemlerini Geri Al
+      if (Number(purchase.paid_amount) > 0) {
+        const cashRegister = await tx.cashRegister.findUnique({
+          where: { company_id: companyId },
+        });
+
+        if (cashRegister) {
+          await tx.cashRegister.update({
+            where: { id: cashRegister.id },
+            data: { balance: { increment: purchase.paid_amount } },
+          });
+
+          await tx.cashTransaction.create({
+            data: {
+              company_id: companyId,
+              cash_register_id: cashRegister.id,
+              type: CashTransactionType.SALE_INCOME,
+              amount: purchase.paid_amount,
+              reference_id: purchase.id,
+              description: `Alım İptali #${purchase.id} (Para İadesi)`,
+            },
+          });
+        }
+
+        await tx.expense.deleteMany({
+          where: {
+            company_id: companyId,
+            title: `Alım Gideri #${purchase.id}`,
+          },
+        });
+      }
+
+      // 4. Alım Durumunu Güncelle
+      const updatedPurchase = await tx.purchase.update({
+        where: { id },
+        data: { status: TransactionStatus.CANCELLED },
+      });
+
+      // 5. Audit Log
+      await tx.auditLog.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          action: AuditAction.STOCK_ADJUSTMENT,
+          entity: 'Purchase',
+          entity_id: purchase.id,
+          old_value: { status: purchase.status },
+          new_value: { status: 'CANCELLED' },
         },
       });
 

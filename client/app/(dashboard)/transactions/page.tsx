@@ -85,11 +85,13 @@ function TransactionStatusBadge({ status }: { status: string }) {
     COMPLETED: 'badge-emerald',
     RETURNED: 'badge-rose',
     PARTIALLY_RETURNED: 'badge-amber',
+    CANCELLED: 'bg-slate-500/10 text-slate-500 border-slate-500/20 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border',
   };
   const lbl: Record<string, string> = {
     COMPLETED: 'Tamamlandı',
     RETURNED: 'İade Edildi',
     PARTIALLY_RETURNED: 'Kısmi İade',
+    CANCELLED: 'İptal Edildi',
   };
   return <span className={cls[status] ?? 'badge-slate'}>{lbl[status] ?? status}</span>;
 }
@@ -359,6 +361,7 @@ function PurchasesTab() {
         <PurchaseDetailModal
           purchase={selected}
           onClose={() => setSelected(null)}
+          onUpdate={() => refetch()}
         />
       )}
 
@@ -427,7 +430,40 @@ function ReturnsTab() {
       header: 'Personel',
       render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
     },
+    {
+      key: 'status',
+      header: 'Durum',
+      render: (row) => <TransactionStatusBadge status={row.status} />,
+    },
+    {
+      key: 'actions',
+      header: '',
+      headerClassName: 'w-10',
+      render: (row) => (
+        (isAdmin || isManager) && row.status !== 'CANCELLED' && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0 text-destructive"
+            title="İptal Et"
+            onClick={async () => {
+              if (confirm('Bu iadeyi iptal etmek istediğinize emin misiniz?')) {
+                try {
+                  await api.patch(`/returns/${row.id}/cancel`);
+                  refetch();
+                } catch (e: any) {
+                  alert(e?.response?.data?.message || 'İptal başarısız');
+                }
+              }
+            }}
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        )
+      ),
+    },
   ];
+
 
   return (
     <div className="flex flex-col gap-4 mt-4">
@@ -460,7 +496,8 @@ function ReturnsTab() {
 
 // ═══ TRADES ═══════════════════════════════════════════════════
 function TradesTab() {
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<Trade>('/trades', {}, { initialLimit: 15 });
+  const { isAdmin, isManager } = useRole();
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit, refetch } = usePagination<Trade>('/trades', {}, { initialLimit: 15 });
 
   const columns: ColumnDef<Trade>[] = [
     {
@@ -510,7 +547,40 @@ function TradesTab() {
       header: 'Personel',
       render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
     },
+    {
+      key: 'status',
+      header: 'Durum',
+      render: (row) => <TransactionStatusBadge status={row.status} />,
+    },
+    {
+      key: 'actions',
+      header: '',
+      headerClassName: 'w-10',
+      render: (row) => (
+        (isAdmin || isManager) && row.status !== 'CANCELLED' && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0 text-destructive"
+            title="İptal Et"
+            onClick={async () => {
+              if (confirm('Bu takası iptal etmek istediğinize emin misiniz?')) {
+                try {
+                  await api.patch(`/trades/${row.id}/cancel`);
+                  refetch();
+                } catch (e: any) {
+                  alert(e?.response?.data?.message || 'İptal başarısız');
+                }
+              }
+            }}
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        )
+      ),
+    },
   ];
+
 
   return (
     <div className="flex flex-col gap-4 mt-4">
@@ -557,9 +627,24 @@ function SaleDetailModal({
       });
       setIsEditingPayment(false);
       onUpdate?.();
-      onClose(); // Detay modalını kapatıp listeyi yenilemek daha güvenli
+      onClose();
     } catch (e: any) {
       setError(e?.response?.data?.message || 'Güncelleme başarısız');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    if (!confirm('Bu satışı iptal etmek istediğinize emin misiniz? Tüm stok ve finansal etkiler geri alınacaktır.')) return;
+    setIsUpdating(true);
+    setError(null);
+    try {
+      await api.patch(`/sales/${sale.id}/cancel`);
+      onUpdate?.();
+      onClose();
+    } catch (e: any) {
+      setError(e?.response?.data?.message || 'İptal işlemi başarısız');
     } finally {
       setIsUpdating(false);
     }
@@ -626,7 +711,7 @@ function SaleDetailModal({
               ) : (
                 <div className="flex items-center gap-2 group">
                   <span className="font-bold text-emerald-600 text-lg">{fmt(sale.paid_amount)}</span>
-                  {(isAdmin || isManager) && sale.status !== 'RETURNED' && (
+                  {(isAdmin || isManager) && sale.status !== 'RETURNED' && sale.status !== 'CANCELLED' && (
                     <Button 
                       size="icon" 
                       variant="ghost" 
@@ -650,11 +735,18 @@ function SaleDetailModal({
             {error && <p className="text-[10px] text-destructive font-bold text-right animate-pulse">{error}</p>}
           </div>
           
-          {canReturn && (
-            <Button variant="outline" className="w-full mt-2 border-dashed border-destructive/30 text-destructive/70 hover:text-destructive hover:bg-destructive/5 gap-2" onClick={() => onReturn(sale)}>
-              <RotateCcw className="h-4 w-4" /> Satışı İade Al
-            </Button>
-          )}
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            {canReturn && (
+              <Button variant="outline" className="border-dashed border-destructive/30 text-destructive/70 hover:text-destructive hover:bg-destructive/5 gap-2" onClick={() => onReturn(sale)}>
+                <RotateCcw className="h-4 w-4" /> İade Al
+              </Button>
+            )}
+            {(isAdmin || isManager) && sale.status !== 'CANCELLED' && (
+              <Button variant="destructive" className="gap-2" onClick={handleCancel} disabled={isUpdating}>
+                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} Satışı İptal Et
+              </Button>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -662,7 +754,26 @@ function SaleDetailModal({
 }
 
 // ─── Purchase Detail Modal ────────────────────────────────────
-function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClose: () => void }) {
+function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purchase; onClose: () => void; onUpdate?: () => void }) {
+  const { isAdmin, isManager } = useRole();
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleCancel = async () => {
+    if (!confirm('Bu alımı iptal etmek istediğinize emin misiniz? Tüm stok ve finansal etkiler geri alınacaktır.')) return;
+    setIsUpdating(true);
+    setError(null);
+    try {
+      await api.patch(`/purchases/${purchase.id}/cancel`);
+      onUpdate?.();
+      onClose();
+    } catch (e: any) {
+      setError(e?.response?.data?.message || 'İptal işlemi başarısız');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-lg">
@@ -674,11 +785,11 @@ function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClos
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div><p className="text-muted-foreground">Tarih</p><p className="font-medium">{dateStr(purchase.created_at)}</p></div>
-            <div><p className="text-muted-foreground">Kaynak</p><p className="font-medium">{purchase.supplier?.name ?? purchase.customer?.name ?? '—'}</p></div>
-            <div><p className="text-muted-foreground">Personel</p><p className="font-medium">{purchase.employee?.name ?? '—'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(purchase.created_at)}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Kaynak</p><p className="font-medium">{purchase.supplier?.name ?? purchase.customer?.name ?? '—'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Personel</p><p className="font-medium">{purchase.employee?.name ?? '—'}</p></div>
             <div>
-              <p className="text-muted-foreground">Tip</p>
+              <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tip</p>
               <p className="font-medium">
                 {purchase.supplier ? <span className="badge-indigo">Tedarikçi</span> : <span className="badge-amber">Müşteri</span>}
               </p>
@@ -686,31 +797,34 @@ function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClos
           </div>
 
           {(purchase.items?.length ?? 0) > 0 && (
-            <div className="rounded-xl border border-border/60 divide-y divide-border/40">
-              {purchase.items?.map((item: PurchaseItem, i: number) => (
-                <div key={i} className="flex flex-col p-3 text-sm">
-                  <div className="flex justify-between font-medium">
-                    <div className="flex items-center">
-                      <span>
-                        {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
-                        {item.quantity > 1 ? ` ×${item.quantity}` : ''}
-                      </span>
-                      <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+            <div className="space-y-1.5">
+              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
+              <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+                {purchase.items?.map((item: PurchaseItem, i: number) => (
+                  <div key={i} className="flex flex-col p-3 text-sm bg-background/50">
+                    <div className="flex justify-between font-medium">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">
+                          {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                          {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic ml-1">x{item.quantity}</span>}
+                        </span>
+                        <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+                      </div>
+                      <span className="font-bold">{fmt(Number(item.unit_cost) * item.quantity)}</span>
                     </div>
-                    <span>{fmt(Number(item.unit_cost) * item.quantity)}</span>
+                    {item.singleDevice && (
+                      <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
+                        <span>IMEI: {item.singleDevice.imei}</span>
+                      </div>
+                    )}
+                    {item.bulkProduct?.barcode && (
+                      <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
+                        <span>Barkod: {item.bulkProduct.barcode}</span>
+                      </div>
+                    )}
                   </div>
-                  {item.singleDevice && (
-                    <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
-                      <span>IMEI: {item.singleDevice.imei}</span>
-                    </div>
-                  )}
-                  {item.bulkProduct?.barcode && (
-                    <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
-                      <span>Barkod: {item.bulkProduct.barcode}</span>
-                    </div>
-                  )}
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
 
@@ -724,6 +838,15 @@ function PurchaseDetailModal({ purchase, onClose }: { purchase: Purchase; onClos
               </div>
             )}
           </div>
+
+          {(isAdmin || isManager) && purchase.status !== 'CANCELLED' && (
+            <div className="mt-2">
+              <Button variant="destructive" className="w-full gap-2" onClick={handleCancel} disabled={isUpdating}>
+                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} Alımı İptal Et
+              </Button>
+              {error && <p className="text-[10px] text-destructive font-bold text-right mt-1 animate-pulse">{error}</p>}
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -900,8 +1023,9 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
 
 // ═══ SUPPLIER RETURNS ══════════════════════════════════════════
 function SupplierReturnsTab() {
+  const { isAdmin, isManager } = useRole();
   const [selected, setSelected] = useState<SupplierReturn | null>(null);
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<SupplierReturn>('/supplier-return', {}, { initialLimit: 15 });
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit, refetch } = usePagination<SupplierReturn>('/supplier-return', {}, { initialLimit: 15 });
 
   const columns: ColumnDef<SupplierReturn>[] = [
     {
@@ -944,16 +1068,44 @@ function SupplierReturnsTab() {
       render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
     },
     {
+      key: 'status',
+      header: 'Durum',
+      render: (row) => <TransactionStatusBadge status={row.status} />,
+    },
+    {
       key: 'actions',
       header: '',
-      headerClassName: 'w-12',
+      headerClassName: 'w-20',
       render: (row) => (
-        <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setSelected(row)}>
-          <Eye className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" onClick={() => setSelected(row)}>
+            <Eye className="h-4 w-4" />
+          </Button>
+          {(row.status !== 'CANCELLED') && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 w-8 p-0 text-destructive"
+              title="İptal Et"
+              onClick={async () => {
+                if (confirm('Bu iadeyi iptal etmek istediğinize emin misiniz?')) {
+                  try {
+                    await api.patch(`/supplier-return/${row.id}/cancel`);
+                    refetch();
+                  } catch (e: any) {
+                    alert(e?.response?.data?.message || 'İptal başarısız');
+                  }
+                }
+              }}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
       ),
     },
   ];
+
 
   return (
     <div className="flex flex-col gap-4 mt-4">

@@ -81,7 +81,8 @@ interface TradeSaleItem {
 
 // ─── Helpers ─────────────────────────────────────────────────
 function fmt(n: string | number) {
-  return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+  const val = Number(n);
+  return `₺${(isNaN(val) ? 0 : val).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
 }
 
 // ─── Page ────────────────────────────────────────────────────

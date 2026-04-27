@@ -268,4 +268,138 @@ export class ReturnService {
     if (!returnRecord) throw new NotFoundException('İade bulunamadı');
     return returnRecord;
   }
+
+  async cancel(companyId: number, id: number, employeeId: number) {
+    const returnRecord = await this.prisma.return.findFirst({
+      where: { id, company_id: companyId },
+      include: {
+        items: true,
+        sale: {
+          include: { items: true },
+        },
+      },
+    });
+
+    if (!returnRecord) throw new NotFoundException('İade bulunamadı');
+    if ((returnRecord as any).status === TransactionStatus.CANCELLED) throw new BadRequestException('Bu iade zaten iptal edilmiş');
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. SaleItem ve Stok Güncelle
+      for (const item of returnRecord.items) {
+        const saleItem = returnRecord.sale.items.find(si => si.id === item.sale_item_id);
+        if (saleItem) {
+          const newReturnedQty = saleItem.returned_quantity - item.quantity;
+          const status = newReturnedQty === 0 ? ItemStatus.NORMAL : ItemStatus.PARTIALLY_RETURNED;
+          
+          await tx.saleItem.update({
+            where: { id: saleItem.id },
+            data: {
+              returned_quantity: newReturnedQty,
+              status: status,
+            },
+          });
+        }
+
+        // Stok Çıkışı (İade iptal edildiği için ürün tekrar "satılmış" sayılır)
+        if (item.bulk_product_id) {
+          await tx.bulkProduct.update({
+            where: { id: item.bulk_product_id },
+            data: { quantity: { decrement: item.quantity } },
+          });
+
+          await tx.stockMovement.create({
+            data: {
+              company_id: companyId,
+              bulk_product_id: item.bulk_product_id,
+              type: MovementType.OUT,
+              quantity: item.quantity,
+              reason: `İade İptali #${returnRecord.id} (Satış #${returnRecord.sale_id})`,
+            },
+          });
+        } else if (item.single_device_id) {
+          await tx.singleDevice.update({
+            where: { id: item.single_device_id },
+            data: { status: DeviceStatus.SOLD },
+          });
+
+          await tx.stockMovement.create({
+            data: {
+              company_id: companyId,
+              single_device_id: item.single_device_id,
+              type: MovementType.OUT,
+              quantity: 1,
+              reason: `İade İptali #${returnRecord.id} (Satış #${returnRecord.sale_id})`,
+            },
+          });
+        }
+      }
+
+      // 2. Satış Durumunu Yeniden Hesapla
+      const updatedSaleItems = await tx.saleItem.findMany({ where: { sale_id: returnRecord.sale_id } });
+      const allReturned = updatedSaleItems.every(i => i.status === ItemStatus.RETURNED);
+      const anyReturned = updatedSaleItems.some(i => i.status === ItemStatus.RETURNED || i.status === ItemStatus.PARTIALLY_RETURNED);
+      
+      await tx.sale.update({
+        where: { id: returnRecord.sale_id },
+        data: {
+          status: allReturned ? TransactionStatus.RETURNED : (anyReturned ? TransactionStatus.PARTIALLY_RETURNED : TransactionStatus.COMPLETED)
+        },
+      });
+
+      // 3. Kâr Düzeltmesini Geri Al
+      let itemsCost = 0;
+      for (const item of returnRecord.items) {
+        if (item.bulk_product_id) {
+          const product = await tx.bulkProduct.findUnique({ where: { id: item.bulk_product_id } });
+          if (product) itemsCost += Number(product.purchase_price) * item.quantity;
+        } else if (item.single_device_id) {
+          const device = await tx.singleDevice.findUnique({ where: { id: item.single_device_id } });
+          if (device) itemsCost += Number(device.purchase_price);
+        }
+      }
+      const profitAdjustment = itemsCost - Number(returnRecord.refund_amount);
+      await tx.sale.update({
+        where: { id: returnRecord.sale_id },
+        data: { profit: { decrement: profitAdjustment } }
+      });
+
+      // 4. Kasa ve Nakit İşlemlerini Geri Al
+      if (Number(returnRecord.refund_amount) > 0) {
+        const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+        if (cashRegister) {
+          await tx.cashRegister.update({
+            where: { id: cashRegister.id },
+            data: { balance: { increment: returnRecord.refund_amount } },
+          });
+
+          await tx.cashTransaction.create({
+            data: {
+              company_id: companyId,
+              cash_register_id: cashRegister.id,
+              type: CashTransactionType.SALE_INCOME,
+              amount: returnRecord.refund_amount,
+              reference_id: returnRecord.id,
+              description: `İade İptali #${returnRecord.id}`,
+            },
+          });
+        }
+
+        // Gider kaydını sil
+        await tx.expense.deleteMany({
+          where: {
+            company_id: companyId,
+            title: `Müşteri İade Ödemesi #${returnRecord.id}`,
+          },
+        });
+      }
+
+      // 5. İade Durumunu Güncelle
+      const updatedReturn = await tx.return.update({
+        where: { id },
+        data: { status: TransactionStatus.CANCELLED },
+      });
+
+      return updatedReturn;
+    });
+  }
 }

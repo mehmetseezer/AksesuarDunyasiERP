@@ -5,7 +5,13 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
-import { MovementType, DeviceStatus, CashTransactionType } from '@prisma/client';
+import {
+  MovementType,
+  DeviceStatus,
+  ItemStatus,
+  CashTransactionType,
+  TransactionStatus,
+} from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
@@ -65,23 +71,71 @@ export class TradeService {
               },
             },
           });
+          
+          let lastExitInfo = '';
           if (existing) {
-            throw new BadRequestException(`IMEI ${item.single_device_imei} zaten kayıtlı`);
+            if (existing.status !== DeviceStatus.SOLD) {
+              throw new BadRequestException(`IMEI ${item.single_device_imei} zaten kayıtlı (Durum: ${existing.status})`);
+            }
+            
+            // Daha önce satılmış bir cihaz geri alınıyor
+            const lastExit = await tx.stockMovement.findFirst({
+              where: { single_device_id: existing.id, type: MovementType.OUT },
+              orderBy: { created_at: 'desc' },
+            });
+            
+            lastExitInfo = lastExit 
+              ? ` (Daha önce vardı. Son çıkış: ${new Date(lastExit.created_at).toLocaleDateString('tr-TR')} - ${lastExit.reason})`
+              : ' (Daha önce vardı)';
+
+            const updated = await tx.singleDevice.update({
+              where: { id: existing.id },
+              data: {
+                status: DeviceStatus.IN_STOCK,
+                purchase_price: item.unit_cost,
+                name: item.name || existing.name,
+                condition_note: item.condition_note || existing.condition_note,
+              },
+            });
+            singleDeviceId = updated.id;
+          } else {
+            const newUsed = await tx.singleDevice.create({
+              data: {
+                company_id: companyId,
+                imei: item.single_device_imei,
+                name: item.name || 'İsimsiz Cihaz',
+                specs: item.specs,
+                device_condition: item.device_condition,
+                purchase_price: item.unit_cost,
+                status: DeviceStatus.IN_STOCK,
+                condition_note: item.condition_note,
+              } as any,
+            });
+            singleDeviceId = newUsed.id;
           }
 
-          const newUsed = await tx.singleDevice.create({
+          if (!singleDeviceId) {
+            throw new BadRequestException('Geçersiz ikinci el ürün bilgisi');
+          }
+
+          await tx.purchaseItem.create({
+            data: {
+              purchase_id: purchase.id,
+              single_device_id: singleDeviceId,
+              quantity: item.quantity,
+              unit_cost: item.unit_cost,
+            },
+          });
+
+          await tx.stockMovement.create({
             data: {
               company_id: companyId,
-              imei: item.single_device_imei,
-              name: item.name || 'İsimsiz Cihaz',
-              specs: item.specs,
-              device_condition: item.device_condition,
-              purchase_price: item.unit_cost,
-              status: DeviceStatus.IN_STOCK,
-              condition_note: item.condition_note,
-            } as any,
+              single_device_id: singleDeviceId,
+              type: MovementType.IN,
+              quantity: item.quantity,
+              reason: `Takas Alım #${purchase.id}${lastExitInfo}`,
+            },
           });
-          singleDeviceId = newUsed.id;
         } else if (singleDeviceId) {
           // Mevcut ürün ise durumunu ve fiyatlarını güncelle (takas bedeline göre)
           await tx.singleDevice.update({
@@ -92,29 +146,6 @@ export class TradeService {
             },
           });
         }
-
-        if (!singleDeviceId) {
-          throw new BadRequestException('Geçersiz ikinci el ürün bilgisi');
-        }
-
-        await tx.purchaseItem.create({
-          data: {
-            purchase_id: purchase.id,
-            single_device_id: singleDeviceId,
-            quantity: item.quantity,
-            unit_cost: item.unit_cost,
-          },
-        });
-
-        await tx.stockMovement.create({
-          data: {
-            company_id: companyId,
-            single_device_id: singleDeviceId,
-            type: MovementType.IN,
-            quantity: item.quantity,
-            reason: `Takas Alım #${purchase.id}`,
-          },
-        });
       }
 
       // ========== A2. GİDER KAYDI (TAKAS ALIM) ==========
@@ -441,4 +472,137 @@ export class TradeService {
     if (!trade) throw new Error('Takas kaydı bulunamadı');
     return trade;
   }
-}
+
+  async cancel(companyId: number, id: number, employeeId: number) {
+    const trade = await this.prisma.trade.findFirst({
+      where: { id, company_id: companyId },
+      include: {
+        sale: { include: { items: true } },
+        purchase: { include: { items: true } },
+      },
+    });
+
+    if (!trade) throw new NotFoundException('Takas bulunamadı');
+    if ((trade as any).status === TransactionStatus.CANCELLED) throw new BadRequestException('Bu takas zaten iptal edilmiş');
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Satış Tarafını İptal Et (Stokları geri al)
+      for (const item of trade.sale.items) {
+        if (item.bulk_product_id) {
+          await tx.bulkProduct.update({
+            where: { id: item.bulk_product_id },
+            data: { quantity: { increment: item.quantity } },
+          });
+        } else if (item.single_device_id) {
+          await tx.singleDevice.update({
+            where: { id: item.single_device_id },
+            data: { status: DeviceStatus.IN_STOCK },
+          });
+        }
+        await tx.stockMovement.create({
+          data: {
+            company_id: companyId,
+            bulk_product_id: item.bulk_product_id,
+            single_device_id: item.single_device_id,
+            type: MovementType.IN,
+            quantity: item.quantity,
+            reason: `Takas İptali #${trade.id} (Satış Tarafı)`,
+          },
+        });
+      }
+
+      // 2. Alım Tarafını İptal Et (Stokları düşür/sil)
+      for (const item of trade.purchase.items) {
+        if (item.bulk_product_id) {
+          await tx.bulkProduct.update({
+            where: { id: item.bulk_product_id },
+            data: { quantity: { decrement: item.quantity } },
+          });
+        } else if (item.single_device_id) {
+          await tx.singleDevice.update({
+            where: { id: item.single_device_id },
+            data: { deleted_at: new Date() },
+          });
+        }
+        await tx.stockMovement.create({
+          data: {
+            company_id: companyId,
+            bulk_product_id: item.bulk_product_id,
+            single_device_id: item.single_device_id,
+            type: MovementType.OUT,
+            quantity: item.quantity,
+            reason: `Takas İptali #${trade.id} (Alım Tarafı)`,
+          },
+        });
+      }
+
+      // 3. Finansal İşlemleri Geri Al
+      const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      if (cashRegister) {
+        // Ödenen nakit tutarı kasadan düş (Müşteri bize para vermişti, şimdi geri veriyoruz)
+        if (Number(trade.paid_amount) > 0) {
+          await tx.cashRegister.update({
+            where: { id: cashRegister.id },
+            data: { balance: { decrement: trade.paid_amount } },
+          });
+          await tx.cashTransaction.create({
+            data: {
+              company_id: companyId,
+              cash_register_id: cashRegister.id,
+              type: CashTransactionType.REFUND_OUT,
+              amount: trade.paid_amount,
+              reference_id: trade.id,
+              description: `Takas İptali #${trade.id} (Nakit İadesi)`,
+            },
+          });
+        }
+
+        // Eğer biz para üstü vermişsek (REFUND_OUT kayıtlarını bulup kasaya geri alalım)
+        const refundTransactions = await tx.cashTransaction.findMany({
+          where: {
+            company_id: companyId,
+            reference_id: trade.id,
+            type: CashTransactionType.REFUND_OUT,
+            description: { contains: 'Takas Para Üstü' },
+          },
+        });
+        for (const t of refundTransactions) {
+          await tx.cashRegister.update({
+            where: { id: cashRegister.id },
+            data: { balance: { increment: t.amount } },
+          });
+        }
+
+        // Gider ve Gelir kayıtlarını temizle
+        await tx.expense.deleteMany({ where: { company_id: companyId, title: { contains: `Takas Alım Bedeli #${trade.purchase_id}` } } });
+        await tx.income.deleteMany({ where: { company_id: companyId, title: { contains: `Takas Satış Geliri #${trade.sale_id}` } } });
+      }
+
+      // 4. Müşteri Bakiyesini Geri Al
+      // Bakiye Etkisi = (Satış Tutarı - Alım Tutarı) - Ödenen Nakit
+      const balanceImpact = (Number(trade.sale_total) - Number(trade.trade_in_value)) - Number(trade.paid_amount);
+      if (balanceImpact !== 0) {
+        await tx.customer.update({
+          where: { id: trade.customer_id },
+          data: { balance: { decrement: balanceImpact } },
+        });
+      }
+
+        // 6. Statüleri Güncelle
+        await tx.sale.update({
+          where: { id: trade.sale_id },
+          data: { status: TransactionStatus.CANCELLED },
+        });
+        await tx.purchase.update({
+          where: { id: trade.purchase_id },
+          data: { status: TransactionStatus.CANCELLED },
+        });
+        const updatedTrade = await tx.trade.update({
+          where: { id },
+          data: { status: TransactionStatus.CANCELLED },
+        });
+
+      return updatedTrade;
+    });
+  }
+}

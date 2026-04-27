@@ -64,6 +64,7 @@ enum TransactionStatus {
   COMPLETED
   RETURNED
   PARTIALLY_RETURNED
+  CANCELLED
 }
 
 // ✅ Sadeleştirilmiş AuditAction
@@ -331,8 +332,9 @@ model Return {
   customer_id   Int?
   total_amount  Decimal  @db.Decimal(12, 2)
   refund_amount Decimal  @db.Decimal(12, 2)
-  reason        String?
-  created_at    DateTime @default(now())
+  reason          String?
+  status          TransactionStatus @default(COMPLETED)
+  created_at      DateTime @default(now())
   updated_at    DateTime @updatedAt
 
   company  Company      @relation(fields: [company_id], references: [id])
@@ -378,6 +380,7 @@ model Trade {
   paid_amount      Decimal  @db.Decimal(12, 2)
   trade_id         String?  @unique
   description      String?
+  status           TransactionStatus @default(COMPLETED)
   created_at       DateTime @default(now())
   updated_at       DateTime @updatedAt
 
@@ -596,6 +599,7 @@ model SupplierReturn {
   total_amount    Decimal  @db.Decimal(12, 2)
   received_amount Decimal  @db.Decimal(12, 2)
   reason          String?
+  status          TransactionStatus @default(COMPLETED)
   created_at      DateTime @default(now())
   updated_at      DateTime @updatedAt
 
