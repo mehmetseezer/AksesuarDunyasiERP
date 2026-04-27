@@ -11,6 +11,7 @@ import {
   Loader2,
   CheckCircle2,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -90,10 +91,11 @@ export default function ExpensesPage() {
     setIsDeleting(true);
     try {
       await api.delete(`/expenses/${deleteTarget.id}`);
+      toast.success('Gider kaydı başarıyla silindi');
       refetch();
       setDeleteTarget(null);
     } catch (e: any) {
-      console.error(e);
+      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
     } finally {
       setIsDeleting(false);
     }
@@ -232,11 +234,10 @@ function AddExpenseModal({ onClose, onSuccess }: { onClose: () => void; onSucces
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
-    if (!title || !amount) { setError('Başlık ve tutar zorunludur'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!title || !amount) { toast.error('Başlık ve tutar zorunlu'); return; }
+    setIsSubmitting(true);
     try {
       await api.post('/expenses', {
         title,
@@ -244,9 +245,10 @@ function AddExpenseModal({ onClose, onSuccess }: { onClose: () => void; onSucces
         amount: parseFloat(amount),
         description: description || undefined,
       });
+      toast.success('Gider başarıyla kaydedildi');
       onSuccess();
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'Gider eklenirken hata oluştu');
+      toast.error(e?.response?.data?.message || 'Gider eklenirken hata oluştu');
     } finally {
       setIsSubmitting(false);
     }
@@ -279,7 +281,6 @@ function AddExpenseModal({ onClose, onSuccess }: { onClose: () => void; onSucces
             <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Detay..." />
           </div>
 
-          {error && <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive"><AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}</div>}
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>İptal</Button>

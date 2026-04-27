@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -77,8 +78,11 @@ export default function SuppliersPage() {
     setIsDeleting(true);
     try {
       await api.delete(`/suppliers/${deleteTarget.id}`);
+      toast.success('Tedarikçi başarıyla silindi');
       refetch();
       setDeleteTarget(null);
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
     } finally {
       setIsDeleting(false);
     }
@@ -274,20 +278,20 @@ function SupplierFormModal({
   const [name, setName] = useState(supplier?.name ?? '');
   const [phone, setPhone] = useState(supplier?.phone ?? '');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
-    if (!name.trim()) { setError('Tedarikçi adı zorunlu'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!name.trim()) { toast.error('Tedarikçi adı zorunlu'); return; }
+    setIsSubmitting(true);
     try {
       if (supplier) {
         await api.patch(`/suppliers/${supplier.id}`, { name, phone: phone || undefined });
       } else {
         await api.post('/suppliers', { name, phone: phone || undefined });
       }
+      toast.success(supplier ? 'Tedarikçi güncellendi' : 'Yeni tedarikçi kaydedildi');
       onSuccess();
     } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'İşlem başarısız');
+      toast.error(e?.response?.data?.message ?? 'İşlem başarısız');
     } finally {
       setIsSubmitting(false);
     }
@@ -308,11 +312,6 @@ function SupplierFormModal({
             <Label>Telefon</Label>
             <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="05xx xxx xx xx" />
           </div>
-          {error && (
-            <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}
-            </div>
-          )}
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>İptal</Button>

@@ -15,6 +15,7 @@ import {
   BatteryMedium,
   BarChart3,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -108,8 +109,14 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setIsDeleting(true);
-    try { await api.delete(`/bulk-products/${deleteTarget.id}`); refetch(); setDeleteTarget(null); }
-    finally { setIsDeleting(false); }
+    try { 
+      await api.delete(`/bulk-products/${deleteTarget.id}`); 
+      toast.success('Ürün başarıyla silindi');
+      refetch(); 
+      setDeleteTarget(null); 
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } finally { setIsDeleting(false); }
   };
 
   const columns: ColumnDef<BulkProduct>[] = [
@@ -273,10 +280,11 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
     setIsDeleting(true);
     try {
       await api.delete(`/single-devices/${deleteTarget.id}`);
+      toast.success('Cihaz başarıyla silindi');
       refetch();
       setDeleteTarget(null);
     } catch (e: any) {
-      alert(e?.response?.data?.message || 'Silme işlemi başarısız');
+      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
     } finally {
       setIsDeleting(false);
     }
@@ -455,8 +463,8 @@ function BulkProductFormModal({
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
-    if (!brand || !purchasePrice || !sellingPrice) { setError('Marka ve fiyatlar zorunlu (örn: Şarj Cihazı)'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!brand || !purchasePrice || !sellingPrice) { toast.error('Marka ve fiyatlar zorunlu'); return; }
+    setIsSubmitting(true);
     try {
       const body = {
         brand,
@@ -505,11 +513,6 @@ function BulkProductFormModal({
               <span className="text-muted-foreground ml-2">({fmt(parseFloat(sellingPrice) - parseFloat(purchasePrice))} / adet)</span>
             </div>
           )}
-          {error && (
-            <div className="col-span-2 flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}
-            </div>
-          )}
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>İptal</Button>
@@ -544,10 +547,10 @@ function SingleDeviceFormModal({
 
   const handleSubmit = async () => {
     if (!name || !purchasePrice) {
-      setError('İsim ve alış fiyatı zorunludur.');
+      toast.error('İsim ve alış fiyatı zorunludur.');
       return;
     }
-    setIsSubmitting(true); setError(null);
+    setIsSubmitting(true);
     try {
       const body = {
         name,
@@ -605,7 +608,6 @@ function SingleDeviceFormModal({
             <div className="form-field"><Label>Batarya (%)</Label><Input type="number" value={batteryHealth} onChange={(e) => setBatteryHealth(e.target.value)} /></div>
           </div>
           <div className="form-field"><Label>Durum Notu (Çizik, tamir vs.)</Label><Input value={conditionNote} onChange={(e) => setConditionNote(e.target.value)} placeholder="İyi durum, ekran sıfır..." /></div>
-          {error && <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive"><AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}</div>}
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>İptal</Button>

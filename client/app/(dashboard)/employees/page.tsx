@@ -16,6 +16,7 @@ import {
   UserX,
   Settings,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -119,8 +120,11 @@ export default function EmployeesPage() {
     setIsDeleting(true);
     try {
       await api.delete(`/employees/${deleteEmp.id}`);
+      toast.success('Personel başarıyla silindi');
       empRefetch();
       setDeleteEmp(null);
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
     } finally { setIsDeleting(false); }
   };
 
@@ -129,8 +133,11 @@ export default function EmployeesPage() {
     setIsDeleting(true);
     try {
       await api.delete(`/commissions/rules/${deleteComm.id}`);
+      toast.success('Komisyon kuralı başarıyla silindi');
       rulesRefetch();
       setDeleteComm(null);
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
     } finally { setIsDeleting(false); }
   };
 
@@ -392,9 +399,9 @@ function EmployeeFormModal({ employee, onClose, onSuccess }: { employee: Employe
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
-    if (!name || !email) { setError('İsim ve e-posta zorunlu'); return; }
-    if (!employee && !password) { setError('Yeni personel için şifre zorunlu'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!name || !email) { toast.error('İsim ve e-posta zorunlu'); return; }
+    if (!employee && !password) { toast.error('Yeni personel için şifre zorunlu'); return; }
+    setIsSubmitting(true);
     try {
       const body: any = { 
         name, 
@@ -492,8 +499,8 @@ function CommissionFormModal({ rule, onClose, onSuccess }: { rule: CommissionRul
   }, []);
 
   const handleSubmit = async () => {
-    if (!name || !value) { setError('Kural adı ve değer zorunlu'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!name || !value) { toast.error('Kural adı ve değer zorunlu'); return; }
+    setIsSubmitting(true);
     try {
       const body = {
         name,

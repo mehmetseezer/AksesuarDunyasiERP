@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
 import api from '@/lib/axios';
 import { Purchase, Supplier } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -30,22 +31,21 @@ export default function CreateSupplierReturnModal({ initialPurchase, onClose, on
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [receivedAmount, setReceivedAmount] = useState<string>('');
-  const [error, setError] = useState<string | null>(null);
 
   const fetchPurchase = async () => {
     if (!purchaseId) return;
-    setIsLoading(true); setError(null);
+    setIsLoading(true);
     try {
       const { data } = await api.get<Purchase>(`/purchases/${purchaseId}`);
       if (!data.supplier_id) {
-        setError('Sadece tedarikçi alımları iade edilebilir');
+        toast.error('Sadece tedarikçi alımları iade edilebilir');
         setPurchaseData(null);
       } else {
         setPurchaseData(data);
         setSelectedItems({});
       }
     } catch (e: any) {
-      setError('Alım bulunamadı');
+      toast.error('Alım bulunamadı');
       setPurchaseData(null);
     } finally { setIsLoading(false); }
   };
@@ -68,8 +68,8 @@ export default function CreateSupplierReturnModal({ initialPurchase, onClose, on
   }, [totalReturn]);
 
   const handleSubmit = async () => {
-    if (!purchaseData || Object.keys(selectedItems).length === 0) { setError('İade için ürün seçin'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!purchaseData || Object.keys(selectedItems).length === 0) { toast.error('İade için ürün seçin'); return; }
+    setIsSubmitting(true);
     try {
       await api.post('/supplier-return', {
         supplier_id: purchaseData.supplier_id,
@@ -88,9 +88,10 @@ export default function CreateSupplierReturnModal({ initialPurchase, onClose, on
             };
         }),
       });
+      toast.success('İade başarıyla oluşturuldu');
       onSuccess();
     } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'İade oluşturulamadı');
+      toast.error(e?.response?.data?.message ?? 'İade oluşturulamadı');
     } finally { setIsSubmitting(false); }
   };
 
@@ -198,11 +199,6 @@ export default function CreateSupplierReturnModal({ initialPurchase, onClose, on
             </>
           )}
 
-          {error && (
-            <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}
-            </div>
-          )}
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>İptal</Button>

@@ -20,6 +20,7 @@ import {
   BadgeCheck,
   CreditCard,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -142,8 +143,6 @@ function SaleTab() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [paidAmount, setPaidAmount] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [productView, setProductView] = useState<'bulk' | 'single'>('bulk');
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -265,7 +264,7 @@ function SaleTab() {
   }, [total]);
 
   const handleSubmitClick = () => {
-    if (cart.length === 0) { setError('Sepet boş'); return; }
+    if (cart.length === 0) { toast.error('Sepet boş'); return; }
     if (paid > 0) {
       setRedirectAmount(paid.toFixed(2));
       setShowRedirectModal(true);
@@ -275,8 +274,6 @@ function SaleTab() {
   };
 
   const doSubmit = async (sId?: number, sAmount?: number) => {
-    setIsSubmitting(true);
-    setError(null);
     try {
       const items = cart.map((i) => ({
         bulk_product_id: i.type === 'bulk' ? i.product.id : undefined,
@@ -293,7 +290,7 @@ function SaleTab() {
         supplier_id: sId,
         supplier_amount: sAmount,
       });
-      setSuccess(true);
+      toast.success('Satış başarıyla tamamlandı!');
       setCart([]);
       setCustomer(null);
       setPaidAmount('');
@@ -303,7 +300,7 @@ function SaleTab() {
       setShowRedirectModal(false);
       loadProducts();
     } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'Satış oluşturulamadı');
+      toast.error(e?.response?.data?.message ?? 'Satış oluşturulamadı');
     } finally {
       setIsSubmitting(false);
     }
@@ -510,18 +507,6 @@ function SaleTab() {
                 <span>{fmt(Math.abs(remaining))}</span>
               </div>
             )}
-            {error && (
-              <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                {error}
-              </div>
-            )}
-            {success && (
-              <div className="flex items-center gap-2 rounded-lg bg-success/10 p-2 text-xs text-success">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                Satış başarıyla tamamlandı!
-              </div>
-            )}
             <Button
               className="w-full h-12 text-base font-bold shadow-lg shadow-primary/20"
               size="lg"
@@ -588,10 +573,10 @@ function SaleTab() {
             </Button>
             <Button
               onClick={() => {
-                if (!redirectSupplierId) { alert('Lütfen bir tedarikçi seçin'); return; }
+                if (!redirectSupplierId) { toast.error('Lütfen bir tedarikçi seçin'); return; }
                 const amt = parseFloat(redirectAmount);
-                if (isNaN(amt) || amt <= 0) { alert('Geçerli bir tutar girin'); return; }
-                if (amt > paid) { alert('Aktarılan tutar ödenen tutardan fazla olamaz'); return; }
+                if (isNaN(amt) || amt <= 0) { toast.error('Geçerli bir tutar girin'); return; }
+                if (amt > paid) { toast.error('Aktarılan tutar ödenen tutardan fazla olamaz'); return; }
                 doSubmit(parseInt(redirectSupplierId), amt);
               }}
               disabled={isSubmitting || !redirectSupplierId}
@@ -691,17 +676,15 @@ function PurchaseTab() {
 
   const handleSubmit = async () => {
     if (!sourceType || (sourceType === 'supplier' && !supplierId) || (sourceType === 'customer' && !customerId)) {
-      setError('Lütfen bir kaynak (tedarikçi veya müşteri) seçin');
+      toast.error('Lütfen bir kaynak (tedarikçi veya müşteri) seçin');
       return;
     }
     setIsSubmitting(true);
-    setError(null);
-    setSuccess(false);
     try {
       const paid = parseFloat(paidAmount) || 0;
 
       if (purchaseType === 'single') {
-        if (!unitCost) { setError('Alış fiyatı zorunludur'); setIsSubmitting(false); return; }
+        if (!unitCost) { toast.error('Alış fiyatı zorunludur'); setIsSubmitting(false); return; }
         const body: any = {
           items: [{
             single_device_imei: imei || undefined,
@@ -721,9 +704,9 @@ function PurchaseTab() {
         };
         await api.post('/purchases', body);
       } else {
-        if (!isNewBulk && !selectedBulkProductId) { setError('Lütfen bir ürün seçin'); setIsSubmitting(false); return; }
-        if (isNewBulk && !newBulkBrand) { setError('Ürün markası zorunludur'); setIsSubmitting(false); return; }
-        if (!newUnitCost) { setError('Alış fiyatı zorunludur'); setIsSubmitting(false); return; }
+        if (!isNewBulk && !selectedBulkProductId) { toast.error('Lütfen bir ürün seçin'); setIsSubmitting(false); return; }
+        if (isNewBulk && !newBulkBrand) { toast.error('Ürün markası zorunludur'); setIsSubmitting(false); return; }
+        if (!newUnitCost) { toast.error('Alış fiyatı zorunludur'); setIsSubmitting(false); return; }
 
         const body: any = {
           items: [{
@@ -742,13 +725,13 @@ function PurchaseTab() {
         };
         await api.post('/purchases', body);
       }
-      setSuccess(true);
+      toast.success('Alım başarıyla kaydedildi!');
       setImei(''); setDeviceName(''); setCondition('USED'); setBatteryHealth(''); setUnitCost(''); setPaidAmount('');
       setSelectedBulkProductId(''); setNewQty('1'); setNewUnitCost('');
       setNewBulkBrand(''); setNewBulkModel(''); setNewBulkCategory(''); setIsNewBulk(false);
       reloadLists();
     } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'Alım oluşturulamadı');
+      toast.error(e?.response?.data?.message ?? 'Alım oluşturulamadı');
     } finally {
       setIsSubmitting(false);
     }
@@ -901,9 +884,6 @@ function PurchaseTab() {
               <span>{fmt(Math.max(0, unitCostNum - parseFloat(paidAmount)))}</span>
             </div>
           )}
-
-          {error && (<div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive"><AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}</div>)}
-          {success && (<div className="flex items-center gap-2 rounded-lg bg-success/10 p-2 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5 shrink-0" />Alım başarıyla kaydedildi!</div>)}
           <Button className="w-full gap-2" disabled={isSubmitting} onClick={handleSubmit}>
             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
             Alımı Kaydet
@@ -1028,10 +1008,10 @@ function TradeTab() {
   }, [diff]);
 
   const handleSubmit = async () => {
-    if (!customerId) { setError('Müşteri seçin'); return; }
-    if (tradeInItems.length === 0) { setError('En az bir ürün takas-in olarak ekleyin'); return; }
-    if (saleItems.length === 0) { setError('En az bir ürün satış olarak ekleyin'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!customerId) { toast.error('Müşteri seçin'); return; }
+    if (tradeInItems.length === 0) { toast.error('En az bir ürün takas-in olarak ekleyin'); return; }
+    if (saleItems.length === 0) { toast.error('En az bir ürün satış olarak ekleyin'); return; }
+    setIsSubmitting(true);
     try {
       const body = {
         customer_id: parseInt(customerId),
@@ -1054,10 +1034,10 @@ function TradeTab() {
         description,
       };
       await api.post('/trades', body);
-      setSuccess(true);
+      toast.success('Takas başarıyla tamamlandı!');
       setTradeInItems([]); setSaleItems([]); setCustomerId(''); setPaidAmount(''); setDescription('');
     } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'Takas oluşturulamadı');
+      toast.error(e?.response?.data?.message ?? 'Takas oluşturulamadı');
     } finally {
       setIsSubmitting(false);
     }
@@ -1254,17 +1234,6 @@ function TradeTab() {
               />
             </div>
           )}
-
-          {error && (
-            <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}
-            </div>
-          )}
-          {success && (
-            <div className="flex items-center gap-2 rounded-lg bg-success/10 p-2 text-xs text-success">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />Takas başarıyla tamamlandı!
-            </div>
-          )}
           <Button className="w-full gap-2" disabled={isSubmitting} onClick={handleSubmit}>
             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRightLeft className="h-4 w-4" />}
             Takası Tamamla
@@ -1291,17 +1260,16 @@ function QuickAddSupplierModal({ onClose, onSuccess }: { onClose: () => void; on
   const [phone, setPhone] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
-    if (!name) { setError('Tedarikçi adı zorunludur'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!name) { toast.error('Tedarikçi adı zorunludur'); return; }
+    setIsSubmitting(true);
     try {
       const { data } = await api.post<Supplier>('/suppliers', {
         name, phone: phone || undefined,
       });
       onSuccess(data);
-    } catch (e: any) { setError(e?.response?.data?.message ?? 'Oluşturulamadı'); }
+    } catch (e: any) { toast.error(e?.response?.data?.message ?? 'Oluşturulamadı'); }
     finally { setIsSubmitting(false); }
   };
 
@@ -1312,7 +1280,6 @@ function QuickAddSupplierModal({ onClose, onSuccess }: { onClose: () => void; on
         <div className="flex flex-col gap-3 py-2">
           <div className="form-field"><Label>Tedarikçi Adı *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Örn: ABC Elektronik" /></div>
           <div className="form-field"><Label>Telefon</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0532 000 0000" /></div>
-          {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>İptal</Button>
@@ -1333,17 +1300,16 @@ function QuickAddCustomerModal({ onClose, onSuccess }: { onClose: () => void; on
   const [phone, setPhone] = useState('');
   const [identityNo, setIdentityNo] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
-    if (!name || !phone) { setError('Ad ve telefon zorunludur'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!name || !phone) { toast.error('Ad ve telefon zorunludur'); return; }
+    setIsSubmitting(true);
     try {
       const { data } = await api.post<Customer>('/customers', {
         name, phone, identity_no: identityNo || undefined,
       });
       onSuccess(data);
-    } catch (e: any) { setError(e?.response?.data?.message ?? 'Oluşturulamadı'); }
+    } catch (e: any) { toast.error(e?.response?.data?.message ?? 'Oluşturulamadı'); }
     finally { setIsSubmitting(false); }
   };
 
@@ -1355,7 +1321,6 @@ function QuickAddCustomerModal({ onClose, onSuccess }: { onClose: () => void; on
           <div className="form-field"><Label>Ad Soyad *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ahmet Yılmaz" /></div>
           <div className="form-field"><Label>Telefon *</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0532 000 0000" /></div>
           <div className="form-field"><Label>TC Kimlik (Opsiyonel)</Label><Input value={identityNo} onChange={(e) => setIdentityNo(e.target.value)} placeholder="12345678901" /></div>
-          {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>İptal</Button>
@@ -1388,7 +1353,6 @@ function CustomerSelectModal({
   const [phone, setPhone] = useState('');
   const [identityNo, setIdentityNo] = useState('');
   const [isCreating, setIsCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -1399,13 +1363,13 @@ function CustomerSelectModal({
   }, [open, search]);
 
   const handleCreate = async () => {
-    if (!name || !phone) { setCreateError('İsim ve telefon zorunlu'); return; }
-    setIsCreating(true); setCreateError(null);
+    if (!name || !phone) { toast.error('İsim ve telefon zorunlu'); return; }
+    setIsCreating(true);
     try {
       const { data } = await api.post<Customer>('/customers', { name, phone, identity_no: identityNo || undefined });
       onSelect(data);
     } catch (e: any) {
-      setCreateError(e?.response?.data?.message ?? 'Müşteri oluşturulamadı');
+      toast.error(e?.response?.data?.message ?? 'Müşteri oluşturulamadı');
     } finally {
       setIsCreating(false);
     }
@@ -1452,7 +1416,6 @@ function CustomerSelectModal({
             <div className="form-field"><Label>Ad Soyad *</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
             <div className="form-field"><Label>Telefon *</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
             <div className="form-field"><Label>TC Kimlik No (Opsiyonel)</Label><Input value={identityNo} onChange={(e) => setIdentityNo(e.target.value)} /></div>
-            {createError && <p className="text-xs text-destructive">{createError}</p>}
             <Button onClick={handleCreate} disabled={isCreating} className="gap-2">
               {isCreating ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
               Müşteri Kaydet

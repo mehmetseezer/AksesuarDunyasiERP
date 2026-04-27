@@ -22,6 +22,7 @@ import {
   Edit2,
   Check,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   Card,
   CardContent,
@@ -450,9 +451,10 @@ function ReturnsTab() {
               if (confirm('Bu iadeyi iptal etmek istediğinize emin misiniz?')) {
                 try {
                   await api.patch(`/returns/${row.id}/cancel`);
+                  toast.success('İade başarıyla iptal edildi');
                   refetch();
                 } catch (e: any) {
-                  alert(e?.response?.data?.message || 'İptal başarısız');
+                  toast.error(e?.response?.data?.message || 'İptal başarısız');
                 }
               }
             }}
@@ -567,9 +569,10 @@ function TradesTab() {
               if (confirm('Bu takası iptal etmek istediğinize emin misiniz?')) {
                 try {
                   await api.patch(`/trades/${row.id}/cancel`);
+                  toast.success('Takas başarıyla iptal edildi');
                   refetch();
                 } catch (e: any) {
-                  alert(e?.response?.data?.message || 'İptal başarısız');
+                  toast.error(e?.response?.data?.message || 'İptal başarısız');
                 }
               }
             }}
@@ -625,11 +628,12 @@ function SaleDetailModal({
       await api.post(`/sales/${sale.id}/payment`, {
         paid_amount: Number(newPaidAmount)
       });
+      toast.success('Ödeme başarıyla güncellendi');
       setIsEditingPayment(false);
       onUpdate?.();
       onClose();
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'Güncelleme başarısız');
+      toast.error(e?.response?.data?.message || 'Güncelleme başarısız');
     } finally {
       setIsUpdating(false);
     }
@@ -641,10 +645,11 @@ function SaleDetailModal({
     setError(null);
     try {
       await api.patch(`/sales/${sale.id}/cancel`);
+      toast.success('Satış başarıyla iptal edildi');
       onUpdate?.();
       onClose();
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'İptal işlemi başarısız');
+      toast.error(e?.response?.data?.message || 'İptal işlemi başarısız');
     } finally {
       setIsUpdating(false);
     }
@@ -731,8 +736,6 @@ function SaleDetailModal({
                 <span className="text-rose-600 font-black">{fmt(Number(sale.total_amount) - Number(sale.paid_amount))}</span>
               </div>
             )}
-
-            {error && <p className="text-[10px] text-destructive font-bold text-right animate-pulse">{error}</p>}
           </div>
           
           <div className="grid grid-cols-2 gap-2 mt-2">
@@ -765,10 +768,11 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
     setError(null);
     try {
       await api.patch(`/purchases/${purchase.id}/cancel`);
+      toast.success('Alım başarıyla iptal edildi');
       onUpdate?.();
       onClose();
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'İptal işlemi başarısız');
+      toast.error(e?.response?.data?.message || 'İptal işlemi başarısız');
     } finally {
       setIsUpdating(false);
     }

@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Trash2,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -72,10 +73,11 @@ export default function CustomersPage() {
     setIsDeleting(true);
     try {
       await api.delete(`/customers/${deleteTarget.id}`);
+      toast.success('Müşteri başarıyla silindi');
       refetch();
       setDeleteTarget(null);
     } catch (e: any) {
-      alert(e?.response?.data?.message || 'Silme işlemi başarısız');
+      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
     } finally {
       setIsDeleting(false);
     }
@@ -286,8 +288,8 @@ function CustomerPaymentModal({
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
-    if (!amount || Number(amount) <= 0) { setError('Geçerli bir tutar girin'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!amount || Number(amount) <= 0) { toast.error('Geçerli bir tutar girin'); return; }
+    setIsSubmitting(true);
     try {
       const endpoint = mode === 'PAY' ? `/customers/${customer.id}/pay` : `/customers/${customer.id}/receive`;
       await api.post(endpoint, {
@@ -375,8 +377,8 @@ function CustomerFormModal({
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
-    if (!name || !phone) { setError('İsim ve telefon zorunlu'); return; }
-    setIsSubmitting(true); setError(null);
+    if (!name || !phone) { toast.error('İsim ve telefon zorunlu'); return; }
+    setIsSubmitting(true);
     try {
       if (customer) {
         await api.patch(`/customers/${customer.id}`, {
