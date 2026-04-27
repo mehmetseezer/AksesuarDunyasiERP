@@ -9,6 +9,8 @@ import {
   ArrowUpRight,
   Briefcase,
   DollarSign,
+  Eye,
+  EyeOff,
   Loader2,
   MonitorPlay,
   Package,
@@ -37,6 +39,38 @@ import { cn } from '@/lib/utils';
 
 function fmt(n: number | string) {
   return `₺${Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+}
+
+function MoneyValue({ value, sub, valueClassName }: { value: string; sub?: string | null; valueClassName?: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative group/money">
+      <div className="flex items-center justify-between gap-2">
+        <p className={cn(
+          valueClassName || "text-2xl font-black tracking-tight",
+          !show && "text-muted-foreground/50 tracking-[0.2em]"
+        )}>
+          {show ? value : "••••••"}
+        </p>
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+          onClick={() => setShow(!show)}
+        >
+          {show ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+        </Button>
+      </div>
+      {sub && (
+        <p className={cn(
+          "text-[10px] font-medium mt-0.5",
+          show ? "text-muted-foreground" : "text-muted-foreground/30 blur-[2px]"
+        )}>
+          {show ? sub : "••••••••••"}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function dateStr(d: string) {
@@ -198,9 +232,8 @@ export default function DashboardPage() {
                   <kpi.icon className={cn('h-4 w-4', kpi.color)} />
                 </div>
               </div>
-              <p className="text-2xl font-bold tracking-tight">{kpi.value}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{kpi.label}</p>
-              {kpi.sub && <p className="text-xs text-muted-foreground/60 mt-0.5">{kpi.sub}</p>}
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">{kpi.label}</p>
+              <MoneyValue value={kpi.value} sub={kpi.sub} />
             </CardContent>
           </Card>
         ))}
@@ -210,30 +243,30 @@ export default function DashboardPage() {
       {!isLoadingSummary && summary && (
         <section className="grid gap-4 sm:grid-cols-3">
           <Card className="border-border/60 bg-muted/20 shadow-sm">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between mb-1">
                 <p className="text-[10px] font-bold uppercase text-muted-foreground">Brüt Satışlar</p>
-                <p className="text-lg font-bold">{fmt(summary.today.salesTotal)}</p>
+                <ShoppingCart className="h-4 w-4 text-muted-foreground/40" />
               </div>
-              <ShoppingCart className="h-5 w-5 text-muted-foreground/40" />
+              <MoneyValue value={fmt(summary.today.salesTotal)} valueClassName="text-lg font-bold" />
             </CardContent>
           </Card>
           <Card className="border-border/60 bg-destructive/5 shadow-sm">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between mb-1">
                 <p className="text-[10px] font-bold uppercase text-destructive/70">Müşteri İadeleri</p>
-                <p className="text-lg font-bold text-destructive">{fmt(summary.today.returnsTotal)}</p>
+                <RotateCcw className="h-4 w-4 text-destructive/40" />
               </div>
-              <RotateCcw className="h-5 w-5 text-destructive/40" />
+              <MoneyValue value={fmt(summary.today.returnsTotal)} valueClassName="text-lg font-bold text-destructive" />
             </CardContent>
           </Card>
           <Card className="border-border/60 bg-success/5 shadow-sm">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between mb-1">
                 <p className="text-[10px] font-bold uppercase text-success/70">Tedarikçi İadeleri</p>
-                <p className="text-lg font-bold text-success">{fmt(summary.today.supplierReturnsTotal)}</p>
+                <Truck className="h-4 w-4 text-success/40" />
               </div>
-              <Truck className="h-5 w-5 text-success/40" />
+              <MoneyValue value={fmt(summary.today.supplierReturnsTotal)} valueClassName="text-lg font-bold text-success" />
             </CardContent>
           </Card>
         </section>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { validatePhone } from '@/lib/validation';
 import {
   Users,
   Plus,
@@ -382,6 +383,7 @@ function CustomerFormModal({
 
   const handleSubmit = async () => {
     if (!name || !phone) { toast.error('İsim ve telefon zorunlu'); return; }
+    if (!validatePhone(phone)) { toast.error('Geçersiz telefon numarası formatı (Örn: 05xx xxx xx xx)'); return; }
     setIsSubmitting(true);
     try {
       if (customer) {

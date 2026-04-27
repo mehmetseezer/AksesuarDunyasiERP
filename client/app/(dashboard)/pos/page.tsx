@@ -48,6 +48,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import api from '@/lib/axios';
+import { validatePhone } from '@/lib/validation';
 import { BulkProduct, SingleDevice, Customer, Supplier, Employee, ReturnItem, DeviceCondition } from '@/lib/types';
 
 // ─── Types ────────────────────────────────────────────────────
@@ -1263,6 +1264,7 @@ function QuickAddSupplierModal({ onClose, onSuccess }: { onClose: () => void; on
 
   const handleSubmit = async () => {
     if (!name) { toast.error('Tedarikçi adı zorunludur'); return; }
+    if (phone && !validatePhone(phone)) { toast.error('Geçersiz telefon numarası formatı'); return; }
     setIsSubmitting(true);
     try {
       const { data } = await api.post<Supplier>('/suppliers', {
@@ -1303,6 +1305,7 @@ function QuickAddCustomerModal({ onClose, onSuccess }: { onClose: () => void; on
 
   const handleSubmit = async () => {
     if (!name || !phone) { toast.error('Ad ve telefon zorunludur'); return; }
+    if (!validatePhone(phone)) { toast.error('Geçersiz telefon numarası formatı'); return; }
     setIsSubmitting(true);
     try {
       const { data } = await api.post<Customer>('/customers', {
@@ -1364,6 +1367,7 @@ function CustomerSelectModal({
 
   const handleCreate = async () => {
     if (!name || !phone) { toast.error('İsim ve telefon zorunlu'); return; }
+    if (!validatePhone(phone)) { toast.error('Geçersiz telefon numarası formatı'); return; }
     setIsCreating(true);
     try {
       const { data } = await api.post<Customer>('/customers', { name, phone, identity_no: identityNo || undefined });

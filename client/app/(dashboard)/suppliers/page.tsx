@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { validatePhone } from '@/lib/validation';
 import {
   Truck,
   Plus,
@@ -284,7 +285,8 @@ function SupplierFormModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async () => {
-    if (!name.trim()) { toast.error('Tedarikçi adı zorunlu'); return; }
+    if (!name || !phone) { toast.error('İsim ve telefon zorunlu'); return; }
+    if (!validatePhone(phone)) { toast.error('Geçersiz telefon numarası formatı (Örn: 05xx xxx xx xx)'); return; }
     setIsSubmitting(true);
     try {
       if (supplier) {
