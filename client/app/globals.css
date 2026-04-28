@@ -168,13 +168,16 @@
     width: 6px;
     height: 6px;
   }
+
   ::-webkit-scrollbar-track {
     background: transparent;
   }
+
   ::-webkit-scrollbar-thumb {
     background: oklch(0.75 0.01 247);
     border-radius: 999px;
   }
+
   ::-webkit-scrollbar-thumb:hover {
     background: oklch(0.65 0.015 247);
   }
@@ -185,6 +188,7 @@
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
+
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
@@ -193,15 +197,19 @@
   .badge-indigo {
     @apply inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary;
   }
+
   .badge-emerald {
     @apply inline-flex items-center rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success;
   }
+
   .badge-rose {
     @apply inline-flex items-center rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive;
   }
+
   .badge-amber {
     @apply inline-flex items-center rounded-full bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning;
   }
+
   .badge-slate {
     @apply inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground;
   }
@@ -210,12 +218,15 @@
   .page-container {
     @apply mx-auto flex max-w-7xl flex-col gap-6 pb-8;
   }
+
   .page-header {
     @apply flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between;
   }
+
   .page-title {
     @apply text-2xl font-bold tracking-tight text-foreground;
   }
+
   .page-description {
     @apply text-sm text-muted-foreground;
   }
@@ -224,6 +235,7 @@
   .stat-card {
     @apply relative overflow-hidden rounded-2xl border border-border/60 bg-card p-5 shadow-sm transition-all duration-200;
   }
+
   .stat-card:hover {
     @apply shadow-md;
   }
@@ -232,12 +244,15 @@
   .form-field {
     @apply flex flex-col gap-1.5 mb-1;
   }
+
   .form-field-sm {
     @apply flex flex-col gap-1 mb-0.5;
   }
+
   .form-label {
     @apply text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 ml-0.5 transition-colors;
   }
+
   .form-field:focus-within .form-label {
     @apply text-primary/80;
   }
