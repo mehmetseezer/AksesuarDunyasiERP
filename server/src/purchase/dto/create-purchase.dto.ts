@@ -53,6 +53,11 @@ export class CreatePurchaseDto {
   @IsString()
   payment_currency?: 'TL' | 'USD';
 
+  @ApiPropertyOptional({ example: 'TL' })
+  @IsOptional()
+  @IsString()
+  cost_currency?: 'TL' | 'USD';
+
   @ApiPropertyOptional({ example: 'Toptan alım' })
   @IsOptional()
   @IsString()

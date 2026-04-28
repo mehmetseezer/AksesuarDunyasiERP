@@ -174,7 +174,7 @@ export default function SuppliersPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Toplam Borç</p>
-                <p className="text-2xl font-bold mt-1 text-destructive">
+                <div className="text-2xl font-bold mt-1 text-destructive">
                   {stats ? (
                     <div className="flex flex-col">
                       <Money amount={stats.totalDebt} hideUsd />
@@ -186,7 +186,7 @@ export default function SuppliersPage() {
                       </div>
                     </div>
                   ) : '...'}
-                </p>
+                </div>
               </div>
               <div className="bg-destructive/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
                 <TrendingDown className="h-5 w-5 text-destructive" />

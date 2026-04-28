@@ -43,7 +43,7 @@ export class SupplierService {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const [data, total, statsData] = await Promise.all([
+    const [data, total, statsData, companyData] = await Promise.all([
       this.prisma.supplier.findMany({
         where: {
           company_id: companyId,
@@ -73,18 +73,28 @@ export class SupplierService {
         where: { company_id: companyId, deleted_at: null },
         _sum: { total_debt: true },
       }),
+      this.prisma.company.findUnique({
+        where: { id: companyId },
+        select: { usd_rate: true },
+      }),
     ]);
+
+    const currentRate = Number(companyData?.usd_rate || 0);
 
     // Dolar bazlı borç hesaplama (Satır satır TL / Kur)
     const processedData = data.map((s) => {
       let debtUsd = 0;
       s.purchases.forEach((p) => {
-        const rate = Number(p.usd_rate) || 1;
-        debtUsd += (Number(p.total_amount) - Number(p.paid_amount)) / rate;
+        const rate = Number(p.usd_rate) > 1 ? Number(p.usd_rate) : currentRate;
+        if (rate > 1) {
+          debtUsd += (Number(p.total_amount) - Number(p.paid_amount)) / rate;
+        }
       });
       s.supplierReturns.forEach((r) => {
-        const rate = Number(r.usd_rate) || 1;
-        debtUsd -= (Number(r.total_amount) - Number(r.received_amount)) / rate;
+        const rate = Number(r.usd_rate) > 1 ? Number(r.usd_rate) : currentRate;
+        if (rate > 1) {
+          debtUsd -= (Number(r.total_amount) - Number(r.received_amount)) / rate;
+        }
       });
 
       return {
@@ -108,12 +118,16 @@ export class SupplierService {
 
     let totalDebtUsd = 0;
     allPurchases.forEach(p => {
-      const rate = Number(p.usd_rate) || 1;
-      totalDebtUsd += (Number(p.total_amount) - Number(p.paid_amount)) / rate;
+      const rate = Number(p.usd_rate) > 1 ? Number(p.usd_rate) : currentRate;
+      if (rate > 1) {
+        totalDebtUsd += (Number(p.total_amount) - Number(p.paid_amount)) / rate;
+      }
     });
     allReturns.forEach(r => {
-      const rate = Number(r.usd_rate) || 1;
-      totalDebtUsd -= (Number(r.total_amount) - Number(r.received_amount)) / rate;
+      const rate = Number(r.usd_rate) > 1 ? Number(r.usd_rate) : currentRate;
+      if (rate > 1) {
+        totalDebtUsd -= (Number(r.total_amount) - Number(r.received_amount)) / rate;
+      }
     });
 
     // Pozitif ve negatif bakiyeleri ayrı ayrı hesaplamak için ek sorgular
@@ -161,6 +175,9 @@ export class SupplierService {
           where: { status: 'COMPLETED' },
           select: { total_amount: true, received_amount: true, usd_rate: true },
         },
+        company: {
+          select: { usd_rate: true }
+        }
       },
     });
 
@@ -168,14 +185,19 @@ export class SupplierService {
       throw new NotFoundException('Tedarikçi bulunamadı');
     }
 
+    const currentRate = Number((supplier as any).company?.usd_rate || 0);
     let debtUsd = 0;
     supplier.purchases.forEach((p) => {
-      const rate = Number(p.usd_rate) || 1;
-      debtUsd += (Number(p.total_amount) - Number(p.paid_amount)) / rate;
+      const rate = Number(p.usd_rate) > 1 ? Number(p.usd_rate) : currentRate;
+      if (rate > 1) {
+        debtUsd += (Number(p.total_amount) - Number(p.paid_amount)) / rate;
+      }
     });
     supplier.supplierReturns.forEach((r) => {
-      const rate = Number(r.usd_rate) || 1;
-      debtUsd -= (Number(r.total_amount) - Number(r.received_amount)) / rate;
+      const rate = Number(r.usd_rate) > 1 ? Number(r.usd_rate) : currentRate;
+      if (rate > 1) {
+        debtUsd -= (Number(r.total_amount) - Number(r.received_amount)) / rate;
+      }
     });
 
     return {
@@ -277,7 +299,7 @@ export class SupplierService {
       for (const purchase of unpaidPurchases) {
         if (remainingPayment <= 0) break;
 
-        const purchaseRate = Number(purchase.usd_rate) || 1;
+        const purchaseRate = Number(purchase.usd_rate) > 1 ? Number(purchase.usd_rate) : currentRate;
         
         let paymentInPurchaseCurrency;
         let paymentToReduceTlDebt;

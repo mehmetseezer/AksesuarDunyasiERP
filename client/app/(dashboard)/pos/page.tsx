@@ -49,6 +49,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import api from '@/lib/axios';
+import { useSettings } from '@/contexts/SettingsContext';
 import { validatePhone } from '@/lib/validation';
 import { BulkProduct, SingleDevice, Customer, Supplier, Employee, ReturnItem, DeviceCondition } from '@/lib/types';
 
@@ -542,7 +543,9 @@ function SaleTab() {
                 >
                   <option value="">Tedarikçi seçilmedi...</option>
                   {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name} (Borç: {<Money amount={s.total_debt} />})</option>
+                    <option key={s.id} value={s.id}>
+                      {s.name} (Borç: ₺{Number(s.total_debt).toLocaleString('tr-TR', { minimumFractionDigits: 2 })})
+                    </option>
                   ))}
                 </select>
               </div>
@@ -602,6 +605,7 @@ function SaleTab() {
 //  PURCHASE TAB
 // ══════════════════════════════════════════════════════════════
 function PurchaseTab() {
+  const { usdRate } = useSettings();
   const [purchaseType, setPurchaseType] = useState<'bulk' | 'single'>('single');
   const [sourceType, setSourceType] = useState<'supplier' | 'customer' | ''>('');
   const [supplierId, setSupplierId] = useState('');
@@ -635,6 +639,7 @@ function PurchaseTab() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [paymentCurrency, setPaymentCurrency] = useState<'TL' | 'USD'>('TL');
+  const [costCurrency, setCostCurrency] = useState<'TL' | 'USD'>('TL');
 
   const prevTotalRef = useRef<number>(0);
 
@@ -667,13 +672,13 @@ function PurchaseTab() {
   const totalNewCost = (parseFloat(newUnitCost) || 0) * (parseInt(newQty) || 1);
   const currentTotal = purchaseType === 'single' ? unitCostNum : totalNewCost;
 
-  // Otomatik ödeme tutarı güncellemesi
-  useEffect(() => {
-    if (parseFloat(paidAmount) === prevTotalRef.current) {
-      setPaidAmount(currentTotal.toFixed(2));
-    }
-    prevTotalRef.current = currentTotal;
-  }, [currentTotal]);
+  // Otomatik ödeme tutarı güncellemesi KALDIRILDI - Kullanıcı bir şey yazmazsa borç kalsın isteniyor.
+  // useEffect(() => {
+  //   if (parseFloat(paidAmount) === prevTotalRef.current) {
+  //     setPaidAmount(currentTotal.toFixed(2));
+  //   }
+  //   prevTotalRef.current = currentTotal;
+  // }, [currentTotal]);
 
   const handleSubmit = async () => {
     if (!sourceType || (sourceType === 'supplier' && !supplierId) || (sourceType === 'customer' && !customerId)) {
@@ -703,6 +708,7 @@ function PurchaseTab() {
           employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
           paid_amount: paymentCurrency === 'TL' ? paid : 0,
           paid_amount_usd: paymentCurrency === 'USD' ? paid : 0,
+          cost_currency: costCurrency,
           payment_currency: paymentCurrency,
         };
         await api.post('/purchases', body);
@@ -727,6 +733,7 @@ function PurchaseTab() {
           paid_amount: paymentCurrency === 'TL' ? paid : 0,
           paid_amount_usd: paymentCurrency === 'USD' ? paid : 0,
           payment_currency: paymentCurrency,
+          cost_currency: costCurrency,
         };
         await api.post('/purchases', body);
       }
@@ -780,7 +787,23 @@ function PurchaseTab() {
               </div>
               <div className="form-field"><Label>Durum Notu</Label><Input placeholder="Çizik yok, tamirsiz..." value={condition_note} onChange={(e) => setCondition_note(e.target.value)} /></div>
               <div className="grid grid-cols-1 gap-3">
-                <div className="form-field"><Label>Alış Fiyatı (₺) *</Label><Input type="number" placeholder="0.00" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} /></div>
+                <div className="form-field">
+                  <div className="flex items-center justify-between mb-1">
+                    <Label>Alış Fiyatı ({costCurrency}) *</Label>
+                    <div className="flex items-center gap-1">
+                      <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'TL' && "bg-primary text-primary-foreground")} onClick={() => { setCostCurrency('TL'); setPaymentCurrency('TL'); }}>TL</Button>
+                      <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => { 
+                        if (Number(usdRate) <= 1) {
+                          toast.error('Dolar kuru ayarlanmamış! Lütfen ayarlardan kur giriniz.');
+                          return;
+                        }
+                        setCostCurrency('USD'); 
+                        setPaymentCurrency('USD'); 
+                      }}>USD</Button>
+                    </div>
+                  </div>
+                  <Input type="number" placeholder="0.00" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} />
+                </div>
               </div>
 
               {/* Source — required, radio-style */}
@@ -842,7 +865,23 @@ function PurchaseTab() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="form-field"><Label>Adet *</Label><Input type="number" min="1" value={newQty} onChange={(e) => setNewQty(e.target.value)} /></div>
-                <div className="form-field"><Label>Birim Alış (₺) *</Label><Input type="number" placeholder="0.00" value={newUnitCost} onChange={(e) => setNewUnitCost(e.target.value)} /></div>
+                <div className="form-field">
+                  <div className="flex items-center justify-between mb-1">
+                    <Label>Birim Alış ({costCurrency}) *</Label>
+                    <div className="flex items-center gap-1">
+                      <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'TL' && "bg-primary text-primary-foreground")} onClick={() => { setCostCurrency('TL'); setPaymentCurrency('TL'); }}>TL</Button>
+                      <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => { 
+                        if (Number(usdRate) <= 1) {
+                          toast.error('Dolar kuru ayarlanmamış! Lütfen ayarlardan kur giriniz.');
+                          return;
+                        }
+                        setCostCurrency('USD'); 
+                        setPaymentCurrency('USD'); 
+                      }}>USD</Button>
+                    </div>
+                  </div>
+                  <Input type="number" placeholder="0.00" value={newUnitCost} onChange={(e) => setNewUnitCost(e.target.value)} />
+                </div>
               </div>
               <div className="form-field">
                 <Label>Tedarikçi *</Label>
@@ -874,8 +913,14 @@ function PurchaseTab() {
               <Label>Ödenen Tutar ({paymentCurrency})</Label>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", paymentCurrency === 'TL' && "bg-primary text-primary-foreground")} onClick={() => setPaymentCurrency('TL')}>TL</Button>
-                <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", paymentCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => setPaymentCurrency('USD')}>USD</Button>
-                {paymentCurrency === 'TL' && (
+                <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", paymentCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => {
+                  if (Number(usdRate) <= 1) {
+                    toast.error('Dolar kuru ayarlanmamış! Lütfen ayarlardan kur giriniz.');
+                    return;
+                  }
+                  setPaymentCurrency('USD');
+                }}>USD</Button>
+                {paymentCurrency === costCurrency && (
                   <Button variant="link" size="sm" className="h-auto text-[10px] p-0 ml-2" onClick={() => setPaidAmount(currentTotal.toFixed(2))}>Tamamını Öde</Button>
                 )}
               </div>
@@ -884,15 +929,23 @@ function PurchaseTab() {
               type="number"
               value={paidAmount}
               onChange={(e) => setPaidAmount(e.target.value)}
+              placeholder="0.00"
             />
           </div>
 
-          {purchaseType === 'single' && unitCost && (
-            <div className={cn('flex justify-between text-sm font-semibold rounded-lg p-2',
-              parseFloat(paidAmount) < unitCostNum ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'
+          {currentTotal > 0 && (
+            <div className={cn('flex justify-between items-center text-sm font-semibold rounded-lg p-2',
+              (parseFloat(paidAmount) || 0) < currentTotal ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'
             )}>
               <span>Kalan Borç</span>
-              <span>{<Money amount={Math.max(0, unitCostNum - parseFloat(paidAmount))} />}</span>
+              <div className="text-right">
+                <p>
+                  {costCurrency === 'USD' ? `$${(currentTotal - (parseFloat(paidAmount) || 0)).toFixed(2)}` : <Money amount={Math.max(0, currentTotal - (parseFloat(paidAmount) || 0))} />}
+                </p>
+                {costCurrency === 'USD' && (
+                  <p className="text-[10px] text-muted-foreground font-normal">≈ {<Money amount={Math.max(0, currentTotal - (parseFloat(paidAmount) || 0)) * Number(usdRate)} />}</p>
+                )}
+              </div>
             </div>
           )}
           <Button className="w-full gap-2" disabled={isSubmitting} onClick={handleSubmit}>

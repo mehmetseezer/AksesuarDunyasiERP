@@ -42,7 +42,7 @@ export function Money({ amount, sub, className, valueClassName, iconClassName, s
           {isHidden ? "••••••" : (
             <span className="flex items-center gap-1.5">
               <span>{tlStr}</span>
-              {!isNaN(val) && usdRate > 0 && !hideUsd && (
+              {!isNaN(val) && usdRate > 1 && !hideUsd && (
                 <>
                   <span className="text-muted-foreground/40 font-normal">/</span>
                   <span>

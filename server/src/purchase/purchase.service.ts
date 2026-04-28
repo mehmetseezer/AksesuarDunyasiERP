@@ -29,16 +29,17 @@ export class PurchaseService {
         where: { id: companyId },
         select: { usd_rate: true },
       });
-      const currentRate = Number(company?.usd_rate || 1);
+      const currentRate = Number(company?.usd_rate || 0);
+
+      if ((dto.cost_currency === 'USD' || dto.payment_currency === 'USD') && currentRate <= 1) {
+        throw new BadRequestException('Dolar kuru ayarlanmamış veya geçersiz! Lütfen ayarlardan güncel kuru giriniz.');
+      }
 
       // Ödeme hesaplamaları
       let totalReducedTlFromDebt = 0;
       let totalPaidTlForRegister = 0;
 
       if (dto.payment_currency === 'USD' && dto.paid_amount_usd > 0) {
-        // Dolar ödemesi: Borçtan alım kuruyla, kasadan güncel kurla düşer. 
-        // Ama alım anında olduğumuz için alım kuru ve güncel kur aynıdır! 
-        // (Yine de mantığı paySupplier ile tutarlı kuralım)
         totalReducedTlFromDebt = dto.paid_amount_usd * currentRate;
         totalPaidTlForRegister = dto.paid_amount_usd * currentRate;
       } else {
@@ -61,9 +62,9 @@ export class PurchaseService {
       });
 
       for (const item of dto.items) {
-        // ... (existing item creation logic remains same)
         let bulkProductId = item.bulk_product_id;
         let singleDeviceId = item.single_device_id;
+        const unitCostTl = dto.cost_currency === 'USD' ? Number(item.unit_cost) * currentRate : Number(item.unit_cost);
 
         if (item.is_new_product || (!bulkProductId && !singleDeviceId)) {
           if (item.type === 'bulk' || (item.brand && !item.single_device_imei)) {
@@ -73,8 +74,8 @@ export class PurchaseService {
                 brand: item.brand || 'Bilinmiyor',
                 model: item.model || '',
                 category: item.category || 'Genel',
-                purchase_price: item.unit_cost,
-                selling_price: item.unit_cost, 
+                purchase_price: unitCostTl,
+                selling_price: unitCostTl, 
                 quantity: 0,
               },
             });
@@ -95,7 +96,7 @@ export class PurchaseService {
                   data: {
                     name: item.name || existingDevice.name,
                     device_condition: item.condition || item.device_condition || 'USED',
-                    purchase_price: item.unit_cost,
+                    purchase_price: unitCostTl,
                     battery_health: item.battery_health,
                     condition_note: item.condition_note,
                     status: DeviceStatus.IN_STOCK,
@@ -111,7 +112,7 @@ export class PurchaseService {
                   name: item.name || `${item.brand || ''} ${item.model || ''}`.trim() || 'Bilinmiyor',
                   imei: imei || `TEMP-${Date.now()}`,
                   device_condition: item.condition || item.device_condition || 'USED',
-                  purchase_price: item.unit_cost,
+                  purchase_price: unitCostTl,
                   battery_health: item.battery_health,
                   condition_note: item.condition_note,
                   status: DeviceStatus.IN_STOCK,
@@ -128,12 +129,12 @@ export class PurchaseService {
             bulk_product_id: bulkProductId,
             single_device_id: singleDeviceId,
             quantity: item.quantity,
-            unit_cost: item.unit_cost,
+            unit_cost: unitCostTl,
             status: ItemStatus.NORMAL,
           },
         });
 
-        totalAmount += Number(item.unit_cost) * item.quantity;
+        totalAmount += unitCostTl * item.quantity;
 
         if (bulkProductId) {
           await tx.bulkProduct.update({

@@ -252,52 +252,103 @@ export class SaleService {
         });
       }
 
-      // 8. Komisyon Hesapla
+      // 8. Komisyon Hesapla (Günlük Kümülatif Kâr Bazlı)
       const rule = await tx.commissionRule.findFirst({
-        where: { company_id: companyId, employee_id: targetEmployeeId, is_active: true },
-        orderBy: { min_profit: 'desc' },
+        where: {
+          company_id: companyId,
+          is_active: true,
+          OR: [
+            { employee_id: targetEmployeeId },
+            { employee_id: null },
+          ],
+        },
+        orderBy: [
+          { employee_id: 'desc' }, // Personel özel kuralı öncelikli
+          { min_profit: 'desc' },   // En yüksek eşikli kural
+        ],
       });
 
-      if (rule && profit >= Number(rule.min_profit)) {
+      if (rule) {
+        const threshold = Number(rule.min_profit);
         let commissionAmount = 0;
-        if (rule.type === CommissionType.PERCENTAGE) {
-          commissionAmount = (profit * Number(rule.value)) / 100;
-        } else if (rule.type === CommissionType.TIERED) {
-          // Kademeli Komisyon: min_profit (eşik), value (başlangıç), step_amount (adım), step_value (eklenen)
-          const baseThreshold = Number(rule.min_profit);
+
+        if (rule.type === CommissionType.TIERED) {
+          // Kademeli Komisyon: GÜNLÜK KÜMÜLATİF HESAPLAMA
           const baseCommission = Number(rule.value);
           const stepAmount = Number(rule.step_amount || 0);
           const stepValue = Number(rule.step_value || 0);
 
-          commissionAmount = baseCommission;
-          if (stepAmount > 0 && profit > baseThreshold) {
-            const extraSteps = Math.floor((profit - baseThreshold) / stepAmount);
-            commissionAmount += extraSteps * stepValue;
+          // Bugün yapılan diğer başarılı satışların toplam kârını bul
+          const startOfDay = new Date();
+          startOfDay.setHours(0, 0, 0, 0);
+          const endOfDay = new Date();
+          endOfDay.setHours(23, 59, 59, 999);
+
+          const previousSales = await tx.sale.aggregate({
+            where: {
+              employee_id: targetEmployeeId,
+              company_id: companyId,
+              created_at: { gte: startOfDay, lte: endOfDay },
+              status: { notIn: [TransactionStatus.CANCELLED, TransactionStatus.RETURNED] },
+              id: { not: sale.id } // Mevcut satış hariç
+            },
+            _sum: { profit: true }
+          });
+
+          const totalProfitSoFar = Number(previousSales._sum.profit || 0);
+          const totalProfitWithCurrent = totalProfitSoFar + profit;
+
+          // Yardımcı fonksiyon: Toplam kâr için hak edilen toplam komisyonu hesapla
+          const calculateDeserved = (totalProfit: number) => {
+            if (totalProfit < threshold) return 0;
+            let total = baseCommission;
+            if (stepAmount > 0 && totalProfit > threshold) {
+              const extraSteps = Math.floor((totalProfit - threshold) / stepAmount);
+              total += extraSteps * stepValue;
+            }
+            return total;
+          };
+
+          const totalDeservedNow = calculateDeserved(totalProfitWithCurrent);
+          const totalDeservedBefore = calculateDeserved(totalProfitSoFar);
+
+          // Bu satış için eklenecek fark
+          commissionAmount = totalDeservedNow - totalDeservedBefore;
+        } else if (rule.type === CommissionType.PERCENTAGE) {
+          // Yüzde hesabı (Eşik kontrolü dahil)
+          if (profit >= threshold) {
+            commissionAmount = (profit * Number(rule.value)) / 100;
           }
         } else {
-          commissionAmount = Number(rule.value);
+          // STATIC
+          if (profit >= threshold) {
+            commissionAmount = Number(rule.value);
+          }
         }
 
-        await tx.commission.create({
-          data: {
-            employee_id: targetEmployeeId,
-            sale_id: sale.id,
-            rule_id: rule.id,
-            rule_snapshot: {
-              name: rule.name,
-              type: rule.type,
-              value: rule.value.toString(),
-              step_amount: rule.step_amount?.toString(),
-              step_value: rule.step_value?.toString(),
+        if (commissionAmount > 0) {
+          await tx.commission.create({
+            data: {
+              employee_id: targetEmployeeId,
+              sale_id: sale.id,
+              rule_id: rule.id,
+              rule_snapshot: {
+                name: rule.name,
+                type: rule.type,
+                value: rule.value.toString(),
+                step_amount: rule.step_amount?.toString(),
+                step_value: rule.step_value?.toString(),
+                is_cumulative: true,
+              },
+              amount: commissionAmount,
             },
-            amount: commissionAmount,
-          },
-        });
+          });
 
-        await tx.employee.update({
-          where: { id: targetEmployeeId },
-          data: { commission_balance: { increment: commissionAmount } },
-        });
+          await tx.employee.update({
+            where: { id: targetEmployeeId },
+            data: { commission_balance: { increment: commissionAmount } },
+          });
+        }
       }
 
       // 9. Audit Log
