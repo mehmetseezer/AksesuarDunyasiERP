@@ -57,7 +57,7 @@ import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import { useRole } from '@/hooks/useRole';
 import api from '@/lib/axios';
-import { Sale, Purchase, Return, Trade, SupplierReturn, SaleItem, PurchaseItem, SupplierReturnItem } from '@/lib/types';
+import { Sale, Purchase, Return, Trade, SupplierReturn, SaleItem, PurchaseItem, SupplierReturnItem, SingleDevice } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
 
