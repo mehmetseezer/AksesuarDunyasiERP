@@ -131,7 +131,7 @@ export default function ReportsPage() {
   const kpis = [
     {
       label: `${labelPrefix} Satış`,
-      value: isLoading ? '...' : <Money amount={dashboard?.today.salesTotal ?? 0} />,
+      value: isLoading ? '...' : <Money amount={dashboard?.today.salesTotal ?? 0} layout="vertical" />,
       sub: `${dashboard?.today.salesCount ?? 0} işlem`,
       icon: ShoppingCart,
       color: 'text-primary',
@@ -139,23 +139,23 @@ export default function ReportsPage() {
     },
     {
       label: `${labelPrefix} Kâr`,
-      value: isLoading ? '...' : <Money amount={dashboard?.today.profit ?? 0} />,
-      sub: `Gider: ${dashboard?.today.expensesTotal ?? 0}`,
+      value: isLoading ? '...' : <Money amount={dashboard?.today.profit ?? 0} layout="vertical" />,
+      sub: `Gider: ₺${Number(dashboard?.today.expensesTotal ?? 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`,
       icon: TrendingUp,
       color: 'text-success',
       bg: 'bg-success/10',
     },
     {
       label: "Kasa Bakiyesi",
-      value: isLoading ? '...' : <Money amount={dashboard?.cashBalance ?? 0} />,
-      sub: `Alacak: ${dashboard?.totalReceivable ?? 0}`,
+      value: isLoading ? '...' : <Money amount={dashboard?.cashBalance ?? 0} layout="vertical" />,
+      sub: `Alacak: ₺${Number(dashboard?.totalReceivable ?? 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`,
       icon: DollarSign,
       color: 'text-warning',
       bg: 'bg-warning/10',
     },
     {
       label: "Stok Değeri",
-      value: isLoading ? '...' : <Money amount={inventory?.totalInventoryValue ?? 0} />,
+      value: isLoading ? '...' : <Money amount={inventory?.totalInventoryValue ?? 0} layout="vertical" />,
       sub: `${inventory?.bulkProductCount ?? 0} sıfır + ${inventory?.singleDeviceCount ?? 0} 2.el`,
       icon: Package,
       color: 'text-foreground',
@@ -233,7 +233,7 @@ export default function ReportsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {kpis.map((kpi) => (
           <Card key={kpi.label} className="border-border/60 shadow-sm">
             <CardContent className="p-5">
@@ -242,9 +242,11 @@ export default function ReportsPage() {
                   <kpi.icon className={cn('h-5 w-5', kpi.color)} />
                 </div>
               </div>
-              <p className="text-2xl font-bold">{kpi.value}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{kpi.label}</p>
-              <p className="text-xs text-muted-foreground/70 mt-0.5">{kpi.sub}</p>
+              <div className="flex flex-col gap-1">
+                <div className="text-xl sm:text-2xl font-bold tracking-tight">{kpi.value}</div>
+                <p className="text-xs text-muted-foreground font-medium">{kpi.label}</p>
+                <p className="text-[10px] text-muted-foreground/60 font-medium uppercase tracking-tight">{kpi.sub}</p>
+              </div>
             </CardContent>
           </Card>
         ))}
@@ -330,27 +332,25 @@ function EndOfDayTab() {
             <Card className="bg-primary/5 border-primary/20 shadow-sm overflow-hidden group hover:border-primary/40 transition-all">
               <CardContent className="p-4 text-center">
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satış Toplamı</p>
-                <p className="text-2xl font-black text-primary">{<Money amount={data.summary.totalSales} />}</p>
+                <Money amount={data.summary.totalSales} layout="vertical" valueClassName="text-xl sm:text-2xl font-black text-primary" className="mx-auto" />
               </CardContent>
             </Card>
             <Card className="bg-success/5 border-success/20 shadow-sm overflow-hidden group hover:border-success/40 transition-all">
               <CardContent className="p-4 text-center">
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satış Kârı</p>
-                <p className="text-2xl font-black text-success">{<Money amount={data.summary.salesProfit} />}</p>
+                <Money amount={data.summary.salesProfit} layout="vertical" valueClassName="text-xl sm:text-2xl font-black text-success" className="mx-auto" />
               </CardContent>
             </Card>
             <Card className="bg-destructive/5 border-destructive/20 shadow-sm overflow-hidden group hover:border-destructive/40 transition-all">
               <CardContent className="p-4 text-center">
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Giderler</p>
-                <p className="text-2xl font-black text-destructive">{<Money amount={data.summary.totalExpenses} />}</p>
+                <Money amount={data.summary.totalExpenses} layout="vertical" valueClassName="text-xl sm:text-2xl font-black text-destructive" className="mx-auto" />
               </CardContent>
             </Card>
             <Card className="bg-warning/5 border-warning/20 shadow-sm overflow-hidden group hover:border-warning/40 transition-all">
               <CardContent className="p-4 text-center">
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Net Kâr</p>
-                <p className={cn("text-2xl font-black", data.summary.netProfit >= 0 ? "text-success" : "text-destructive")}>
-                  {<Money amount={data.summary.netProfit} />}
-                </p>
+                  <Money amount={data.summary.netProfit} layout="vertical" valueClassName={cn("text-xl sm:text-2xl font-black", data.summary.netProfit >= 0 ? "text-success" : "text-destructive")} className="mx-auto" />
               </CardContent>
             </Card>
           </div>
@@ -489,17 +489,17 @@ function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: 
   return (
     <div className="flex flex-col gap-6">
       {summary && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { label: 'Toplam Satış Tutarı', value: <Money amount={summary.totalSales ?? 0} /> },
-            { label: 'Toplam Kâr', value: <Money amount={summary.totalProfit ?? 0} /> },
+            { label: 'Toplam Satış Tutarı', value: <Money amount={summary.totalSales ?? 0} layout="vertical" /> },
+            { label: 'Toplam Kâr', value: <Money amount={summary.totalProfit ?? 0} layout="vertical" /> },
             { label: 'İşlem Sayısı', value: summary.totalCount ?? 0 },
-            { label: 'Ortalama Sepet', value: <Money amount={summary.averageTicket ?? 0} /> },
+            { label: 'Ortalama Sepet', value: <Money amount={summary.averageTicket ?? 0} layout="vertical" /> },
           ].map((s) => (
             <Card key={s.label} className="border-border/60">
               <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">{s.label}</p>
-                <p className="text-xl font-bold mt-1">{s.value}</p>
+                <p className="text-xs text-muted-foreground font-medium mb-1">{s.label}</p>
+                <div className="text-xl font-bold tracking-tight">{s.value}</div>
               </CardContent>
             </Card>
           ))}
@@ -748,16 +748,16 @@ function CashFlowTab({ startDate, endDate }: { startDate?: string; endDate?: str
   return (
     <div className="flex flex-col gap-4">
       {summary && (
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
-            { label: 'Toplam Giriş', value: <Money amount={summary.totalIncome ?? 0} />, color: 'text-success' },
-            { label: 'Toplam Çıkış', value: <Money amount={summary.totalExpense ?? 0} />, color: 'text-destructive' },
-            { label: 'Net Akış', value: <Money amount={summary.netCashFlow ?? 0} />, color: Number(summary.netCashFlow) >= 0 ? 'text-success' : 'text-destructive' },
+            { label: 'Toplam Giriş', value: <Money amount={summary.totalIncome ?? 0} layout="vertical" />, color: 'text-success' },
+            { label: 'Toplam Çıkış', value: <Money amount={summary.totalExpense ?? 0} layout="vertical" />, color: 'text-destructive' },
+            { label: 'Net Akış', value: <Money amount={summary.netCashFlow ?? 0} layout="vertical" />, color: Number(summary.netCashFlow) >= 0 ? 'text-success' : 'text-destructive' },
           ].map((s) => (
             <Card key={s.label} className="border-border/60">
               <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">{s.label}</p>
-                <p className={cn('text-xl font-bold mt-1', s.color)}>{s.value}</p>
+                <p className="text-xs text-muted-foreground font-medium mb-1">{s.label}</p>
+                <div className={cn('text-xl font-bold tracking-tight', s.color)}>{s.value}</div>
               </CardContent>
             </Card>
           ))}
