@@ -12,6 +12,7 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  Request,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -197,5 +198,16 @@ export class EmployeeController {
     @CurrentUser() currentUser: any,
   ) {
     return this.employeeService.makePayment(companyId, id, currentUser.id, dto);
+  }
+
+  @Post(':id/accrue-salary')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Personele maaş tahakkuk et' })
+  async accrueSalary(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() currentUser: any,
+  ) {
+    return this.employeeService.accrueSalary(companyId, id, currentUser.id);
   }
 }

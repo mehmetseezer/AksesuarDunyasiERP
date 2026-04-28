@@ -12,7 +12,6 @@ import {
   Loader2,
   AlertCircle,
   CheckCircle2,
-  ShieldCheck,
   UserCheck,
   UserX,
   Settings,
@@ -20,13 +19,9 @@ import {
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
 } from '@/components/ui/card';
 import {
   Dialog,
@@ -53,7 +48,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PaginationBar } from '@/components/ui/pagination';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { useRole } from '@/hooks/useRole';
@@ -79,19 +73,14 @@ function StatusBadge({ status }: { status: string }) {
   return <span className="badge-slate">Pasif</span>;
 }
 
-
-
 export default function EmployeesPage() {
   const { isAdmin, isManager } = useRole();
   const canEdit = isAdmin || isManager;
 
   const [search, setSearch] = useState('');
   const [showEmpForm, setShowEmpForm] = useState(false);
-  const [showCommForm, setShowCommForm] = useState(false);
   const [editEmp, setEditEmp] = useState<Employee | null>(null);
-  const [editComm, setEditComm] = useState<CommissionRule | null>(null);
   const [deleteEmp, setDeleteEmp] = useState<Employee | null>(null);
-  const [deleteComm, setDeleteComm] = useState<CommissionRule | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const { data: employees,
@@ -100,13 +89,6 @@ export default function EmployeesPage() {
     isLoading: empLoading,
     goToPage: empGoTo,
     refetch: empRefetch, limit: empLimit, changeLimit: empChangeLimit } = usePagination<Employee>('/employees', {}, { initialLimit: 15 });
-
-  const { data: rules,
-    meta: rulesM,
-    page: rulesPage,
-    isLoading: rulesLoading,
-    goToPage: rulesGoTo,
-    refetch: rulesRefetch, limit: rulesLimit, changeLimit: rulesChangeLimit } = usePagination<CommissionRule>('/commissions/rules', {}, { initialLimit: 10 });
 
   const filteredEmps = employees.filter(
     (e) =>
@@ -122,19 +104,6 @@ export default function EmployeesPage() {
       toast.success('Personel başarıyla silindi');
       empRefetch();
       setDeleteEmp(null);
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
-    } finally { setIsDeleting(false); }
-  };
-
-  const handleDeleteComm = async () => {
-    if (!deleteComm) return;
-    setIsDeleting(true);
-    try {
-      await api.delete(`/commissions/rules/${deleteComm.id}`);
-      toast.success('Komisyon kuralı başarıyla silindi');
-      rulesRefetch();
-      setDeleteComm(null);
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
     } finally { setIsDeleting(false); }
@@ -160,6 +129,11 @@ export default function EmployeesPage() {
       key: 'status',
       header: 'Durum',
       render: (row) => <StatusBadge status={row.status} />,
+    },
+    {
+      key: 'balance',
+      header: 'Bakiye',
+      render: (row) => <span className={cn('font-mono font-bold', Number(row.balance) >= 0 ? 'text-success' : 'text-destructive')}><Money amount={row.balance} /></span>,
     },
     {
       key: 'last_login_at',
@@ -190,82 +164,21 @@ export default function EmployeesPage() {
     },
   ];
 
-  const commColumns: ColumnDef<CommissionRule>[] = [
-    {
-      key: 'name',
-      header: 'Kural Adı',
-      render: (row) => <span className="font-semibold">{row.name}</span>,
-    },
-    {
-      key: 'min_profit',
-      header: 'Min. Kâr Eşiği',
-      render: (row) => <span className="font-mono text-sm">{<Money amount={row.min_profit} />}</span>,
-    },
-    {
-      key: 'type',
-      header: 'Tip',
-      render: (row) => {
-        if (row.type === 'PERCENTAGE') return <span className="badge-indigo">Yüzde</span>;
-        if (row.type === 'STATIC') return <span className="badge-amber">Sabit</span>;
-        return <span className="badge-violet">Kademeli</span>;
-      },
-    },
-    {
-      key: 'value',
-      header: 'Değer / Artış',
-      render: (row) => (
-        <div className="flex flex-col">
-          <span className="font-semibold text-primary">
-            {row.type === 'PERCENTAGE' ? `%${row.value}` : <Money amount={row.value} />}
-          </span>
-          {row.type === 'TIERED' && (
-            <span className="text-[10px] text-muted-foreground">
-              +{<Money amount={row.step_value || 0} />} / her {<Money amount={row.step_amount || 0} />}
-            </span>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: 'is_active',
-      header: 'Durum',
-      render: (row) => row.is_active ? <span className="badge-emerald">Aktif</span> : <span className="badge-slate">Pasif</span>,
-    },
-    {
-      key: 'actions',
-      header: '',
-      headerClassName: 'w-20',
-      render: (row) => canEdit ? (
-        <div className="flex items-center gap-1 justify-end">
-          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setEditComm(row); setShowCommForm(true); }}>
-            <Edit2 className="h-3.5 w-3.5" />
-          </Button>
-          {isAdmin && (
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 hover:text-destructive" onClick={() => setDeleteComm(row)}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          )}
-        </div>
-      ) : null,
-    },
-  ];
-
   return (
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Çalışanlar & Komisyon</h1>
-          <p className="page-description">Personel yönetimi ve komisyon kuralları</p>
+          <h1 className="page-title">Çalışanlar</h1>
+          <p className="page-description">Personel yönetimi ve finansal takip</p>
         </div>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         {[
           { label: 'Toplam Personel', value: empMeta.total, icon: Briefcase },
           { label: 'Aktif', value: employees.filter((e) => e.status === 'ACTIVE').length, icon: UserCheck },
           { label: 'Askıda', value: employees.filter((e) => e.status === 'SUSPENDED').length, icon: UserX },
-          { label: 'Komisyon Kuralı', value: rulesM.total, icon: ShieldCheck },
         ].map((s) => (
           <Card key={s.label} className="border-border/60">
             <CardContent className="p-4 flex items-center gap-3">
@@ -281,59 +194,29 @@ export default function EmployeesPage() {
         ))}
       </div>
 
-      {/* Tabs */}
-      <Tabs defaultValue="employees">
-        <TabsList>
-          <TabsTrigger value="employees">Personel Listesi</TabsTrigger>
-          <TabsTrigger value="commission">Komisyon Kuralları</TabsTrigger>
-        </TabsList>
-
-        {/* Employees Tab */}
-        <TabsContent value="employees" className="flex flex-col gap-4 mt-4">
-          <div className="flex items-center gap-3">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input placeholder="İsim veya e-posta ara..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            {canEdit && (
-              <Button className="gap-2" onClick={() => { setEditEmp(null); setShowEmpForm(true); }}>
-                <Plus className="h-4 w-4" />Yeni Personel
-              </Button>
-            )}
+      <div className="flex flex-col gap-4 mt-6">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input placeholder="İsim veya e-posta ara..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <DataTable
-            columns={empColumns}
-            data={filteredEmps}
-            isLoading={empLoading}
-            emptyText="Personel bulunamadı"
-            emptyIcon={<Briefcase className="h-8 w-8 text-muted-foreground/40" />}
-            rowKey={(r) => r.id}
-            tableId="employees"
-          />
-          <PaginationBar page={empPage} totalPages={empMeta.totalPages} onPageChange={empGoTo}  limit={empLimit} onLimitChange={empChangeLimit} />
-        </TabsContent>
-
-        {/* Commission Tab */}
-        <TabsContent value="commission" className="flex flex-col gap-4 mt-4">
-          <div className="flex justify-end">
-            {canEdit && (
-              <Button className="gap-2" onClick={() => { setEditComm(null); setShowCommForm(true); }}>
-                <Plus className="h-4 w-4" />Yeni Kural
-              </Button>
-            )}
-          </div>
-          <DataTable
-            columns={commColumns}
-            data={rules}
-            isLoading={rulesLoading}
-            emptyText="Komisyon kuralı tanımlanmamış"
-            emptyIcon={<Settings className="h-8 w-8 text-muted-foreground/40" />}
-            rowKey={(r) => r.id}
-            tableId="commission_rules"
-          />
-          <PaginationBar page={rulesPage} totalPages={rulesM.totalPages} onPageChange={rulesGoTo}  limit={rulesLimit} onLimitChange={rulesChangeLimit} />
-        </TabsContent>
-      </Tabs>
+          {canEdit && (
+            <Button className="gap-2" onClick={() => { setEditEmp(null); setShowEmpForm(true); }}>
+              <Plus className="h-4 w-4" />Yeni Personel
+            </Button>
+          )}
+        </div>
+        <DataTable
+          columns={empColumns}
+          data={filteredEmps}
+          isLoading={empLoading}
+          emptyText="Personel bulunamadı"
+          emptyIcon={<Briefcase className="h-8 w-8 text-muted-foreground/40" />}
+          rowKey={(r) => r.id}
+          tableId="employees"
+        />
+        <PaginationBar page={empPage} totalPages={empMeta.totalPages} onPageChange={empGoTo}  limit={empLimit} onLimitChange={empChangeLimit} />
+      </div>
 
       {/* Employee Form */}
       {showEmpForm && (
@@ -341,15 +224,6 @@ export default function EmployeesPage() {
           employee={editEmp}
           onClose={() => { setShowEmpForm(false); setEditEmp(null); }}
           onSuccess={() => { empRefetch(); setShowEmpForm(false); setEditEmp(null); }}
-        />
-      )}
-
-      {/* Commission Form */}
-      {showCommForm && (
-        <CommissionFormModal
-          rule={editComm}
-          onClose={() => { setShowCommForm(false); setEditComm(null); }}
-          onSuccess={() => { rulesRefetch(); setShowCommForm(false); setEditComm(null); }}
         />
       )}
 
@@ -368,27 +242,11 @@ export default function EmployeesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {/* Delete Commission Rule */}
-      <AlertDialog open={!!deleteComm} onOpenChange={() => setDeleteComm(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Komisyon kuralını sil?</AlertDialogTitle>
-            <AlertDialogDescription><strong>{deleteComm?.name}</strong> kuralı silinecek.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>İptal</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteComm} className="bg-destructive hover:bg-destructive/90" disabled={isDeleting}>
-              {isDeleting && <Loader2 className="h-4 w-4 animate-spin mr-1" />}Sil
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
 
-// ─── Employee Form ────────────────────────────────────────────
+// ─── Employee Form Modal ──────────────────────────────────────
 function EmployeeFormModal({ employee, onClose, onSuccess }: { employee: Employee | null; onClose: () => void; onSuccess: () => void }) {
   const [name, setName] = useState(employee?.name ?? '');
   const [email, setEmail] = useState(employee?.email ?? '');
@@ -481,23 +339,25 @@ function EmployeeFormModal({ employee, onClose, onSuccess }: { employee: Employe
   );
 }
 
-// ─── Commission Form ──────────────────────────────────────────
-function CommissionFormModal({ rule, onClose, onSuccess }: { rule: CommissionRule | null; onClose: () => void; onSuccess: () => void }) {
+// ─── Commission Form Modal ────────────────────────────────────
+function CommissionFormModal({ rule, onClose, onSuccess, employeeId: targetEmpId }: { rule: CommissionRule | null; onClose: () => void; onSuccess: () => void; employeeId?: number }) {
   const [name, setName] = useState(rule?.name ?? '');
   const [minProfit, setMinProfit] = useState(rule?.min_profit ?? '0');
-  const [type, setType] = useState<'PERCENTAGE' | 'STATIC' | 'TIERED'>(rule?.type ?? 'PERCENTAGE');
+  const [type, setType] = useState<'PERCENTAGE' | 'STATIC' | 'TIERED' | 'DAILY_PROFIT_PERCENTAGE'>(rule?.type ?? 'PERCENTAGE');
   const [value, setValue] = useState(rule?.value ?? '');
   const [stepAmount, setStepAmount] = useState(rule?.step_amount ?? '');
   const [stepValue, setStepValue] = useState(rule?.step_value ?? '');
   const [isActive, setIsActive] = useState(rule?.is_active ?? true);
-  const [employeeId, setEmployeeId] = useState<string>(rule?.employee_id ? String(rule.employee_id) : '');
+  const [employeeId, setEmployeeId] = useState<string>(rule?.employee_id ? String(rule.employee_id) : targetEmpId ? String(targetEmpId) : '');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.get('/employees?limit=100').then((res) => setEmployees(res.data.data || []));
-  }, []);
+    if (!targetEmpId) {
+      api.get('/employees?limit=100').then((res) => setEmployees(res.data.data || []));
+    }
+  }, [targetEmpId]);
 
   const handleSubmit = async () => {
     if (!name || !value) { toast.error('Kural adı ve değer zorunlu'); return; }
@@ -532,17 +392,18 @@ function CommissionFormModal({ rule, onClose, onSuccess }: { rule: CommissionRul
           <DialogTitle>{rule ? 'Kuralı Düzenle' : 'Yeni Komisyon Kuralı'}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">
-          <div className="form-field">
-            <Label>Hedef Personel (Opsiyonel)</Label>
-            <Select value={employeeId} onValueChange={setEmployeeId}>
-              <SelectTrigger><SelectValue placeholder="Tüm Personel (Genel Kural)" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Tüm Personel (Genel Kural)</SelectItem>
-                {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <p className="text-[10px] text-muted-foreground mt-1">Sadece bu personele geçerli olmasını istiyorsanız seçiniz.</p>
-          </div>
+          {!targetEmpId && (
+            <div className="form-field">
+              <Label>Hedef Personel (Opsiyonel)</Label>
+              <Select value={employeeId} onValueChange={setEmployeeId}>
+                <SelectTrigger><SelectValue placeholder="Tüm Personel (Genel Kural)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Tüm Personel (Genel Kural)</SelectItem>
+                  {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="form-field"><Label>Kural Adı *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Yüksek Performans Bonusu" /></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="form-field">
@@ -557,17 +418,18 @@ function CommissionFormModal({ rule, onClose, onSuccess }: { rule: CommissionRul
                   <SelectItem value="PERCENTAGE">Yüzde (%)</SelectItem>
                   <SelectItem value="STATIC">Sabit Tutar (₺)</SelectItem>
                   <SelectItem value="TIERED">Kademeli Artış</SelectItem>
+                  <SelectItem value="DAILY_PROFIT_PERCENTAGE">Günlük Kâr Payı (%)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <div className="form-field">
             <Label>
-              {type === 'PERCENTAGE' ? 'Yüzde Oranı (%)' : 
+              {type.includes('PERCENTAGE') ? 'Yüzde Oranı (%)' : 
                type === 'STATIC' ? 'Sabit Tutar (₺)' : 
                'Başlangıç Komisyonu (₺)'} *
             </Label>
-            <Input type="number" value={value} onChange={(e) => setValue(e.target.value)} placeholder={type === 'PERCENTAGE' ? '10' : '500'} />
+            <Input type="number" value={value} onChange={(e) => setValue(e.target.value)} placeholder={type.includes('PERCENTAGE') ? '10' : '500'} />
           </div>
 
           {type === 'TIERED' && (
@@ -575,25 +437,14 @@ function CommissionFormModal({ rule, onClose, onSuccess }: { rule: CommissionRul
               <div className="form-field">
                 <Label className="text-xs">Artış Adımı (₺)</Label>
                 <Input type="number" value={stepAmount} onChange={(e) => setStepAmount(e.target.value)} placeholder="10000" className="h-8 text-sm" />
-                <p className="text-[9px] text-muted-foreground mt-1">Her X₺ kâr artışında</p>
               </div>
               <div className="form-field">
                 <Label className="text-xs">Ek Komisyon (₺)</Label>
                 <Input type="number" value={stepValue} onChange={(e) => setStepValue(e.target.value)} placeholder="1000" className="h-8 text-sm" />
-                <p className="text-[9px] text-muted-foreground mt-1">Y₺ ekle</p>
-              </div>
-              <div className="col-span-2 text-[10px] text-primary/80 italic">
-                Örn: {minProfit}₺ kâr sonrası her {stepAmount || '...'}₺ için +{stepValue || '...'}₺ eklenir.
               </div>
             </div>
           )}
-          {rule && (
-            <div className="flex items-center gap-2">
-              <input type="checkbox" id="is_active" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="rounded" />
-              <Label htmlFor="is_active">Kural aktif</Label>
-            </div>
-          )}
-          {error && <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive"><AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}</div>}
+          {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>İptal</Button>
@@ -606,3 +457,5 @@ function CommissionFormModal({ rule, onClose, onSuccess }: { rule: CommissionRul
     </Dialog>
   );
 }
+
+export { CommissionFormModal };

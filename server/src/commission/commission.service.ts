@@ -9,18 +9,28 @@ export class CommissionService {
   constructor(private prisma: PrismaService) {}
 
   async createRule(companyId: number, dto: CreateCommissionRuleDto) {
-    return this.prisma.commissionRule.create({
-      data: {
-        company_id: companyId,
-        employee_id: dto.employee_id,
-        name: dto.name,
-        min_profit: dto.min_profit,
-        type: dto.type,
-        value: dto.value,
-        step_amount: dto.step_amount,
-        step_value: dto.step_value,
-        is_active: dto.is_active !== undefined ? dto.is_active : true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      // Eğer çalışana özel bir kural ise ve aktifse, diğer aktif kurallarını pasife çek
+      if (dto.employee_id && dto.is_active !== false) {
+        await tx.commissionRule.updateMany({
+          where: { company_id: companyId, employee_id: dto.employee_id, is_active: true },
+          data: { is_active: false },
+        });
+      }
+
+      return tx.commissionRule.create({
+        data: {
+          company_id: companyId,
+          employee_id: dto.employee_id,
+          name: dto.name,
+          min_profit: dto.min_profit,
+          type: dto.type,
+          value: dto.value,
+          step_amount: dto.step_amount,
+          step_value: dto.step_value,
+          is_active: dto.is_active !== undefined ? dto.is_active : true,
+        },
+      });
     });
   }
 
@@ -65,18 +75,32 @@ export class CommissionService {
   async updateRule(companyId: number, id: number, dto: UpdateCommissionRuleDto) {
     await this.findOneRule(companyId, id); // check existence
 
-    return this.prisma.commissionRule.update({
-      where: { id },
-      data: {
-        name: dto.name,
-        employee_id: dto.employee_id,
-        min_profit: dto.min_profit,
-        type: dto.type,
-        value: dto.value,
-        step_amount: dto.step_amount,
-        step_value: dto.step_value,
-        is_active: dto.is_active,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.employee_id && dto.is_active === true) {
+        await tx.commissionRule.updateMany({
+          where: { 
+            company_id: companyId, 
+            employee_id: dto.employee_id, 
+            is_active: true,
+            id: { not: id } 
+          },
+          data: { is_active: false },
+        });
+      }
+
+      return tx.commissionRule.update({
+        where: { id },
+        data: {
+          name: dto.name,
+          employee_id: dto.employee_id,
+          min_profit: dto.min_profit,
+          type: dto.type,
+          value: dto.value,
+          step_amount: dto.step_amount,
+          step_value: dto.step_value,
+          is_active: dto.is_active,
+        },
+      });
     });
   }
 

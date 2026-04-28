@@ -134,6 +134,16 @@ export class EmployeeService {
         _count: {
           select: { sales: true, purchases: true },
         },
+        commissionRules: {
+          where: { is_active: true },
+        },
+        commissions: {
+          take: 5,
+          orderBy: { created_at: 'desc' },
+          include: {
+            rule: { select: { name: true } }
+          }
+        }
       },
     });
 
@@ -436,10 +446,13 @@ export class EmployeeService {
 
       if (!employee) throw new NotFoundException('Personel bulunamadı');
 
-      // 1. Avans bakiyesini güncelle
+      // 1. Bakiyeyi güncelle (Avans verince çalışanın bizdeki alacağı azalır veya borcu artar)
       await tx.employee.update({
         where: { id: employeeId },
-        data: { advance_balance: { increment: dto.amount } },
+        data: { 
+          advance_balance: { increment: dto.amount },
+          balance: { decrement: dto.amount }
+        },
       });
 
       // 2. Kasa kontrolü ve güncelleme
@@ -487,20 +500,21 @@ export class EmployeeService {
       if (!employee) throw new NotFoundException('Personel bulunamadı');
 
       // Bakiyeleri güncelle
+      const amount = Number(dto.amount);
+      const updateData: any = {
+        balance: { decrement: amount }
+      };
+
       if (dto.category === 'KOMİSYON') {
-        if (Number(employee.commission_balance) < dto.amount) {
-          throw new BadRequestException('Yetersiz komisyon bakiyesi');
-        }
-        await tx.employee.update({
-          where: { id: employeeId },
-          data: { commission_balance: { decrement: dto.amount } },
-        });
+        updateData.commission_balance = { decrement: amount };
       } else if (dto.category === 'AVANS_KAPAMA') {
-         await tx.employee.update({
-           where: { id: employeeId },
-           data: { advance_balance: { decrement: dto.amount } },
-         });
+        updateData.advance_balance = { decrement: amount };
       }
+
+      await tx.employee.update({
+        where: { id: employeeId },
+        data: updateData,
+      });
 
       // Kasa kontrolü ve güncelleme (Nakit çıkışı)
       const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
@@ -535,6 +549,39 @@ export class EmployeeService {
       });
 
       return { message: 'Ödeme başarıyla kaydedildi' };
+    });
+  }
+
+  async accrueSalary(companyId: number, employeeId: number, currentEmployeeId: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const employee = await tx.employee.findFirst({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+      });
+
+      if (!employee) throw new NotFoundException('Personel bulunamadı');
+      if (Number(employee.salary) <= 0) throw new BadRequestException('Personel maaşı tanımlanmamış');
+
+      const salaryAmount = Number(employee.salary);
+
+      // Bakiyeyi artır (Maaş hak edildi)
+      await tx.employee.update({
+        where: { id: employeeId },
+        data: { balance: { increment: salaryAmount } },
+      });
+
+      // Audit log
+      await tx.auditLog.create({
+        data: {
+          company_id: companyId,
+          employee_id: currentEmployeeId,
+          action: AuditAction.EMPLOYEE_UPDATE,
+          entity: 'Employee',
+          entity_id: employeeId,
+          new_value: { action: 'SALARY_ACCRUAL', amount: salaryAmount },
+        },
+      });
+
+      return { message: 'Maaş başarıyla tahakkuk ettirildi', amount: salaryAmount };
     });
   }
 }

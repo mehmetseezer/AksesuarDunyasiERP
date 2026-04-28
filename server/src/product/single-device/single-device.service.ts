@@ -58,7 +58,7 @@ export class SingleDeviceService {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const [data, total] = await Promise.all([
+    const [data, total, statsData] = await Promise.all([
       this.prisma.singleDevice.findMany({
         where: {
           company_id: companyId,
@@ -74,6 +74,7 @@ export class SingleDeviceService {
           deleted_at: null,
         },
       }),
+      this.calculateStats(companyId),
     ]);
 
     return {
@@ -84,6 +85,34 @@ export class SingleDeviceService {
         limit,
         totalPages: Math.ceil(total / limit),
       },
+      stats: statsData,
+    };
+  }
+
+  private async calculateStats(companyId: number) {
+    const [inStockData, totalSold] = await Promise.all([
+      this.prisma.singleDevice.aggregate({
+        where: {
+          company_id: companyId,
+          status: DeviceStatus.IN_STOCK,
+          deleted_at: null,
+        },
+        _sum: { purchase_price: true },
+        _count: { id: true },
+      }),
+      this.prisma.singleDevice.count({
+        where: {
+          company_id: companyId,
+          status: DeviceStatus.SOLD,
+          deleted_at: null,
+        },
+      }),
+    ]);
+
+    return {
+      totalInStock: inStockData._count.id || 0,
+      totalStockValue: inStockData._sum.purchase_price || 0,
+      totalSold: totalSold || 0,
     };
   }
 
@@ -95,7 +124,7 @@ export class SingleDeviceService {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const [data, total] = await Promise.all([
+    const [data, total, statsData] = await Promise.all([
       this.prisma.singleDevice.findMany({
         where: {
           company_id: companyId,
@@ -113,6 +142,7 @@ export class SingleDeviceService {
           deleted_at: null,
         },
       }),
+      this.calculateStats(companyId),
     ]);
 
     return {
@@ -123,6 +153,7 @@ export class SingleDeviceService {
         limit,
         totalPages: Math.ceil(total / limit),
       },
+      stats: statsData,
     };
   }
 

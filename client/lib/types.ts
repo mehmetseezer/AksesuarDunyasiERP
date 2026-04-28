@@ -25,6 +25,7 @@ export interface Employee {
   salary: string | number;
   commission_balance: string | number;
   advance_balance: string | number;
+  balance: string | number;
   created_at: string;
   updated_at: string;
   _count?: {
@@ -239,7 +240,7 @@ export interface Trade {
 }
 
 // ==================== KOMİSYON ====================
-export type CommissionType = 'PERCENTAGE' | 'STATIC' | 'TIERED';
+export type CommissionType = 'PERCENTAGE' | 'STATIC' | 'TIERED' | 'DAILY_PROFIT_PERCENTAGE';
 
 export interface CommissionRule {
   id: number;

@@ -59,7 +59,7 @@ export default function CustomersPage() {
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data: customers, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Customer>('/customers', {}, { initialLimit: 15 });
+  const { data: customers, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<Customer>('/customers', {}, { initialLimit: 15 });
 
   const filtered = customers.filter(
     (c) =>
@@ -107,8 +107,8 @@ export default function CustomersPage() {
       key: 'balance',
       header: 'Bakiye (Borç)',
       render: (row) => (
-        <span className={cn('font-semibold', Number(row.balance) > 0 ? 'text-destructive' : 'text-muted-foreground')}>
-          {Number(row.balance) > 0 ? <Money amount={row.balance} /> : '—'}
+        <span className={cn('font-semibold', Number(row.balance) > 0 ? 'text-destructive' : Number(row.balance) < 0 ? 'text-success' : 'text-muted-foreground')}>
+          <Money amount={row.balance} />
         </span>
       ),
     },
@@ -194,7 +194,7 @@ export default function CustomersPage() {
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground uppercase tracking-wide">Borçlu Müşteri</p>
             <p className="text-3xl font-bold mt-1 text-destructive">
-              {customers.filter((c) => Number(c.balance) > 0).length}
+              {stats?.debtorCount ?? '...'}
             </p>
           </CardContent>
         </Card>
@@ -202,7 +202,7 @@ export default function CustomersPage() {
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground uppercase tracking-wide">Toplam Alacak</p>
             <p className="text-3xl font-bold mt-1 text-destructive">
-              {<Money amount={customers.reduce((s, c) => s + Number(c.balance), 0)} />}
+              {stats ? <Money amount={stats.totalDebt} /> : '...'}
             </p>
           </CardContent>
         </Card>

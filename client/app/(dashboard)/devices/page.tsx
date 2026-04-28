@@ -266,7 +266,7 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
   const [deleteTarget, setDeleteTarget] = useState<SingleDevice | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<SingleDevice>('/single-devices', statusFilter ? { status: statusFilter } : {}, { initialLimit: 15 });
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<SingleDevice>('/single-devices', statusFilter ? { status: statusFilter } : {}, { initialLimit: 15 });
 
   const filtered = data.filter(
     (p) =>
@@ -375,10 +375,10 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
   return (
     <div className="flex flex-col gap-4">
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
-        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stokta</p><p className="text-3xl font-bold mt-1 text-success">{meta.total}</p></CardContent></Card>
-        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Bu Sayfada Stokta</p><p className="text-3xl font-bold mt-1">{statusCounts.IN_STOCK}</p></CardContent></Card>
-        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Bu Sayfada Satıldı</p><p className="text-3xl font-bold mt-1 text-muted-foreground">{statusCounts.SOLD}</p></CardContent></Card>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam Stok</p><p className="text-3xl font-bold mt-1 text-emerald-600">{stats?.totalInStock ?? '...'}</p></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stok Değeri</p><div className="text-2xl font-bold mt-1 text-primary">{stats ? <Money amount={stats.totalStockValue} /> : '...'}</div></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam Satılan</p><p className="text-3xl font-bold mt-1 text-blue-600">{stats?.totalSold ?? '...'}</p></CardContent></Card>
       </div>
 
       {/* Controls */}

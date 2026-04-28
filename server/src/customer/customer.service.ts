@@ -42,7 +42,7 @@ export class CustomerService {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const [data, total] = await Promise.all([
+    const [data, total, statsData, debtSum, creditSum] = await Promise.all([
       this.prisma.customer.findMany({
         where: {
           company_id: companyId,
@@ -67,6 +67,20 @@ export class CustomerService {
           deleted_at: null,
         },
       }),
+      this.prisma.customer.aggregate({
+        where: { company_id: companyId, deleted_at: null },
+        _sum: { balance: true },
+        _count: { id: true },
+      }),
+      this.prisma.customer.aggregate({
+        where: { company_id: companyId, deleted_at: null, balance: { gt: 0 } },
+        _sum: { balance: true },
+        _count: { id: true },
+      }),
+      this.prisma.customer.aggregate({
+        where: { company_id: companyId, deleted_at: null, balance: { lt: 0 } },
+        _sum: { balance: true },
+      }),
     ]);
 
     return {
@@ -76,6 +90,12 @@ export class CustomerService {
         page,
         limit,
         totalPages: Math.ceil(total / limit),
+      },
+      stats: {
+        totalBalance: statsData._sum.balance || 0,
+        totalDebt: debtSum._sum.balance || 0,
+        totalCredit: Math.abs(Number(creditSum._sum.balance || 0)),
+        debtorCount: debtSum._count.id || 0,
       },
     };
   }
