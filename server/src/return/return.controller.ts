@@ -31,7 +31,7 @@ import { Role } from '@prisma/client';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('returns')
 export class ReturnController {
-  constructor(private readonly returnService: ReturnService) {}
+  constructor(private readonly returnService: ReturnService) { }
 
   @Post()
   @Roles(Role.ADMIN, Role.MANAGER)

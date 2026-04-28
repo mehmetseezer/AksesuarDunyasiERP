@@ -52,8 +52,9 @@ export class SupplierController {
   findAll(
     @CompanyId() companyId: number,
     @Query() pagination: PaginationDto,
+    @Query('search') search?: string,
   ) {
-    return this.supplierService.findAll(companyId, pagination);
+    return this.supplierService.findAll(companyId, pagination, search);
   }
 
   @Get(':id')

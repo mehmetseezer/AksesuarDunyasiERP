@@ -88,8 +88,9 @@ function AuditContent() {
 
   // Parametreleri memoize ederek sonsuz döngüyü ve filtreleme hatalarını önle
   const params = useMemo(() => ({
-    action: actionFilter || undefined
-  }), [actionFilter]);
+    action: actionFilter || undefined,
+    search: search || undefined
+  }), [actionFilter, search]);
 
   const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<AuditLog>(
     '/audit-logs',
@@ -97,14 +98,6 @@ function AuditContent() {
     { initialLimit: 20 },
   );
 
-  const filtered = useMemo(() => {
-    if (!search) return data;
-    return data.filter(
-      (log) =>
-        (log.employee?.name ?? '').toLowerCase().includes(search.toLowerCase()) ||
-        log.entity.toLowerCase().includes(search.toLowerCase()),
-    );
-  }, [data, search]);
 
   const columns: ColumnDef<AuditLog>[] = [
     {
@@ -226,7 +219,7 @@ function AuditContent() {
       {/* Table */}
       <DataTable
         columns={columns}
-        data={filtered}
+        data={data}
         isLoading={isLoading}
         emptyText="Denetim kaydı bulunamadı"
         emptyIcon={<ShieldCheck className="h-8 w-8 text-muted-foreground/40" />}

@@ -39,16 +39,26 @@ export class SupplierService {
   async findAll(
     companyId: number,
     pagination: PaginationDto,
+    search?: string,
   ): Promise<PaginatedResult<any>> {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
+    const where: any = {
+      company_id: companyId,
+      deleted_at: null,
+    };
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
     const [data, total, statsData, companyData] = await Promise.all([
       this.prisma.supplier.findMany({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
+        where,
         include: {
           purchases: {
             where: { status: 'COMPLETED' },
@@ -64,10 +74,7 @@ export class SupplierService {
         take: limit,
       }),
       this.prisma.supplier.count({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
+        where,
       }),
       this.prisma.supplier.aggregate({
         where: { company_id: companyId, deleted_at: null },

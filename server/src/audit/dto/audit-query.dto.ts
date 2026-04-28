@@ -6,4 +6,7 @@ export class AuditQueryDto extends PaginationDto {
   @IsOptional()
   @IsEnum(AuditAction)
   action?: AuditAction;
+
+  @IsOptional()
+  search?: string;
 }

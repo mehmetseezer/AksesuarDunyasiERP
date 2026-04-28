@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Response } from 'express';
+import { PaginationDto } from '../common/dto/pagination.dto';
 
 @Injectable()
 export class SuperAdminService {
@@ -57,16 +58,43 @@ export class SuperAdminService {
   // ==============================
   // COMPANIES (TENANTS)
   // ==============================
-  async getCompanies() {
-    return this.prisma.company.findMany({
-      include: {
-        package: true,
-        _count: {
-          select: { employees: true, bulkProducts: true, singleDevices: true },
+  async getCompanies(pagination: PaginationDto, search?: string) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const where: any = {};
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { subdomain: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const [data, total] = await Promise.all([
+      this.prisma.company.findMany({
+        where,
+        include: {
+          package: true,
+          _count: {
+            select: { employees: true, bulkProducts: true, singleDevices: true },
+          },
         },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.company.count({ where }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
       },
-      orderBy: { created_at: 'desc' },
-    });
+    };
   }
 
   private slugify(text: string): string {
@@ -144,10 +172,34 @@ export class SuperAdminService {
   // ==============================
   // PACKAGES
   // ==============================
-  async getPackages() {
-    return this.prisma.package.findMany({
-      orderBy: { price: 'asc' },
-    });
+  async getPackages(pagination: PaginationDto, search?: string) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const where: any = {};
+    if (search) {
+      where.name = { contains: search, mode: 'insensitive' };
+    }
+
+    const [data, total] = await Promise.all([
+      this.prisma.package.findMany({
+        where,
+        orderBy: { price: 'asc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.package.count({ where }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async createPackage(data: any) {

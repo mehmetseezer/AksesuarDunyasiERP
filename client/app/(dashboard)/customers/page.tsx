@@ -58,14 +58,12 @@ export default function CustomersPage() {
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data: customers, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<Customer>('/customers', {}, { initialLimit: 15 });
-
-  const filtered = customers.filter(
-    (c) =>
-      c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.phone.includes(search) ||
-      (c.identity_no ?? '').includes(search),
+  const { data: customers, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<Customer>(
+    '/customers',
+    { search: search || undefined },
+    { initialLimit: 15 }
   );
+
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -221,7 +219,7 @@ export default function CustomersPage() {
       {/* Table */}
       <DataTable
         columns={columns}
-        data={filtered}
+        data={customers}
         isLoading={isLoading}
         emptyText="Müşteri bulunamadı"
         emptyIcon={<Users className="h-8 w-8 text-muted-foreground/40" />}

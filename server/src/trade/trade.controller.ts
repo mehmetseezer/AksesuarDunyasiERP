@@ -31,7 +31,7 @@ import { Role } from '@prisma/client';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('trades')
 export class TradeController {
-  constructor(private readonly tradeService: TradeService) {}
+  constructor(private readonly tradeService: TradeService) { }
 
   @Post()
   @Roles(Role.ADMIN, Role.MANAGER)

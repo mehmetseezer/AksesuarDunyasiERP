@@ -5,4 +5,8 @@ export class ExpenseQueryDto extends PaginationDto {
   @IsOptional()
   @IsString()
   category?: string;
+
+  @IsOptional()
+  @IsString()
+  search?: string;
 }

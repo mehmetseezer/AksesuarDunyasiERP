@@ -16,7 +16,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class TradeService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(companyId: number, employeeId: number, dto: CreateTradeDto) {
     const targetEmployeeId = dto.employee_id || employeeId;
@@ -79,20 +79,20 @@ export class TradeService {
               },
             },
           });
-          
+
           let lastExitInfo = '';
           if (existing) {
             if (existing.status !== DeviceStatus.SOLD) {
               throw new BadRequestException(`IMEI ${item.single_device_imei} zaten kayıtlı (Durum: ${existing.status})`);
             }
-            
+
             // Daha önce satılmış bir cihaz geri alınıyor
             const lastExit = await tx.stockMovement.findFirst({
               where: { single_device_id: existing.id, type: MovementType.OUT },
               orderBy: { created_at: 'desc' },
             });
-            
-            lastExitInfo = lastExit 
+
+            lastExitInfo = lastExit
               ? ` (Daha önce vardı. Son çıkış: ${new Date(lastExit.created_at).toLocaleDateString('tr-TR')} - ${lastExit.reason})`
               : ' (Daha önce vardı)';
 
@@ -180,13 +180,13 @@ export class TradeService {
       const [bulkProducts, singleDevices] = await Promise.all([
         bulkProductIds.length > 0
           ? tx.bulkProduct.findMany({
-              where: { id: { in: bulkProductIds }, company_id: companyId, deleted_at: null },
-            })
+            where: { id: { in: bulkProductIds }, company_id: companyId, deleted_at: null },
+          })
           : [],
         singleDeviceIds.length > 0
           ? tx.singleDevice.findMany({
-              where: { id: { in: singleDeviceIds }, company_id: companyId, deleted_at: null },
-            })
+            where: { id: { in: singleDeviceIds }, company_id: companyId, deleted_at: null },
+          })
           : [],
       ]);
 
@@ -612,19 +612,19 @@ export class TradeService {
         });
       }
 
-        // 6. Statüleri Güncelle
-        await tx.sale.update({
-          where: { id: trade.sale_id },
-          data: { status: TransactionStatus.CANCELLED },
-        });
-        await tx.purchase.update({
-          where: { id: trade.purchase_id },
-          data: { status: TransactionStatus.CANCELLED },
-        });
-        const updatedTrade = await tx.trade.update({
-          where: { id },
-          data: { status: TransactionStatus.CANCELLED },
-        });
+      // 6. Statüleri Güncelle
+      await tx.sale.update({
+        where: { id: trade.sale_id },
+        data: { status: TransactionStatus.CANCELLED },
+      });
+      await tx.purchase.update({
+        where: { id: trade.purchase_id },
+        data: { status: TransactionStatus.CANCELLED },
+      });
+      const updatedTrade = await tx.trade.update({
+        where: { id },
+        data: { status: TransactionStatus.CANCELLED },
+      });
 
       return updatedTrade;
     });

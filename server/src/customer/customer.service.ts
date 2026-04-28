@@ -38,16 +38,27 @@ export class CustomerService {
   async findAll(
     companyId: number,
     pagination: PaginationDto,
+    search?: string,
   ): Promise<PaginatedResult<any>> {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
+    const where: any = {
+      company_id: companyId,
+      deleted_at: null,
+    };
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } },
+        { identity_no: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
     const [data, total, statsData, debtSum, creditSum] = await Promise.all([
       this.prisma.customer.findMany({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
+        where,
         orderBy: { name: 'asc' },
         skip,
         take: limit,
@@ -62,23 +73,20 @@ export class CustomerService {
         },
       }),
       this.prisma.customer.count({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
+        where,
       }),
       this.prisma.customer.aggregate({
-        where: { company_id: companyId, deleted_at: null },
+        where,
         _sum: { balance: true },
         _count: { id: true },
       }),
       this.prisma.customer.aggregate({
-        where: { company_id: companyId, deleted_at: null, balance: { gt: 0 } },
+        where: { ...where, balance: { gt: 0 } },
         _sum: { balance: true },
         _count: { id: true },
       }),
       this.prisma.customer.aggregate({
-        where: { company_id: companyId, deleted_at: null, balance: { lt: 0 } },
+        where: { ...where, balance: { lt: 0 } },
         _sum: { balance: true },
       }),
     ]);

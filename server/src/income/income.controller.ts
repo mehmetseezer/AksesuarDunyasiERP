@@ -36,7 +36,7 @@ export class IncomeController {
     @Request() req,
     @Query() query: IncomeQueryDto,
   ) {
-    return this.incomeService.findAll(req.user.companyId, query, query.category);
+    return this.incomeService.findAll(req.user.companyId, query, query.category, query.search);
   }
 
   @Get(':id')

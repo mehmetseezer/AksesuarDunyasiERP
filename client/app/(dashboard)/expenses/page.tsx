@@ -75,17 +75,13 @@ export default function ExpensesPage() {
   const filters = useMemo(() => {
     const f: Record<string, string> = {};
     if (categoryFilter !== 'all') f.category = categoryFilter;
+    if (search) f.search = search;
     return f;
-  }, [categoryFilter]);
+  }, [categoryFilter, search]);
 
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } =
     usePagination<Expense>('/expenses', filters, { initialLimit: 15 });
 
-  const filtered = data.filter(
-    (e) =>
-      e.title.toLowerCase().includes(search.toLowerCase()) ||
-      (e.description && e.description.toLowerCase().includes(search.toLowerCase()))
-  );
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -197,7 +193,7 @@ export default function ExpensesPage() {
       <div className="mt-4 border-border/60 rounded-xl overflow-hidden shadow-sm bg-card">
         <DataTable
           columns={columns}
-          data={filtered}
+          data={data}
           isLoading={isLoading}
           emptyText="Herhangi bir gider kaydı bulunamadı"
           emptyIcon={<TrendingDown className="h-8 w-8 text-muted-foreground/40" />}

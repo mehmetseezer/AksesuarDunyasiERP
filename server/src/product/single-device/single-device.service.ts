@@ -54,25 +54,32 @@ export class SingleDeviceService {
   async findAll(
     companyId: number,
     pagination: PaginationDto,
+    search?: string,
   ): Promise<PaginatedResult<any>> {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
+    const where: any = {
+      company_id: companyId,
+      deleted_at: null,
+    };
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { imei: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
     const [data, total, statsData] = await Promise.all([
       this.prisma.singleDevice.findMany({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
+        where,
         orderBy: { name: 'asc' },
         skip,
         take: limit,
       }),
       this.prisma.singleDevice.count({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
+        where,
       }),
       this.calculateStats(companyId),
     ]);
@@ -120,27 +127,33 @@ export class SingleDeviceService {
     companyId: number,
     status: DeviceStatus,
     pagination: PaginationDto,
+    search?: string,
   ): Promise<PaginatedResult<any>> {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
+    const where: any = {
+      company_id: companyId,
+      status,
+      deleted_at: null,
+    };
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { imei: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
     const [data, total, statsData] = await Promise.all([
       this.prisma.singleDevice.findMany({
-        where: {
-          company_id: companyId,
-          status,
-          deleted_at: null,
-        },
+        where,
         orderBy: { name: 'asc' },
         skip,
         take: limit,
       }),
       this.prisma.singleDevice.count({
-        where: {
-          company_id: companyId,
-          status,
-          deleted_at: null,
-        },
+        where,
       }),
       this.calculateStats(companyId),
     ]);
@@ -168,9 +181,7 @@ export class SingleDeviceService {
         saleItems: {
           include: {
             sale: {
-              select: {
-                id: true,
-                created_at: true,
+              include: {
                 customer: { select: { name: true } },
                 employee: { select: { name: true } },
               },
@@ -180,9 +191,7 @@ export class SingleDeviceService {
         purchaseItems: {
           include: {
             purchase: {
-              select: {
-                id: true,
-                created_at: true,
+              include: {
                 supplier: { select: { name: true } },
                 customer: { select: { name: true } },
                 employee: { select: { name: true } },
@@ -193,9 +202,7 @@ export class SingleDeviceService {
         returnItems: {
           include: {
             return: {
-              select: {
-                id: true,
-                created_at: true,
+              include: {
                 customer: { select: { name: true } },
                 employee: { select: { name: true } },
               },
@@ -205,9 +212,7 @@ export class SingleDeviceService {
         supplierReturnItems: {
           include: {
             supplierReturn: {
-              select: {
-                id: true,
-                created_at: true,
+              include: {
                 supplier: { select: { name: true } },
                 employee: { select: { name: true } },
               },
@@ -223,6 +228,69 @@ export class SingleDeviceService {
 
     if (!product) {
       throw new NotFoundException('Ürün bulunamadı');
+    }
+
+    return product;
+  }
+
+  async findByImei(companyId: number, imei: string) {
+    const product = await this.prisma.singleDevice.findFirst({
+      where: {
+        imei,
+        company_id: companyId,
+        deleted_at: null,
+      },
+      include: {
+        saleItems: {
+          include: {
+            sale: {
+              include: {
+                customer: { select: { name: true } },
+                employee: { select: { name: true } },
+              },
+            },
+          },
+        },
+        purchaseItems: {
+          include: {
+            purchase: {
+              include: {
+                supplier: { select: { name: true } },
+                customer: { select: { name: true } },
+                employee: { select: { name: true } },
+              },
+            },
+          },
+        },
+        returnItems: {
+          include: {
+            return: {
+              include: {
+                customer: { select: { name: true } },
+                employee: { select: { name: true } },
+              },
+            },
+          },
+        },
+        supplierReturnItems: {
+          include: {
+            supplierReturn: {
+              include: {
+                supplier: { select: { name: true } },
+                employee: { select: { name: true } },
+              },
+            },
+          },
+        },
+        stockMovements: {
+          orderBy: { created_at: 'desc' },
+          take: 20,
+        },
+      },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Bu IMEI numarasına ait ürün bulunamadı');
     }
 
     return product;

@@ -29,7 +29,7 @@ import { CurrentUser } from '../auth/decorators/user.decorator';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('sales')
 export class SaleController {
-  constructor(private readonly saleService: SaleService) {}
+  constructor(private readonly saleService: SaleService) { }
 
   @Post()
   @ApiOperation({ summary: 'Yeni satış oluştur' })
@@ -88,4 +88,4 @@ export class SaleController {
   ) {
     return this.saleService.cancel(companyId, id, user.id);
   }
-}
+}

@@ -8,4 +8,7 @@ export class SingleDeviceQueryDto extends PaginationDto {
   @IsOptional()
   @IsEnum(DeviceStatus)
   status?: DeviceStatus;
+
+  @IsOptional()
+  search?: string;
 }

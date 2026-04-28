@@ -63,13 +63,12 @@ export default function SuppliersPage() {
   const [deleteTarget, setDeleteTarget] = useState<Supplier | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data: suppliers, meta, page, isLoading, error, goToPage, refetch, limit, changeLimit, stats } = usePagination<Supplier>('/suppliers', {}, { initialLimit: 15 });
-
-  const filtered = suppliers.filter(
-    (s) =>
-      s.name.toLowerCase().includes(search.toLowerCase()) ||
-      (s.phone ?? '').includes(search),
+  const { data: suppliers, meta, page, isLoading, error, goToPage, refetch, limit, changeLimit, stats } = usePagination<Supplier>(
+    '/suppliers',
+    { search: search || undefined },
+    { initialLimit: 15 }
   );
+
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -245,7 +244,7 @@ export default function SuppliersPage() {
       {/* Table */}
       <DataTable
         columns={columns}
-        data={filtered}
+        data={suppliers}
         isLoading={isLoading}
         emptyText="Tedarikçi bulunamadı"
         emptyIcon={<Truck className="h-8 w-8 text-muted-foreground/40" />}

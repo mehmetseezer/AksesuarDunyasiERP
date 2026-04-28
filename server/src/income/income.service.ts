@@ -77,15 +77,23 @@ export class IncomeService {
     companyId: number,
     pagination: PaginationDto,
     category?: string,
+    search?: string,
   ): Promise<PaginatedResult<any>> {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const where = {
+    const where: any = {
       company_id: companyId,
       deleted_at: null,
       ...(category && { category }),
     };
+
+    if (search) {
+      where.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
+      ];
+    }
 
     const [data, total] = await Promise.all([
       this.prisma.income.findMany({

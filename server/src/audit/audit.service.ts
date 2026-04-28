@@ -12,14 +12,22 @@ export class AuditService {
     companyId: number,
     pagination: PaginationDto,
     action?: AuditAction,
+    search?: string,
   ): Promise<PaginatedResult<any>> {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const where = {
+    const where: any = {
       company_id: companyId,
       ...(action && { action }),
     };
+
+    if (search) {
+      where.OR = [
+        { entity: { contains: search, mode: 'insensitive' } },
+        { employee: { name: { contains: search, mode: 'insensitive' } } },
+      ];
+    }
 
     const [data, total] = await Promise.all([
       this.prisma.auditLog.findMany({

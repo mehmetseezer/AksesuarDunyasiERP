@@ -55,8 +55,9 @@ export class BulkProductController {
   findAll(
     @CompanyId() companyId: number,
     @Query() pagination: PaginationDto,
+    @Query('search') search?: string,
   ) {
-    return this.bulkProductService.findAll(companyId, pagination);
+    return this.bulkProductService.findAll(companyId, pagination, search);
   }
 
   @Get(':id')

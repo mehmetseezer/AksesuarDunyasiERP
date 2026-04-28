@@ -23,6 +23,7 @@ import {
   Smartphone,
   Edit2,
   Check,
+  Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -104,16 +105,16 @@ function dateStr(d: string) {
 
 function renderProducts(items: any[] | undefined) {
   if (!items || items.length === 0) return <span className="text-muted-foreground">—</span>;
-  
+
   const first = items[0];
-  const name = first.bulkProduct 
-    ? `${first.bulkProduct.brand} ${first.bulkProduct.model}` 
+  const name = first.bulkProduct
+    ? `${first.bulkProduct.brand} ${first.bulkProduct.model}`
     : first.singleDevice?.name || '—';
 
-  const href = first.bulkProduct 
-    ? `/devices?search=${first.bulkProduct.barcode}` 
-    : (first.singleDevice && first.singleDevice.id) 
-      ? `/devices/${first.singleDevice.id}` 
+  const href = first.bulkProduct
+    ? `/devices?search=${first.bulkProduct.barcode}`
+    : (first.singleDevice && first.singleDevice.id)
+      ? `/devices/${first.singleDevice.id}`
       : null;
 
   const content = items.length > 1 ? (
@@ -153,6 +154,7 @@ export default function TransactionsPage() {
           <TabsTrigger value="returns" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><RotateCcw className="h-3.5 w-3.5" />İadeler</TabsTrigger>
           <TabsTrigger value="supplier-returns" className="gap-1.5 whitespace-nowrap min-w-[160px] md:min-w-0"><Truck className="h-3.5 w-3.5" />Tedarikçi İadeleri</TabsTrigger>
           <TabsTrigger value="trades" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><ArrowRightLeft className="h-3.5 w-3.5" />Takaslar</TabsTrigger>
+          <TabsTrigger value="imei-search" className="gap-1.5 whitespace-nowrap min-w-[140px] md:min-w-0"><Search className="h-3.5 w-3.5" />IMEI Sorgu</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sales"><SalesTab /></TabsContent>
@@ -160,6 +162,7 @@ export default function TransactionsPage() {
         <TabsContent value="returns"><ReturnsTab /></TabsContent>
         <TabsContent value="supplier-returns"><SupplierReturnsTab /></TabsContent>
         <TabsContent value="trades"><TradesTab /></TabsContent>
+        <TabsContent value="imei-search"><IMEISearchTab /></TabsContent>
       </Tabs>
     </div>
   );
@@ -257,7 +260,7 @@ function SalesTab() {
         rowKey={(r) => r.id}
         tableId="transactions_sales"
       />
-      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
       {selected && (
         <SaleDetailModal
@@ -304,7 +307,7 @@ function PurchasesTab() {
         <span className="text-sm">
           {row.supplier ? <span className="badge-indigo">{row.supplier.name}</span>
             : row.customer ? <span className="badge-amber">{row.customer.name}</span>
-            : <span className="text-muted-foreground">—</span>}
+              : <span className="text-muted-foreground">—</span>}
         </span>
       ),
     },
@@ -383,7 +386,7 @@ function PurchasesTab() {
         rowKey={(r) => r.id}
         tableId="transactions_purchases"
       />
-      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
       {selected && (
         <PurchaseDetailModal
@@ -517,7 +520,7 @@ function ReturnsTab() {
         rowKey={(r) => r.id}
         tableId="transactions_returns"
       />
-      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
       {showCreateModal && (
         <CreateReturnModal
@@ -568,8 +571,8 @@ function TradesTab() {
         return diff > 0
           ? <span className="badge-amber">+<Money amount={diff} specificRate={row.usd_rate} /></span>
           : diff < 0
-          ? <span className="badge-rose"><Money amount={diff} specificRate={row.usd_rate} /></span>
-          : <span className="badge-slate">Eşit</span>;
+            ? <span className="badge-rose"><Money amount={diff} specificRate={row.usd_rate} /></span>
+            : <span className="badge-slate">Eşit</span>;
       },
     },
     {
@@ -634,23 +637,23 @@ function TradesTab() {
         rowKey={(r) => r.id}
         tableId="transactions_trades"
       />
-      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
     </div>
   );
 }
 
 // ─── Sale Detail Modal ────────────────────────────────────────
 // ─── Sale Detail Modal ────────────────────────────────────────
-function SaleDetailModal({ 
-  sale, 
-  onClose, 
+function SaleDetailModal({
+  sale,
+  onClose,
   onUpdate,
-  onReturn 
-}: { 
-  sale: Sale; 
-  onClose: () => void; 
+  onReturn
+}: {
+  sale: Sale;
+  onClose: () => void;
   onUpdate?: () => void;
-  onReturn?: (sale: Sale) => void 
+  onReturn?: (sale: Sale) => void
 }) {
   const { isAdmin, isManager } = useRole();
   const [isEditingPayment, setIsEditingPayment] = useState(false);
@@ -720,8 +723,8 @@ function SaleDetailModal({
                 {sale.items?.map((item: SaleItem, i: number) => (
                   <div key={i} className="flex justify-between p-3 text-sm bg-background/50">
                     <div className="flex items-center gap-2">
-                      <Link 
-                        href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : (item.singleDevice && item.singleDevice.id) ? `/devices/${item.singleDevice.id}` : '#'} 
+                      <Link
+                        href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : (item.singleDevice && item.singleDevice.id) ? `/devices/${item.singleDevice.id}` : '#'}
                         className="font-medium hover:text-primary transition-colors cursor-pointer"
                       >
                         {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
@@ -738,14 +741,14 @@ function SaleDetailModal({
 
           <div className="flex flex-col gap-2 bg-muted/40 rounded-xl p-4 border border-border/60">
             <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam</span><span className="text-lg font-bold"><Money amount={sale.total_amount} specificRate={sale.usd_rate} /></span></div>
-            
+
             <div className="flex justify-between items-center py-1 border-t border-border/20 mt-1 pt-2">
               <span className="text-muted-foreground">Ödenen</span>
               {isEditingPayment ? (
                 <div className="flex items-center gap-2 animate-in fade-in slide-in-from-right-2 duration-200">
-                  <Input 
-                    type="number" 
-                    value={newPaidAmount} 
+                  <Input
+                    type="number"
+                    value={newPaidAmount}
                     onChange={(e) => setNewPaidAmount(e.target.value)}
                     className="h-8 w-28 text-right font-bold py-0"
                     autoFocus
@@ -761,9 +764,9 @@ function SaleDetailModal({
                 <div className="flex items-center gap-2 group">
                   <span className="font-bold text-emerald-600 text-lg"><Money amount={sale.paid_amount} specificRate={sale.usd_rate} /></span>
                   {(isAdmin || isManager) && sale.status !== 'RETURNED' && sale.status !== 'CANCELLED' && (
-                    <Button 
-                      size="icon" 
-                      variant="ghost" 
+                    <Button
+                      size="icon"
+                      variant="ghost"
                       className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-primary"
                       onClick={() => setIsEditingPayment(true)}
                     >
@@ -781,7 +784,7 @@ function SaleDetailModal({
               </div>
             )}
           </div>
-          
+
           <div className="grid grid-cols-2 gap-2 mt-2">
             {canReturn && (
               <Button variant="outline" className="border-dashed border-destructive/30 text-destructive/70 hover:text-destructive hover:bg-destructive/5 gap-2" onClick={() => onReturn(sale)}>
@@ -1109,8 +1112,8 @@ function SupplierReturnsTab() {
     {
       key: 'received_amount',
       header: 'Alınan Nakit',
-      render: (row) => Number(row.received_amount) > 0 
-        ? <span className="badge-rose"><Money amount={row.received_amount} specificRate={row.usd_rate} /></span> 
+      render: (row) => Number(row.received_amount) > 0
+        ? <span className="badge-rose"><Money amount={row.received_amount} specificRate={row.usd_rate} /></span>
         : <span className="text-muted-foreground text-xs">Borçtan Düşüldü</span>,
     },
     {
@@ -1193,7 +1196,7 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
         <DialogHeader>
           <DialogTitle>İade Detayı #{data.id}</DialogTitle>
         </DialogHeader>
-        
+
         <div className="space-y-6 py-4">
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div className="space-y-1">
@@ -1215,59 +1218,321 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
           </div>
 
           <div className="space-y-3">
-             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">İade Edilen Ürünler</h3>
-             <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
-                {data.items?.map((item: SupplierReturnItem) => (
-                  <div key={item.id} className="p-3 text-sm hover:bg-muted/5 transition-colors">
-                    <div className="flex justify-between items-start mb-1">
-                      <div className="flex items-center gap-2">
-                        {item.bulk_product_id ? <Package className="h-4 w-4 text-indigo-500" /> : <Smartphone className="h-4 w-4 text-amber-500" />}
-                        <Link
-                          href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : item.singleDevice ? `/devices/${item.singleDevice.id}` : '#'}
-                          className="font-bold hover:text-primary transition-colors cursor-pointer"
-                        >
-                          {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
-                          {item.quantity > 1 ? ` ×${item.quantity}` : ''}
-                        </Link>
-                      </div>
-                      <span className="font-black text-primary"><Money amount={Number(item.unit_price) * item.quantity} specificRate={data.usd_rate} /></span>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">İade Edilen Ürünler</h3>
+            <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+              {data.items?.map((item: SupplierReturnItem) => (
+                <div key={item.id} className="p-3 text-sm hover:bg-muted/5 transition-colors">
+                  <div className="flex justify-between items-start mb-1">
+                    <div className="flex items-center gap-2">
+                      {item.bulk_product_id ? <Package className="h-4 w-4 text-indigo-500" /> : <Smartphone className="h-4 w-4 text-amber-500" />}
+                      <Link
+                        href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : item.singleDevice ? `/devices/${item.singleDevice.id}` : '#'}
+                        className="font-bold hover:text-primary transition-colors cursor-pointer"
+                      >
+                        {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                        {item.quantity > 1 ? ` ×${item.quantity}` : ''}
+                      </Link>
                     </div>
-                    {(item.purchaseItem as any) && (
-                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-1">
-                         <ShoppingCart className="h-3 w-3" />
-                         <span>Alım #{(item.purchaseItem as any).purchase?.id} ({new Date((item.purchaseItem as any).purchase?.created_at).toLocaleDateString()})</span>
-                      </div>
-                    )}
-                    {item.singleDevice?.imei && (
-                      <p className="text-[10px] font-mono text-muted-foreground mt-0.5 ml-6">IMEI: {item.singleDevice.imei}</p>
-                    )}
+                    <span className="font-black text-primary"><Money amount={Number(item.unit_price) * item.quantity} specificRate={data.usd_rate} /></span>
                   </div>
-                ))}
-             </div>
+                  {(item.purchaseItem as any) && (
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-1">
+                      <ShoppingCart className="h-3 w-3" />
+                      <span>Alım #{(item.purchaseItem as any).purchase?.id} ({new Date((item.purchaseItem as any).purchase?.created_at).toLocaleDateString()})</span>
+                    </div>
+                  )}
+                  {item.singleDevice?.imei && (
+                    <p className="text-[10px] font-mono text-muted-foreground mt-0.5 ml-6">IMEI: {item.singleDevice.imei}</p>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="bg-muted/20 rounded-2xl p-4 border border-border/40 space-y-2">
-             <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Toplam İade Değeri</span>
-                <span className="font-bold"><Money amount={data.total_amount} specificRate={data.usd_rate} /></span>
-             </div>
-             <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground text-success font-medium">Alınan Nakit</span>
-                <span className="font-bold text-success"><Money amount={data.received_amount} specificRate={data.usd_rate} /></span>
-             </div>
-             <div className="flex justify-between items-center pt-2 border-t border-border/40">
-                <span className="text-sm font-bold">Borçtan Düşülen</span>
-                <span className="text-xl font-black text-destructive">
-                   <Money amount={Number(data.total_amount) - Number(data.received_amount)} specificRate={data.usd_rate} />
-                </span>
-             </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Toplam İade Değeri</span>
+              <span className="font-bold"><Money amount={data.total_amount} specificRate={data.usd_rate} /></span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground text-success font-medium">Alınan Nakit</span>
+              <span className="font-bold text-success"><Money amount={data.received_amount} specificRate={data.usd_rate} /></span>
+            </div>
+            <div className="flex justify-between items-center pt-2 border-t border-border/40">
+              <span className="text-sm font-bold">Borçtan Düşülen</span>
+              <span className="text-xl font-black text-destructive">
+                <Money amount={Number(data.total_amount) - Number(data.received_amount)} specificRate={data.usd_rate} />
+              </span>
+            </div>
           </div>
         </div>
-        
+
         <div className="flex justify-end">
-           <Button variant="outline" onClick={onClose}>Kapat</Button>
+          <Button variant="outline" onClick={onClose}>Kapat</Button>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// ═══ IMEI SEARCH ══════════════════════════════════════════════
+function IMEISearchTab() {
+  const [imei, setImei] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [device, setDevice] = useState<SingleDevice | null>(null);
+  const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
+  const [selectedPurchase, setSelectedPurchase] = useState<Purchase | null>(null);
+  const { isAdmin, isManager } = useRole();
+
+  const handleSearch = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!imei.trim()) return;
+
+    setLoading(true);
+    setDevice(null);
+    try {
+      const res = await api.get(`/single-devices/imei/${imei.trim()}`);
+      setDevice(res.data);
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Cihaz bulunamadı');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-6 mt-6">
+      <Card className="border-primary/20 bg-primary/5">
+        <CardContent className="pt-6">
+          <form onSubmit={handleSearch} className="flex gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="IMEI Numarası Yazın..."
+                value={imei}
+                onChange={(e) => setImei(e.target.value)}
+                className="pl-10 h-11 text-lg font-mono tracking-wider"
+              />
+            </div>
+            <Button type="submit" size="lg" disabled={loading} className="px-8">
+              {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Search className="h-4 w-4 mr-2" />}
+              Sorgula
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {device && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          {/* Device Info */}
+          <Card className="lg:col-span-1">
+            <CardHeader className="pb-3">
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle className="text-xl">{device.name}</CardTitle>
+                  <CardDescription className="font-mono mt-1">IMEI: {device.imei}</CardDescription>
+                </div>
+                <Badge variant={device.status === 'IN_STOCK' ? 'default' : 'secondary'} className={cn(
+                  device.status === 'IN_STOCK' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-slate-500/20'
+                )}>
+                  {device.status === 'IN_STOCK' ? 'Stokta' : device.status === 'SOLD' ? 'Satıldı' : device.status === 'RETURNED' ? 'İade Alındı' : device.status}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-muted-foreground text-[10px] uppercase font-bold">Durum</p>
+                  <p className="font-medium">{device.device_condition === 'NEW' ? 'Sıfır' : 'İkinci El'}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground text-[10px] uppercase font-bold">Alış Fiyatı</p>
+                  <p className="font-medium"><Money amount={device.purchase_price} /></p>
+                </div>
+                {device.battery_health && (
+                  <div>
+                    <p className="text-muted-foreground text-[10px] uppercase font-bold">Pil Sağlığı</p>
+                    <p className="font-medium">%{device.battery_health}</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-muted-foreground text-[10px] uppercase font-bold">Eklenme</p>
+                  <p className="font-medium">{dateStr(device.created_at)}</p>
+                </div>
+              </div>
+              {device.specs && (
+                <div className="pt-2 border-t border-border/40">
+                  <p className="text-muted-foreground text-[10px] uppercase font-bold mb-1">Özellikler</p>
+                  <p className="text-sm">{device.specs}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Transaction History */}
+          <div className="lg:col-span-2 space-y-6">
+            <div className="space-y-4">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                <RefreshCcw className="h-4 w-4" /> İşlem Geçmişi
+              </h3>
+
+              <div className="space-y-3">
+                {/* Alım İşlemi */}
+                {device.purchaseItems?.map((pi: any, i: number) => (
+                  <div key={`p-${i}`} className="bg-card border border-border/60 rounded-xl p-4 flex justify-between items-center group hover:border-primary/40 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="h-10 w-10 rounded-full bg-indigo-500/10 flex items-center justify-center text-indigo-500">
+                        <ShoppingBag className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold">Alım İşlemi #{pi.purchase?.id}</span>
+                          <span className="text-[10px] text-muted-foreground">{dateStr(pi.purchase?.created_at)}</span>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          {pi.purchase?.supplier?.name || pi.purchase?.customer?.name || 'Bilinmeyen Kaynak'} tarafından getirildi
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className="font-bold"><Money amount={pi.unit_cost} specificRate={pi.purchase?.usd_rate} /></p>
+                        <p className="text-[10px] text-muted-foreground">Birim Maliyet</p>
+                      </div>
+                      <Button size="icon" variant="ghost" onClick={() => setSelectedPurchase(pi.purchase)}>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Satış İşlemi */}
+                {device.saleItems?.map((si: any, i: number) => (si.sale && (
+                  <div key={`s-${i}`} className="bg-card border border-border/60 rounded-xl p-4 flex justify-between items-center group hover:border-primary/40 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="h-10 w-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                        <ShoppingCart className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold">Satış İşlemi #{si.sale?.id}</span>
+                          <span className="text-[10px] text-muted-foreground">{dateStr(si.sale?.created_at)}</span>
+                          <TransactionStatusBadge status={si.sale?.status} />
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          {si.sale?.customer?.name || 'Anonim'} müşterisine satıldı
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className="font-bold text-emerald-600"><Money amount={si.unit_price} specificRate={si.sale?.usd_rate} /></p>
+                        <p className="text-[10px] text-muted-foreground">Satış Fiyatı</p>
+                      </div>
+                      <Button size="icon" variant="ghost" onClick={() => setSelectedSale(si.sale)}>
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )))}
+
+                {/* İade İşlemi */}
+                {device.returnItems?.map((ri: any, i: number) => (ri.return && (
+                  <div key={`r-${i}`} className="bg-card border border-border/60 rounded-xl p-4 flex justify-between items-center group hover:border-primary/40 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="h-10 w-10 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-500">
+                        <RotateCcw className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold">İade İşlemi #{ri.return?.id}</span>
+                          <span className="text-[10px] text-muted-foreground">{dateStr(ri.return?.created_at)}</span>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Müşteriden iade alındı
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className="font-bold text-rose-600"><Money amount={ri.unit_price} specificRate={ri.return?.usd_rate} /></p>
+                        <p className="text-[10px] text-muted-foreground">İade Tutarı</p>
+                      </div>
+                      <Button size="icon" variant="ghost">
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )))}
+
+                {(!device.purchaseItems?.length && !device.saleItems?.length && !device.returnItems?.length) && (
+                  <div className="text-center py-12 border-2 border-dashed border-border/40 rounded-2xl bg-muted/5">
+                    <AlertCircle className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
+                    <p className="text-muted-foreground">Bu cihaza ait işlem geçmişi bulunamadı.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Stock Movements */}
+            {device.stockMovements && device.stockMovements.length > 0 && (
+              <div className="space-y-4">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                  <ArrowRightLeft className="h-4 w-4" /> Stok Hareketleri
+                </h3>
+                <div className="bg-card border border-border/60 rounded-xl overflow-hidden">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-muted/30 text-[11px] uppercase font-bold text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-2">Tarih</th>
+                        <th className="px-4 py-2">Tür</th>
+                        <th className="px-4 py-2">Sebep</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {device.stockMovements.map((m: any, i: number) => (
+                        <tr key={i} className="hover:bg-muted/10 transition-colors">
+                          <td className="px-4 py-2 text-muted-foreground text-xs">{dateStr(m.created_at)}</td>
+                          <td className="px-4 py-2">
+                            <Badge variant={m.type === 'IN' ? 'default' : 'destructive'} className="text-[10px] h-4 px-1.5">
+                              {m.type === 'IN' ? 'Giriş' : 'Çıkış'}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-2 text-muted-foreground">{m.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!device && !loading && imei && (
+        <div className="text-center py-20 bg-muted/5 border-2 border-dashed border-border/40 rounded-3xl animate-in fade-in zoom-in-95">
+          <Smartphone className="h-12 w-12 text-muted-foreground/20 mx-auto mb-4" />
+          <h3 className="text-lg font-bold text-muted-foreground/60">Sonuç Bulunamadı</h3>
+          <p className="text-muted-foreground/40 max-w-xs mx-auto">Girdiğiniz IMEI numarasına ait herhangi bir cihaz veya işlem kaydı bulunamadı.</p>
+        </div>
+      )}
+
+      {selectedSale && (
+        <SaleDetailModal
+          sale={selectedSale}
+          onClose={() => setSelectedSale(null)}
+          onUpdate={() => handleSearch()}
+        />
+      )}
+
+      {selectedPurchase && (
+        <PurchaseDetailModal
+          purchase={selectedPurchase}
+          onClose={() => setSelectedPurchase(null)}
+          onUpdate={() => handleSearch()}
+        />
+      )}
+    </div>
   );
 }

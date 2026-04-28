@@ -35,6 +35,6 @@ export class AuditController {
     @CompanyId() companyId: number,
     @Query() query: AuditQueryDto,
   ) {
-    return this.auditService.findAll(companyId, query, query.action);
+    return this.auditService.findAll(companyId, query, query.action, query.search);
   }
 }

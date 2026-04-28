@@ -56,8 +56,9 @@ export class CustomerController {
   findAll(
     @CompanyId() companyId: number,
     @Query() pagination: PaginationDto,
+    @Query('search') search?: string,
   ) {
-    return this.customerService.findAll(companyId, pagination);
+    return this.customerService.findAll(companyId, pagination, search);
   }
 
   @Get(':id')

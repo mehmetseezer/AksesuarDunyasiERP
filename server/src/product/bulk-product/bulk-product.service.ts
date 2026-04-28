@@ -58,25 +58,33 @@ export class BulkProductService {
   async findAll(
     companyId: number,
     pagination: PaginationDto,
+    search?: string,
   ): Promise<PaginatedResult<any>> {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
+    const where: any = {
+      company_id: companyId,
+      deleted_at: null,
+    };
+
+    if (search) {
+      where.OR = [
+        { brand: { contains: search, mode: 'insensitive' } },
+        { model: { contains: search, mode: 'insensitive' } },
+        { barcode: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
     const [data, total] = await Promise.all([
       this.prisma.bulkProduct.findMany({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
+        where,
         orderBy: [{ brand: 'asc' }, { model: 'asc' }],
         skip,
         take: limit,
       }),
       this.prisma.bulkProduct.count({
-        where: {
-          company_id: companyId,
-          deleted_at: null,
-        },
+        where,
       }),
     ]);
 

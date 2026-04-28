@@ -6,7 +6,7 @@ import { MovementType, DeviceStatus, CashTransactionType, TransactionStatus } fr
 
 @Injectable()
 export class SupplierReturnService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(companyId: number, employeeId: number, dto: CreateSupplierReturnDto) {
     const supplier = await this.prisma.supplier.findFirst({
@@ -31,7 +31,7 @@ export class SupplierReturnService {
       // 1. İade kaydı oluştur
       const receivedCurrency = dto.received_currency || 'TL';
       const usdRate = dto.usd_rate || company?.usd_rate || 0;
-      const receivedAmountTl = receivedCurrency === 'USD' 
+      const receivedAmountTl = receivedCurrency === 'USD'
         ? Number(dto.received_amount) * Number(usdRate)
         : Number(dto.received_amount);
 
@@ -344,7 +344,7 @@ export class SupplierReturnService {
         const allReturned = allItems.every(i => (i as any).status === 'RETURNED');
         const anyReturned = allItems.some(i => (i as any).status === 'RETURNED' || (i as any).status === 'PARTIALLY_RETURNED');
         const purchaseStatus = allReturned ? 'RETURNED' : (anyReturned ? 'PARTIALLY_RETURNED' : 'COMPLETED');
-        
+
         await tx.purchase.update({
           where: { id: supplierReturn.purchase_id },
           data: { status: purchaseStatus } as any

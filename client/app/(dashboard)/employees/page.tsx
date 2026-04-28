@@ -88,13 +88,15 @@ export default function EmployeesPage() {
     page: empPage,
     isLoading: empLoading,
     goToPage: empGoTo,
-    refetch: empRefetch, limit: empLimit, changeLimit: empChangeLimit } = usePagination<Employee>('/employees', {}, { initialLimit: 15 });
-
-  const filteredEmps = employees.filter(
-    (e) =>
-      e.name.toLowerCase().includes(search.toLowerCase()) ||
-      e.email.toLowerCase().includes(search.toLowerCase()),
+    refetch: empRefetch, 
+    limit: empLimit, 
+    changeLimit: empChangeLimit 
+  } = usePagination<Employee>(
+    '/employees', 
+    { search: search || undefined }, 
+    { initialLimit: 15 }
   );
+
 
   const handleDeleteEmp = async () => {
     if (!deleteEmp) return;
@@ -208,7 +210,7 @@ export default function EmployeesPage() {
         </div>
         <DataTable
           columns={empColumns}
-          data={filteredEmps}
+          data={employees}
           isLoading={empLoading}
           emptyText="Personel bulunamadı"
           emptyIcon={<Briefcase className="h-8 w-8 text-muted-foreground/40" />}

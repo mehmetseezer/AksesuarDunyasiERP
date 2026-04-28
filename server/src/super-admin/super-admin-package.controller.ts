@@ -1,6 +1,7 @@
-import { Controller, Get, Post, Body, Param, Put, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, UseGuards, Query } from '@nestjs/common';
 import { SuperAdminService } from './super-admin.service';
 import { SuperAdminJwtAuthGuard } from './guards/super-admin-jwt.guard';
+import { PaginationDto } from '../common/dto/pagination.dto';
 
 @UseGuards(SuperAdminJwtAuthGuard)
 @Controller('super-admin/packages')
@@ -8,8 +9,8 @@ export class SuperAdminPackageController {
   constructor(private readonly superAdminService: SuperAdminService) {}
 
   @Get()
-  getPackages() {
-    return this.superAdminService.getPackages();
+  getPackages(@Query() pagination: PaginationDto, @Query('search') search?: string) {
+    return this.superAdminService.getPackages(pagination, search);
   }
 
   @Post()

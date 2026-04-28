@@ -97,14 +97,8 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
   const [deleteTarget, setDeleteTarget] = useState<BulkProduct | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<BulkProduct>('/bulk-products', {}, { initialLimit: 15 });
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<BulkProduct>('/bulk-products', { search: search || undefined }, { initialLimit: 15 });
 
-  const filtered = data.filter(
-    (p) =>
-      `${p.brand} ${p.model}`.toLowerCase().includes(search.toLowerCase()) ||
-      (p.barcode ?? '').includes(search) ||
-      (p.category ?? '').toLowerCase().includes(search.toLowerCase()),
-  );
 
   const totalValue = data.reduce((s, p) => s + Number(p.purchase_price) * p.quantity, 0);
   const lowStock = data.filter((p) => p.quantity <= 2).length;
@@ -219,7 +213,7 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
 
       <DataTable
         columns={columns}
-        data={filtered}
+        data={data}
         isLoading={isLoading}
         emptyText="Ürün bulunamadı"
         emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
@@ -266,13 +260,8 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
   const [deleteTarget, setDeleteTarget] = useState<SingleDevice | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<SingleDevice>('/single-devices', statusFilter ? { status: statusFilter } : {}, { initialLimit: 15 });
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<SingleDevice>('/single-devices', { status: statusFilter || undefined, search: search || undefined }, { initialLimit: 15 });
 
-  const filtered = data.filter(
-    (p) =>
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      (p.imei && p.imei.includes(search)),
-  );
 
   const statusCounts = {
     IN_STOCK: data.filter((p) => p.status === 'IN_STOCK').length,
@@ -410,7 +399,7 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
 
       <DataTable
         columns={columns}
-        data={filtered}
+        data={data}
         isLoading={isLoading}
         emptyText="Cihaz bulunamadı"
         emptyIcon={<Smartphone className="h-8 w-8 text-muted-foreground/40" />}

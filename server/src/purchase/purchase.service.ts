@@ -18,7 +18,7 @@ import {
 
 @Injectable()
 export class PurchaseService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(companyId: number, employeeId: number, dto: CreatePurchaseDto) {
     const targetEmployeeId = dto.employee_id || employeeId;
@@ -75,7 +75,7 @@ export class PurchaseService {
                 model: item.model || '',
                 category: item.category || 'Genel',
                 purchase_price: unitCostTl,
-                selling_price: unitCostTl, 
+                selling_price: unitCostTl,
                 quantity: 0,
               },
             });

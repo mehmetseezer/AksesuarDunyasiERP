@@ -17,7 +17,7 @@ import {
 
 @Injectable()
 export class ReturnService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(companyId: number, employeeId: number, dto: CreateReturnDto) {
     const sale = await this.prisma.sale.findFirst({
@@ -105,7 +105,7 @@ export class ReturnService {
       // a. Komisyon Güncelleme / İptali
       const refundRatio = dto.refund_amount / totalReturnAmount;
       const originalCommission = await tx.commission.findUnique({ where: { sale_id: sale.id } });
-      
+
       if (originalCommission) {
         const newCommissionAmount = Number(originalCommission.amount) * (1 - refundRatio);
         const commissionDiff = Number(originalCommission.amount) - newCommissionAmount;
@@ -176,7 +176,7 @@ export class ReturnService {
       const allItems = await tx.saleItem.findMany({ where: { sale_id: sale.id } });
       const allReturned = allItems.every(i => i.status === ItemStatus.RETURNED);
       const anyReturned = allItems.some(i => i.status === ItemStatus.RETURNED || i.status === ItemStatus.PARTIALLY_RETURNED);
-      
+
       await tx.sale.update({
         where: { id: sale.id },
         data: {
@@ -299,7 +299,7 @@ export class ReturnService {
         if (saleItem) {
           const newReturnedQty = saleItem.returned_quantity - item.quantity;
           const status = newReturnedQty === 0 ? ItemStatus.NORMAL : ItemStatus.PARTIALLY_RETURNED;
-          
+
           await tx.saleItem.update({
             where: { id: saleItem.id },
             data: {
@@ -347,7 +347,7 @@ export class ReturnService {
       const updatedSaleItems = await tx.saleItem.findMany({ where: { sale_id: returnRecord.sale_id } });
       const allReturned = updatedSaleItems.every(i => i.status === ItemStatus.RETURNED);
       const anyReturned = updatedSaleItems.some(i => i.status === ItemStatus.RETURNED || i.status === ItemStatus.PARTIALLY_RETURNED);
-      
+
       await tx.sale.update({
         where: { id: returnRecord.sale_id },
         data: {

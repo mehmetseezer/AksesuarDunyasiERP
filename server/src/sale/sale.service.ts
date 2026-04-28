@@ -20,7 +20,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class SaleService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(companyId: number, employeeId: number, dto: CreateSaleDto) {
     const targetEmployeeId = dto.employee_id || employeeId;
@@ -268,7 +268,7 @@ export class SaleService {
       for (const rule of applicableRules) {
         let commissionAmount = 0;
         const threshold = Number(rule.min_profit);
-        
+
         // Eğer kural bir çalışana atanmışsa o alır, atanmamışsa (global ise) satışı yapan alır
         const recipientId = rule.employee_id || targetEmployeeId;
 
@@ -346,7 +346,7 @@ export class SaleService {
 
           await tx.employee.update({
             where: { id: recipientId },
-            data: { 
+            data: {
               commission_balance: { increment: commissionAmount },
               balance: { increment: commissionAmount }
             },
@@ -585,7 +585,7 @@ export class SaleService {
       for (const commission of commissions) {
         await tx.employee.update({
           where: { id: commission.employee_id },
-          data: { 
+          data: {
             commission_balance: { decrement: commission.amount },
             balance: { decrement: commission.amount }
           },

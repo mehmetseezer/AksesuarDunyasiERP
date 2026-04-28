@@ -58,9 +58,9 @@ export class SingleDeviceController {
     @Query() query: SingleDeviceQueryDto,
   ) {
     if (query.status) {
-      return this.singleDeviceService.findByStatus(companyId, query.status, query);
+      return this.singleDeviceService.findByStatus(companyId, query.status, query, query.search);
     }
-    return this.singleDeviceService.findAll(companyId, query);
+    return this.singleDeviceService.findAll(companyId, query, query.search);
   }
 
   @Get(':id')
@@ -71,6 +71,16 @@ export class SingleDeviceController {
     @Param('id', ParseIntPipe) id: number,
   ) {
     return this.singleDeviceService.findOne(companyId, id);
+  }
+
+  @Get('imei/:imei')
+  @ApiOperation({ summary: 'IMEI ile tekil cihaz getir' })
+  @ApiResponse({ status: 404, description: 'Ürün bulunamadı' })
+  findByImei(
+    @CompanyId() companyId: number,
+    @Param('imei') imei: string,
+  ) {
+    return this.singleDeviceService.findByImei(companyId, imei);
   }
 
   @Patch(':id')

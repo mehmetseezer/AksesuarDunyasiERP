@@ -6,7 +6,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 @Controller('supplier-return')
 @UseGuards(JwtAuthGuard)
 export class SupplierReturnController {
-  constructor(private readonly supplierReturnService: SupplierReturnService) {}
+  constructor(private readonly supplierReturnService: SupplierReturnService) { }
 
   @Post()
   create(@Request() req, @Body() createSupplierReturnDto: CreateSupplierReturnDto) {

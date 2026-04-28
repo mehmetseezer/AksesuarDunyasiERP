@@ -58,7 +58,7 @@ export class ExpenseController {
     @CompanyId() companyId: number,
     @Query() query: ExpenseQueryDto,
   ) {
-    return this.expenseService.findAll(companyId, query, query.category);
+    return this.expenseService.findAll(companyId, query, query.category, query.search);
   }
 
   @Get(':id')
