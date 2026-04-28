@@ -29,10 +29,7 @@ export function Money({ amount, sub, className, valueClassName, iconClassName, s
   const val = Number(amount);
   const usdRate = Number(specificRate || globalUsdRate);
   const isHidden = isPrivacyMode && !peek;
-
   const tlStr = isNaN(val) ? '₺0,00' : `₺${val.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
-  
-  const isHidden = isPrivacyMode && !peek;
 
   return (
     <span className={cn("relative group/money inline-block", className)}>
