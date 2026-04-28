@@ -14,9 +14,10 @@ interface MoneyProps {
   iconClassName?: string;
   specificRate?: string | number;
   hideUsd?: boolean;
+  layout?: 'horizontal' | 'vertical';
 }
 
-export function Money({ amount, sub, className, valueClassName, iconClassName, specificRate, hideUsd }: MoneyProps) {
+export function Money({ amount, sub, className, valueClassName, iconClassName, specificRate, hideUsd, layout = 'horizontal' }: MoneyProps) {
   const { isPrivacyMode, usdRate: globalUsdRate } = useSettings();
   const [mounted, setMounted] = useState(false);
   
@@ -32,22 +33,39 @@ export function Money({ amount, sub, className, valueClassName, iconClassName, s
   const isHidden = isPrivacyMode && !peek;
   const tlStr = isNaN(val) ? '₺0,00' : `₺${val.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
 
+  const showUsd = !isNaN(val) && usdRate > 1 && !hideUsd;
+
   return (
     <span className={cn("relative group/money inline-block", className)}>
-      <span className="flex items-center justify-between gap-1.5">
+      <span className={cn(
+        "flex gap-1.5",
+        layout === 'vertical' ? "flex-col items-start" : "items-center justify-between"
+      )}>
         <span className={cn(
           valueClassName || "text-sm font-semibold tracking-normal",
-          isHidden && "text-muted-foreground/50 tracking-[0.1em]"
+          isHidden && "text-muted-foreground/50 tracking-[0.1em]",
+          "tabular-nums"
         )}>
           {isHidden ? "••••••" : (
-            <span className="flex items-center gap-1.5">
+            <span className={cn(
+              "flex gap-1.5",
+              layout === 'vertical' ? "flex-col items-start" : "items-center"
+            )}>
               <span>{tlStr}</span>
-              {!isNaN(val) && usdRate > 1 && !hideUsd && (
+              {showUsd && (
                 <>
-                  <span className="text-muted-foreground/40 font-normal">/</span>
-                  <span>
-                    ${(val / usdRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
+                  {layout === 'horizontal' ? (
+                    <>
+                      <span className="text-muted-foreground/40 font-normal">/</span>
+                      <span className="font-medium text-muted-foreground/80">
+                        ${(val / usdRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-sm font-medium text-muted-foreground/60 -mt-1 leading-none">
+                      ≈ ${(val / usdRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  )}
                 </>
               )}
             </span>
