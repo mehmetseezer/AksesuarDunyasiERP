@@ -97,8 +97,9 @@ export class SupplierController {
     @CurrentUser('userId') employeeId: number,
     @Param('id', ParseIntPipe) id: number,
     @Body('amount') amount: number,
+    @Body('currency') currency: 'TL' | 'USD' = 'TL',
     @Body('description') description?: string,
   ) {
-    return this.supplierService.paySupplier(companyId, id, amount, employeeId, description);
+    return this.supplierService.paySupplier(companyId, id, amount, employeeId, currency, description);
   }
 }

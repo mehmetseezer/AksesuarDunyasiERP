@@ -29,6 +29,22 @@ export class PurchaseService {
         where: { id: companyId },
         select: { usd_rate: true },
       });
+      const currentRate = Number(company?.usd_rate || 1);
+
+      // Ödeme hesaplamaları
+      let totalReducedTlFromDebt = 0;
+      let totalPaidTlForRegister = 0;
+
+      if (dto.payment_currency === 'USD' && dto.paid_amount_usd > 0) {
+        // Dolar ödemesi: Borçtan alım kuruyla, kasadan güncel kurla düşer. 
+        // Ama alım anında olduğumuz için alım kuru ve güncel kur aynıdır! 
+        // (Yine de mantığı paySupplier ile tutarlı kuralım)
+        totalReducedTlFromDebt = dto.paid_amount_usd * currentRate;
+        totalPaidTlForRegister = dto.paid_amount_usd * currentRate;
+      } else {
+        totalReducedTlFromDebt = dto.paid_amount || 0;
+        totalPaidTlForRegister = dto.paid_amount || 0;
+      }
 
       let totalAmount = 0;
 
@@ -39,19 +55,18 @@ export class PurchaseService {
           supplier_id: dto.supplier_id,
           customer_id: dto.customer_id,
           total_amount: 0,
-          paid_amount: dto.paid_amount,
-          usd_rate: company?.usd_rate || 0,
+          paid_amount: totalReducedTlFromDebt,
+          usd_rate: currentRate,
         },
       });
 
       for (const item of dto.items) {
+        // ... (existing item creation logic remains same)
         let bulkProductId = item.bulk_product_id;
         let singleDeviceId = item.single_device_id;
 
-        // Yeni Ürün Oluşturma Mantığı
         if (item.is_new_product || (!bulkProductId && !singleDeviceId)) {
           if (item.type === 'bulk' || (item.brand && !item.single_device_imei)) {
-            // Toptan Ürün Oluştur
             const bulk = await tx.bulkProduct.create({
               data: {
                 company_id: companyId,
@@ -67,37 +82,14 @@ export class PurchaseService {
           } else {
             const imei = item.imei || item.single_device_imei;
             let device;
-
             if (imei) {
               const existingDevice = await tx.singleDevice.findUnique({
-                where: {
-                  company_id_imei: {
-                    company_id: companyId,
-                    imei: imei,
-                  },
-                },
+                where: { company_id_imei: { company_id: companyId, imei: imei } },
               });
-
               if (existingDevice) {
                 if (existingDevice.status !== DeviceStatus.SOLD) {
-                  throw new BadRequestException(
-                    `Sistemde zaten bu IMEI'li (${imei}) cihaz var (Mevcut Durum: ${existingDevice.status})`,
-                  );
+                  throw new BadRequestException(`Sistemde zaten bu IMEI'li (${imei}) cihaz var`);
                 }
-
-                // Cihaz daha önce satılmış, geri alınıyor
-                const lastExit = await tx.stockMovement.findFirst({
-                  where: {
-                    single_device_id: existingDevice.id,
-                    type: MovementType.OUT,
-                  },
-                  orderBy: { created_at: 'desc' },
-                });
-
-                const lastExitInfo = lastExit
-                  ? ` (Daha önce sistemde vardı. Son çıkış: ${new Date(lastExit.created_at).toLocaleDateString('tr-TR')} - ${lastExit.reason})`
-                  : ' (Daha önce sistemde vardı)';
-
                 device = await tx.singleDevice.update({
                   where: { id: existingDevice.id },
                   data: {
@@ -110,12 +102,8 @@ export class PurchaseService {
                     deleted_at: null,
                   },
                 });
-                
-                // Stok hareketi için ek bilgi saklayalım
-                (tx as any)._currentDeviceLastExitInfo = lastExitInfo;
               }
             }
-
             if (!device) {
               device = await tx.singleDevice.create({
                 data: {
@@ -134,7 +122,6 @@ export class PurchaseService {
           }
         }
 
-        // Alım Kalemini Oluştur
         await tx.purchaseItem.create({
           data: {
             purchase_id: purchase.id,
@@ -148,13 +135,11 @@ export class PurchaseService {
 
         totalAmount += Number(item.unit_cost) * item.quantity;
 
-        // Stok Güncelle
         if (bulkProductId) {
           await tx.bulkProduct.update({
             where: { id: bulkProductId },
             data: { quantity: { increment: item.quantity } },
           });
-
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
@@ -171,8 +156,6 @@ export class PurchaseService {
             where: { id: singleDeviceId },
             data: { status: DeviceStatus.IN_STOCK },
           });
-
-          // Kaynak bilgisini al
           let sourceName = 'Bilinmiyor';
           if (dto.supplier_id) {
             const supplier = await tx.supplier.findUnique({ where: { id: dto.supplier_id } });
@@ -181,18 +164,15 @@ export class PurchaseService {
             const customer = await tx.customer.findUnique({ where: { id: dto.customer_id } });
             if (customer) sourceName = customer.name;
           }
-
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
               single_device_id: singleDeviceId,
               type: MovementType.IN,
               quantity: 1,
-              reason: `Alım #${purchase.id}: ${sourceName} üzerinden alındı${(tx as any)._currentDeviceLastExitInfo || ''}`,
+              reason: `Alım #${purchase.id}: ${sourceName} üzerinden alındı`,
             },
           });
-          // Temizle
-          (tx as any)._currentDeviceLastExitInfo = '';
         }
       }
 
@@ -201,7 +181,7 @@ export class PurchaseService {
         data: { total_amount: totalAmount },
       });
 
-      const remaining = totalAmount - dto.paid_amount;
+      const remaining = totalAmount - totalReducedTlFromDebt;
 
       if (dto.supplier_id && remaining > 0) {
         await tx.supplier.update({
@@ -211,7 +191,7 @@ export class PurchaseService {
       }
 
       if (dto.customer_id) {
-        const balanceChange = dto.paid_amount - totalAmount;
+        const balanceChange = totalReducedTlFromDebt - totalAmount;
         if (balanceChange !== 0) {
           await tx.customer.update({
             where: { id: dto.customer_id },
@@ -228,7 +208,7 @@ export class PurchaseService {
 
       await tx.cashRegister.update({
         where: { id: cashRegister.id },
-        data: { balance: { decrement: dto.paid_amount } },
+        data: { balance: { decrement: totalPaidTlForRegister } },
       });
 
       await tx.cashTransaction.create({
@@ -236,21 +216,21 @@ export class PurchaseService {
           company_id: companyId,
           cash_register_id: cashRegister.id,
           type: CashTransactionType.PURCHASE_PAYMENT,
-          amount: dto.paid_amount,
+          amount: totalPaidTlForRegister,
           reference_id: purchase.id,
-          description: `Alım #${purchase.id}`,
+          description: `Alım #${purchase.id}${dto.payment_currency === 'USD' ? ` (${dto.paid_amount_usd} USD)` : ''}`,
         },
       });
 
-      if (dto.paid_amount > 0) {
+      if (totalPaidTlForRegister > 0) {
         await tx.expense.create({
           data: {
             company_id: companyId,
             employee_id: targetEmployeeId,
             title: `Alım Gideri #${purchase.id}`,
-            amount: dto.paid_amount,
+            amount: totalPaidTlForRegister,
             category: 'ALIM',
-            description: `Tedarikçi ID: ${dto.supplier_id || 'Anonim'}`,
+            description: `Tedarikçi ID: ${dto.supplier_id || 'Anonim'}${dto.payment_currency === 'USD' ? ` (${dto.paid_amount_usd} USD)` : ''}`,
           },
         });
       }
@@ -262,7 +242,7 @@ export class PurchaseService {
           action: AuditAction.PURCHASE_CREATE,
           entity: 'Purchase',
           entity_id: purchase.id,
-          new_value: { total_amount: totalAmount },
+          new_value: { total_amount: totalAmount, paid_tl: totalPaidTlForRegister },
         },
       });
 

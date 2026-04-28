@@ -89,6 +89,7 @@ export interface Supplier {
   name: string;
   phone: string | null;
   total_debt: string;
+  total_debt_usd: string;
   created_at: string;
   updated_at: string;
 }

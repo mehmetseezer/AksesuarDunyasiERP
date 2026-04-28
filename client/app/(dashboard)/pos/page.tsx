@@ -139,6 +139,7 @@ function SaleTab() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
+  const [paymentCurrency, setPaymentCurrency] = useState<'TL' | 'USD'>('TL');
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [paidAmount, setPaidAmount] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -633,6 +634,7 @@ function PurchaseTab() {
   const [error, setError] = useState<string | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
+  const [paymentCurrency, setPaymentCurrency] = useState<'TL' | 'USD'>('TL');
 
   const prevTotalRef = useRef<number>(0);
 
@@ -699,7 +701,9 @@ function PurchaseTab() {
           supplier_id: sourceType === 'supplier' ? parseInt(supplierId) : undefined,
           customer_id: sourceType === 'customer' ? parseInt(customerId) : undefined,
           employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
-          paid_amount: paid,
+          paid_amount: paymentCurrency === 'TL' ? paid : 0,
+          paid_amount_usd: paymentCurrency === 'USD' ? paid : 0,
+          payment_currency: paymentCurrency,
         };
         await api.post('/purchases', body);
       } else {
@@ -720,7 +724,9 @@ function PurchaseTab() {
           }],
           supplier_id: parseInt(supplierId),
           employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
-          paid_amount: paid,
+          paid_amount: paymentCurrency === 'TL' ? paid : 0,
+          paid_amount_usd: paymentCurrency === 'USD' ? paid : 0,
+          payment_currency: paymentCurrency,
         };
         await api.post('/purchases', body);
       }
@@ -865,8 +871,14 @@ function PurchaseTab() {
 
           <div className="form-field">
             <div className="flex items-center justify-between">
-              <Label>Ödenen Tutar (₺)</Label>
-              <Button variant="link" size="sm" className="h-auto text-[10px] p-0" onClick={() => setPaidAmount(currentTotal.toFixed(2))}>Tamamını Öde</Button>
+              <Label>Ödenen Tutar ({paymentCurrency})</Label>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", paymentCurrency === 'TL' && "bg-primary text-primary-foreground")} onClick={() => setPaymentCurrency('TL')}>TL</Button>
+                <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", paymentCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => setPaymentCurrency('USD')}>USD</Button>
+                {paymentCurrency === 'TL' && (
+                  <Button variant="link" size="sm" className="h-auto text-[10px] p-0 ml-2" onClick={() => setPaidAmount(currentTotal.toFixed(2))}>Tamamını Öde</Button>
+                )}
+              </div>
             </div>
             <Input
               type="number"
@@ -947,6 +959,7 @@ function TradeTab() {
   const [error, setError] = useState<string | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
+  const [paymentCurrency, setPaymentCurrency] = useState<'TL' | 'USD'>('TL');
 
   const prevDiffRef = useRef<number>(0);
 

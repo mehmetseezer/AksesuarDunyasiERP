@@ -263,8 +263,16 @@ export default function SupplierDetailPage() {
             <div className="flex flex-col justify-center">
               <p className="text-xs text-muted-foreground uppercase tracking-wide">Toplam Borç</p>
               <p className={cn('text-3xl sm:text-4xl font-bold mt-1', Number(supplier.total_debt) > 0 ? 'text-destructive' : 'text-success')}>
-                {<Money amount={supplier.total_debt} />}
+                {<Money amount={supplier.total_debt} hideUsd />}
               </p>
+              {Number(supplier.total_debt) > 0 && (
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="text-[10px] px-1.5 py-0.5 bg-destructive/10 text-destructive font-black rounded border border-destructive/20">USD BORÇ</span>
+                  <p className="text-xl font-mono font-bold text-destructive">
+                    {supplier.total_debt_usd ? `$${Number(supplier.total_debt_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '...'}
+                  </p>
+                </div>
+              )}
               {Number(supplier.total_debt) === 0 && (
                 <Badge className="mt-2 w-fit badge-emerald">Borç Yok</Badge>
               )}
@@ -513,6 +521,7 @@ function SupplierPaymentModal({
   const maxAmount = Number(supplier.total_debt);
   const [amount, setAmount] = useState(String(maxAmount));
   const [description, setDescription] = useState('');
+  const [currency, setCurrency] = useState<'TL' | 'USD'>('TL');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -527,6 +536,7 @@ function SupplierPaymentModal({
     try {
       await api.post(`/suppliers/${supplier.id}/pay`, {
         amount: val,
+        currency: currency,
         description: description || undefined,
       });
       onSuccess();
@@ -546,11 +556,26 @@ function SupplierPaymentModal({
         <div className="flex flex-col gap-4 py-2">
           <div className="rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm flex justify-between items-center">
             <span>Kalan Borç:</span>
-            <span className="font-bold text-destructive">{<Money amount={maxAmount} />}</span>
+            <div className="flex flex-col items-end gap-0.5"><span className="font-bold text-destructive">{<Money amount={maxAmount} />}</span><span className="text-[10px] text-muted-foreground font-semibold">({<Money amount={supplier.total_debt_usd || 0} hideUsd={false} />})</span></div>
           </div>
           
           <div className="form-field">
-            <Label>Ödenecek Tutar (₺) *</Label>
+            <div className="flex items-center justify-between">
+              <Label>Ödenecek Tutar ({currency}) *</Label>
+              <div className="flex rounded-lg border border-border overflow-hidden">
+                <button 
+                  onClick={() => setCurrency('TL')} 
+                  className={`px-3 py-1 text-xs font-medium transition-colors ${currency === 'TL' ? 'bg-primary text-primary-foreground' : 'bg-card hover:bg-muted text-muted-foreground'}`}
+                >TL</button>
+                <button 
+                  onClick={() => {
+                    setCurrency('USD');
+                    setAmount(String(supplier.total_debt_usd || 0));
+                  }} 
+                  className={`px-3 py-1 text-xs font-medium transition-colors ${currency === 'USD' ? 'bg-primary text-primary-foreground' : 'bg-card hover:bg-muted text-muted-foreground'}`}
+                >USD</button>
+              </div>
+            </div>
             <Input 
               type="number" 
               value={amount} 

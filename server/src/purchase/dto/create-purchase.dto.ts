@@ -34,11 +34,24 @@ export class CreatePurchaseDto {
   @Type(() => PurchaseItemDto)
   items: PurchaseItemDto[];
 
-  @ApiProperty({ example: 30000.0 })
+  @ApiPropertyOptional({ example: 30000.0 })
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Type(() => Number)
-  paid_amount: number;
+  paid_amount?: number;
+
+  @ApiPropertyOptional({ example: 1000.0 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Type(() => Number)
+  paid_amount_usd?: number;
+
+  @ApiPropertyOptional({ example: 'TL' })
+  @IsOptional()
+  @IsString()
+  payment_currency?: 'TL' | 'USD';
 
   @ApiPropertyOptional({ example: 'Toptan alım' })
   @IsOptional()

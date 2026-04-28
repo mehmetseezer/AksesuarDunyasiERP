@@ -13,9 +13,10 @@ interface MoneyProps {
   valueClassName?: string;
   iconClassName?: string;
   specificRate?: string | number;
+  hideUsd?: boolean;
 }
 
-export function Money({ amount, sub, className, valueClassName, iconClassName, specificRate }: MoneyProps) {
+export function Money({ amount, sub, className, valueClassName, iconClassName, specificRate, hideUsd }: MoneyProps) {
   const { isPrivacyMode, usdRate: globalUsdRate } = useSettings();
   const [mounted, setMounted] = useState(false);
   
@@ -41,7 +42,7 @@ export function Money({ amount, sub, className, valueClassName, iconClassName, s
           {isHidden ? "••••••" : (
             <span className="flex items-center gap-1.5">
               <span>{tlStr}</span>
-              {!isNaN(val) && usdRate > 0 && (
+              {!isNaN(val) && usdRate > 0 && !hideUsd && (
                 <>
                   <span className="text-muted-foreground/40 font-normal">/</span>
                   <span>

@@ -16,6 +16,7 @@ import {
   AlertCircle,
   CheckCircle2,
   X,
+  CreditCard,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -50,9 +51,6 @@ import api from '@/lib/axios';
 import { Supplier } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-
-// ─── Helpers ─────────────────────────────────────────────────
-
 
 // ─── Page ────────────────────────────────────────────────────
 export default function SuppliersPage() {
@@ -112,9 +110,19 @@ export default function SuppliersPage() {
       key: 'total_debt',
       header: 'Toplam Borç',
       render: (row) => (
-        <span className={cn('font-semibold', Number(row.total_debt) > 0 ? 'text-destructive' : 'text-success')}>
-          {<Money amount={row.total_debt} />}
-        </span>
+        <div className="flex flex-col">
+          <span className={cn('font-semibold', Number(row.total_debt) > 0 ? 'text-destructive' : 'text-success')}>
+            {<Money amount={row.total_debt} hideUsd />}
+          </span>
+          {Number(row.total_debt) > 0 && (
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] px-1 bg-primary/10 text-primary font-bold rounded">USD</span>
+              <span className="text-[10px] text-muted-foreground font-mono font-bold">
+                {row.total_debt_usd ? `$${Number(row.total_debt_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '...'}
+              </span>
+            </div>
+          )}
+        </div>
       ),
     },
     {
@@ -167,7 +175,17 @@ export default function SuppliersPage() {
               <div>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Toplam Borç</p>
                 <p className="text-2xl font-bold mt-1 text-destructive">
-                  {stats ? <Money amount={stats.totalDebt} /> : '...'}
+                  {stats ? (
+                    <div className="flex flex-col">
+                      <Money amount={stats.totalDebt} hideUsd />
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[10px] px-1.5 py-0.5 bg-destructive/10 text-destructive font-black rounded border border-destructive/20">USD BORÇ</span>
+                        <span className="text-sm font-mono font-bold">
+                          {stats.totalDebtUsd ? `$${Number(stats.totalDebtUsd).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '...'}
+                        </span>
+                      </div>
+                    </div>
+                  ) : '...'}
                 </p>
               </div>
               <div className="bg-destructive/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
@@ -185,7 +203,7 @@ export default function SuppliersPage() {
               <div>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Toplam Alacak</p>
                 <p className="text-2xl font-bold mt-1 text-success">
-                  {stats ? <Money amount={stats.totalReceivable} /> : '...'}
+                  {stats ? <Money amount={stats.totalReceivable} hideUsd /> : '...'}
                 </p>
               </div>
               <div className="bg-success/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
@@ -206,7 +224,7 @@ export default function SuppliersPage() {
                   "text-2xl font-bold mt-1",
                   stats?.balance < 0 ? 'text-success' : stats?.balance > 0 ? 'text-destructive' : 'text-primary'
                 )}>
-                  {stats ? <Money amount={stats.balance} /> : '...'}
+                  {stats ? <Money amount={stats.balance} hideUsd /> : '...'}
                 </p>
               </div>
               <div className="bg-primary/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
