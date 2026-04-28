@@ -91,7 +91,9 @@ export default function DashboardLayout({
                     className="object-contain dark:invert"
                   />
                 </div>
-                <span className="text-sm font-bold tracking-tight text-foreground">{companyName}</span>
+                <span className="text-[10px] font-bold tracking-[0.1em] text-muted-foreground/70 uppercase truncate max-w-[150px]">
+                  {companyName}
+                </span>
               </div>
               <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
                 <SheetTrigger asChild>

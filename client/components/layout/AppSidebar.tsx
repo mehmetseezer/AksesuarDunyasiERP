@@ -100,29 +100,42 @@ export function AppSidebar({ isMobileView, onNavigate }: { isMobileView?: boolea
         isMobileView ? 'w-full border-r-0' : (collapsed ? 'w-[72px]' : 'w-[240px]'),
       )}
     >
-      {/* ── Logo ── */}
+      {/* ── Logo & Company ── */}
       <div className={cn(
-        'flex h-16 shrink-0 items-center border-b border-border/50 px-4',
-        collapsed ? 'justify-center px-0' : 'gap-3',
+        'flex flex-col shrink-0 border-b border-border/50 px-4 py-4 transition-all duration-300',
+        collapsed && !isMobileView ? 'items-center px-0' : 'items-start gap-2',
       )}>
-        {collapsed ? (
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center transition-transform hover:scale-105">
-            <Image
-              src="/logo-icon.png"
-              alt="N"
-              width={32}
-              height={32}
-              className="object-contain dark:invert"
-            />
-          </div>
-        ) : (
-          <div className="relative h-12 w-48 transition-transform hover:scale-105">
-            <Image
-              src="/logo-full.png"
-              alt="Nexus"
-              fill
-              className="object-contain object-left dark:invert"
-            />
+        <div className={cn(
+          'flex items-center w-full',
+          collapsed && !isMobileView ? 'justify-center' : 'gap-3'
+        )}>
+          {collapsed && !isMobileView ? (
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center transition-transform hover:scale-105">
+              <Image
+                src="/logo-icon.png"
+                alt="N"
+                width={24}
+                height={24}
+                className="object-contain dark:invert"
+              />
+            </div>
+          ) : (
+            <div className="relative h-8 w-32 transition-transform hover:scale-105">
+              <Image
+                src="/logo-full.png"
+                alt="Nexus"
+                fill
+                className="object-contain object-left dark:invert"
+              />
+            </div>
+          )}
+        </div>
+        
+        {(!collapsed || isMobileView) && (
+          <div className="px-0.5 mt-1 overflow-hidden w-full">
+            <p className="text-[10px] font-bold text-muted-foreground/60 truncate uppercase tracking-[0.1em] leading-none">
+              {companyName}
+            </p>
           </div>
         )}
       </div>

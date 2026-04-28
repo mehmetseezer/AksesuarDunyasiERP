@@ -147,7 +147,9 @@ export class AuthService {
       email: user.email,
       company_id: user.company_id,
       subdomain: user.company.subdomain,
+      company_name: user.company.name,
       role: user.role,
+      name: user.name,
     };
     const newAccessToken = this.jwtService.sign(payload);
 
