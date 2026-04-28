@@ -326,6 +326,7 @@ export interface SupplierReturn {
   received_amount: string;
   reason: string | null;
   status: TransactionStatus;
+  usd_rate?: string | number;
   created_at: string;
   updated_at: string;
   supplier?: { name: string } | null;
