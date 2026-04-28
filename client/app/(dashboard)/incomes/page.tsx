@@ -135,6 +135,11 @@ export default function IncomesPage() {
       render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name || '—'}</span>,
     },
     {
+      key: 'usd_rate',
+      header: 'Kur',
+      render: (row) => <span className="text-xs font-mono text-muted-foreground">{(Number(row.usd_rate) || 0).toFixed(2)}</span>,
+    },
+    {
       key: 'description',
       header: 'Açıklama',
       render: (row) => <span className="text-xs text-muted-foreground line-clamp-1 max-w-[200px]">{row.description || '—'}</span>,

@@ -211,6 +211,11 @@ function SalesTab() {
         : <span className="text-muted-foreground text-sm">—</span>,
     },
     {
+      key: 'usd_rate',
+      header: 'Kur',
+      render: (row) => <span className="text-xs font-mono text-muted-foreground">{(Number(row.usd_rate) || 0).toFixed(2)}</span>,
+    },
+    {
       key: 'status',
       header: 'Durum',
       render: (row) => <TransactionStatusBadge status={row.status} />,
@@ -332,6 +337,11 @@ function PurchasesTab() {
       },
     },
     {
+      key: 'usd_rate',
+      header: 'Kur',
+      render: (row) => <span className="text-xs font-mono text-muted-foreground">{(Number(row.usd_rate) || 0).toFixed(2)}</span>,
+    },
+    {
       key: 'employee',
       header: 'Personel',
       render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
@@ -442,6 +452,11 @@ function ReturnsTab() {
       key: 'reason',
       header: 'Sebep',
       render: (row) => <span className="text-sm text-muted-foreground">{row.reason ?? '—'}</span>,
+    },
+    {
+      key: 'usd_rate',
+      header: 'Kur',
+      render: (row) => <span className="text-xs font-mono text-muted-foreground">{(Number(row.usd_rate) || 0).toFixed(2)}</span>,
     },
     {
       key: 'employee',
@@ -561,6 +576,11 @@ function TradesTab() {
       key: 'paid_amount',
       header: 'Ödenen',
       render: (row) => <span className="font-semibold"><Money amount={row.paid_amount} specificRate={row.usd_rate} /></span>,
+    },
+    {
+      key: 'usd_rate',
+      header: 'Kur',
+      render: (row) => <span className="text-xs font-mono text-muted-foreground">{(Number(row.usd_rate) || 0).toFixed(2)}</span>,
     },
     {
       key: 'employee',
@@ -1092,6 +1112,11 @@ function SupplierReturnsTab() {
       render: (row) => Number(row.received_amount) > 0 
         ? <span className="badge-rose"><Money amount={row.received_amount} specificRate={row.usd_rate} /></span> 
         : <span className="text-muted-foreground text-xs">Borçtan Düşüldü</span>,
+    },
+    {
+      key: 'usd_rate',
+      header: 'Kur',
+      render: (row) => <span className="text-xs font-mono text-muted-foreground">{(Number(row.usd_rate) || 0).toFixed(2)}</span>,
     },
     {
       key: 'employee',

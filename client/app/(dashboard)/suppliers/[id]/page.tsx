@@ -169,6 +169,11 @@ export default function SupplierDetailPage() {
       },
     },
     {
+      key: 'usd_rate',
+      header: 'Kur',
+      render: (row) => <span className="text-xs font-mono text-muted-foreground">{(Number(row.usd_rate) || 0).toFixed(2)}</span>,
+    },
+    {
       key: 'employee',
       header: 'Personel',
       render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
@@ -291,6 +296,7 @@ export default function SupplierDetailPage() {
             emptyText="Henüz alım kaydı yok"
             emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
             rowKey={(r) => r.id}
+            tableId="supplier_purchases"
           />
         </CardContent>
       </Card>

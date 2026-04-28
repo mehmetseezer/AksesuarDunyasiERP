@@ -32,14 +32,7 @@ export function Money({ amount, sub, className, valueClassName, iconClassName, s
 
   const tlStr = isNaN(val) ? '₺0,00' : `₺${val.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
   
-  let finalDisplayStr = tlStr;
-  
-  // Eğer dolar kuru tanımlıysa USD değerini yanına ekle
-  if (!isNaN(val) && usdRate > 0) {
-    const usdVal = val / usdRate;
-    const usdStr = `$${usdVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    finalDisplayStr = `${tlStr} / ${usdStr}`;
-  }
+  const isHidden = isPrivacyMode && !peek;
 
   return (
     <span className={cn("relative group/money inline-block", className)}>
@@ -48,7 +41,19 @@ export function Money({ amount, sub, className, valueClassName, iconClassName, s
           valueClassName || "text-sm font-semibold tracking-normal",
           isHidden && "text-muted-foreground/50 tracking-[0.1em]"
         )}>
-          {isHidden ? "••••••" : finalDisplayStr}
+          {isHidden ? "••••••" : (
+            <span className="flex items-center gap-1.5">
+              <span>{tlStr}</span>
+              {!isNaN(val) && usdRate > 0 && (
+                <>
+                  <span className="text-muted-foreground/40 font-normal">/</span>
+                  <span>
+                    ${(val / usdRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </>
+              )}
+            </span>
+          )}
         </span>
         
         {/* Sadece gizlilik modu açıksa göz ikonunu göster */}
