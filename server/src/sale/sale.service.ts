@@ -75,6 +75,12 @@ export class SaleService {
 
       const profit = totalAmount - totalCost;
 
+      // 1.5. Güncel Kur Bilgisini Al
+      const company = await tx.company.findUnique({
+        where: { id: companyId },
+        select: { usd_rate: true },
+      });
+
       // 2. Satış Kaydını Oluştur
       const sale = await tx.sale.create({
         data: {
@@ -85,6 +91,7 @@ export class SaleService {
           paid_amount: dto.paid_amount,
           profit: profit,
           description: dto.description,
+          usd_rate: company?.usd_rate || 0,
         },
       });
 

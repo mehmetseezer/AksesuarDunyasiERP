@@ -54,12 +54,11 @@ interface Income {
   category: string;
   description: string | null;
   created_at: string;
+  usd_rate?: number;
   employee: { name: string } | null;
 }
 
 const CATEGORIES = ["SATIS", "ALIM İADESİ", "HİZMET", "DİĞER"];
-
-
 
 export default function IncomesPage() {
   const { isAdmin } = useRole();
@@ -128,7 +127,7 @@ export default function IncomesPage() {
     {
       key: 'amount',
       header: 'Tutar',
-      render: (row) => <span className="font-bold text-success">+ {<Money amount={row.amount} />}</span>,
+      render: (row) => <span className="font-bold text-success">+ {<Money amount={row.amount} specificRate={row.usd_rate} />}</span>,
     },
     {
       key: 'employee',
@@ -213,7 +212,7 @@ export default function IncomesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Geliri Sil?</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{deleteTarget?.title}</strong> başlıklı ({<Money amount={deleteTarget?.amount || 0} />}) gelir kaydını silmek istediğinizden emin misiniz?
+              <strong>{deleteTarget?.title}</strong> başlıklı ({<Money amount={deleteTarget?.amount || 0} specificRate={deleteTarget?.usd_rate} />}) gelir kaydını silmek istediğinizden emin misiniz?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

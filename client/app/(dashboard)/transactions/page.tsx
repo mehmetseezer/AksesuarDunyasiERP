@@ -196,18 +196,18 @@ function SalesTab() {
     {
       key: 'total_amount',
       header: 'Tutar',
-      render: (row) => <span className="font-semibold"><Money amount={row.total_amount} /></span>,
+      render: (row) => <span className="font-semibold"><Money amount={row.total_amount} specificRate={row.usd_rate} /></span>,
     },
     {
       key: 'profit',
       header: 'Kâr',
-      render: (row) => <span className="font-semibold text-success"><Money amount={row.profit} /></span>,
+      render: (row) => <span className="font-semibold text-success"><Money amount={row.profit} specificRate={row.usd_rate} /></span>,
     },
     {
       key: 'commission',
       header: 'Komisyon',
       render: (row) => row.commission
-        ? <span className="badge-indigo"><Money amount={row.commission.amount} /></span>
+        ? <span className="badge-indigo"><Money amount={row.commission.amount} specificRate={row.usd_rate} /></span>
         : <span className="text-muted-foreground text-sm">—</span>,
     },
     {
@@ -311,12 +311,12 @@ function PurchasesTab() {
     {
       key: 'total_amount',
       header: 'Tutar',
-      render: (row) => <span className="font-semibold"><Money amount={row.total_amount} /></span>,
+      render: (row) => <span className="font-semibold"><Money amount={row.total_amount} specificRate={row.usd_rate} /></span>,
     },
     {
       key: 'paid_amount',
       header: 'Ödendi',
-      render: (row) => <span className="font-semibold text-success"><Money amount={row.paid_amount} /></span>,
+      render: (row) => <span className="font-semibold text-success"><Money amount={row.paid_amount} specificRate={row.usd_rate} /></span>,
     },
     {
       key: 'status',
@@ -328,7 +328,7 @@ function PurchasesTab() {
       header: 'Kalan',
       render: (row) => {
         const r = Number(row.total_amount) - Number(row.paid_amount);
-        return r > 0 ? <span className="badge-rose"><Money amount={r} /></span> : <span className="text-muted-foreground text-sm">—</span>;
+        return r > 0 ? <span className="badge-rose"><Money amount={r} specificRate={row.usd_rate} /></span> : <span className="text-muted-foreground text-sm">—</span>;
       },
     },
     {
@@ -429,13 +429,13 @@ function ReturnsTab() {
     {
       key: 'total_amount',
       header: 'İade Tutarı',
-      render: (row) => <span className="font-semibold text-destructive"><Money amount={row.total_amount} /></span>,
+      render: (row) => <span className="font-semibold text-destructive"><Money amount={row.total_amount} specificRate={row.usd_rate} /></span>,
     },
     {
       key: 'refund_amount',
       header: 'Nakit İade',
       render: (row) => Number(row.refund_amount) > 0
-        ? <span className="badge-rose"><Money amount={row.refund_amount} /></span>
+        ? <span className="badge-rose"><Money amount={row.refund_amount} specificRate={row.usd_rate} /></span>
         : <span className="text-muted-foreground text-sm">—</span>,
     },
     {
@@ -538,12 +538,12 @@ function TradesTab() {
     {
       key: 'trade_in_value',
       header: 'Trade-In Değeri',
-      render: (row) => <span className="font-semibold text-warning"><Money amount={row.trade_in_value} /></span>,
+      render: (row) => <span className="font-semibold text-warning"><Money amount={row.trade_in_value} specificRate={row.usd_rate} /></span>,
     },
     {
       key: 'sale_total',
       header: 'Satış Tutarı',
-      render: (row) => <span className="font-semibold text-success"><Money amount={row.sale_total} /></span>,
+      render: (row) => <span className="font-semibold text-success"><Money amount={row.sale_total} specificRate={row.usd_rate} /></span>,
     },
     {
       key: 'remaining_amount',
@@ -551,16 +551,16 @@ function TradesTab() {
       render: (row) => {
         const diff = Number(row.remaining_amount);
         return diff > 0
-          ? <span className="badge-amber">+<Money amount={diff} /></span>
+          ? <span className="badge-amber">+<Money amount={diff} specificRate={row.usd_rate} /></span>
           : diff < 0
-          ? <span className="badge-rose"><Money amount={diff} /></span>
+          ? <span className="badge-rose"><Money amount={diff} specificRate={row.usd_rate} /></span>
           : <span className="badge-slate">Eşit</span>;
       },
     },
     {
       key: 'paid_amount',
       header: 'Ödenen',
-      render: (row) => <span className="font-semibold"><Money amount={row.paid_amount} /></span>,
+      render: (row) => <span className="font-semibold"><Money amount={row.paid_amount} specificRate={row.usd_rate} /></span>,
     },
     {
       key: 'employee',
@@ -690,7 +690,7 @@ function SaleDetailModal({
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(sale.created_at)}</p></div>
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Müşteri</p><p className="font-medium">{sale.customer?.name ?? 'Anonim'}</p></div>
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Personel</p><p className="font-medium">{sale.employee?.name ?? '—'}</p></div>
-            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Komisyon</p><p className="font-medium text-primary">{sale.commission ? <Money amount={sale.commission.amount} /> : '—'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Komisyon</p><p className="font-medium text-primary">{sale.commission ? <Money amount={sale.commission.amount} specificRate={sale.usd_rate} /> : '—'}</p></div>
           </div>
 
           {(sale.items?.length ?? 0) > 0 && (
@@ -709,7 +709,7 @@ function SaleDetailModal({
                       {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
                       <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
                     </div>
-                    <span className="font-bold"><Money amount={Number(item.unit_price) * item.quantity} /></span>
+                    <span className="font-bold"><Money amount={Number(item.unit_price) * item.quantity} specificRate={sale.usd_rate} /></span>
                   </div>
                 ))}
               </div>
@@ -717,7 +717,7 @@ function SaleDetailModal({
           )}
 
           <div className="flex flex-col gap-2 bg-muted/40 rounded-xl p-4 border border-border/60">
-            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam</span><span className="text-lg font-bold"><Money amount={sale.total_amount} /></span></div>
+            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam</span><span className="text-lg font-bold"><Money amount={sale.total_amount} specificRate={sale.usd_rate} /></span></div>
             
             <div className="flex justify-between items-center py-1 border-t border-border/20 mt-1 pt-2">
               <span className="text-muted-foreground">Ödenen</span>
@@ -739,7 +739,7 @@ function SaleDetailModal({
                 </div>
               ) : (
                 <div className="flex items-center gap-2 group">
-                  <span className="font-bold text-emerald-600 text-lg"><Money amount={sale.paid_amount} /></span>
+                  <span className="font-bold text-emerald-600 text-lg"><Money amount={sale.paid_amount} specificRate={sale.usd_rate} /></span>
                   {(isAdmin || isManager) && sale.status !== 'RETURNED' && sale.status !== 'CANCELLED' && (
                     <Button 
                       size="icon" 
@@ -757,7 +757,7 @@ function SaleDetailModal({
             {Number(sale.total_amount) > Number(sale.paid_amount) && (
               <div className="flex justify-between items-center pt-2 border-t border-emerald-500/20 italic">
                 <span className="text-rose-600 font-bold">Kalan Borç</span>
-                <span className="text-rose-600 font-black"><Money amount={Number(sale.total_amount) - Number(sale.paid_amount)} /></span>
+                <span className="text-rose-600 font-black"><Money amount={Number(sale.total_amount) - Number(sale.paid_amount)} specificRate={sale.usd_rate} /></span>
               </div>
             )}
           </div>
@@ -841,7 +841,7 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
                         </Link>
                         <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
                       </div>
-                      <span className="font-bold">{<Money amount={Number(item.unit_cost) * item.quantity} />}</span>
+                      <span className="font-bold"><Money amount={Number(item.unit_cost) * item.quantity} specificRate={purchase.usd_rate} /></span>
                     </div>
                     {item.singleDevice && (
                       <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
@@ -860,12 +860,12 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
           )}
 
           <div className="flex flex-col gap-1 bg-muted/30 rounded-xl p-3 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Toplam Tutar</span><span className="font-bold"><Money amount={purchase.total_amount} /></span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Ödenen</span><span className="font-semibold text-success"><Money amount={purchase.paid_amount} /></span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Toplam Tutar</span><span className="font-bold"><Money amount={purchase.total_amount} specificRate={purchase.usd_rate} /></span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Ödenen</span><span className="font-semibold text-success"><Money amount={purchase.paid_amount} specificRate={purchase.usd_rate} /></span></div>
             {Number(purchase.total_amount) > Number(purchase.paid_amount) && (
               <div className="flex justify-between pt-1 border-t border-border/40 mt-1">
                 <span className="text-muted-foreground font-semibold">Kalan Borç</span>
-                <span className="font-bold text-destructive"><Money amount={Number(purchase.total_amount) - Number(purchase.paid_amount)} /></span>
+                <span className="font-bold text-destructive"><Money amount={Number(purchase.total_amount) - Number(purchase.paid_amount)} specificRate={purchase.usd_rate} /></span>
               </div>
             )}
           </div>
@@ -1084,13 +1084,13 @@ function SupplierReturnsTab() {
     {
       key: 'total_amount',
       header: 'Toplam Tutar',
-      render: (row) => <span className="font-bold text-destructive"><Money amount={row.total_amount} /></span>,
+      render: (row) => <span className="font-bold text-destructive"><Money amount={row.total_amount} specificRate={row.usd_rate} /></span>,
     },
     {
       key: 'received_amount',
       header: 'Alınan Nakit',
       render: (row) => Number(row.received_amount) > 0 
-        ? <span className="badge-rose"><Money amount={row.received_amount} /></span> 
+        ? <span className="badge-rose"><Money amount={row.received_amount} specificRate={row.usd_rate} /></span> 
         : <span className="text-muted-foreground text-xs">Borçtan Düşüldü</span>,
     },
     {
@@ -1205,7 +1205,7 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
                           {item.quantity > 1 ? ` ×${item.quantity}` : ''}
                         </Link>
                       </div>
-                      <span className="font-black text-primary"><Money amount={Number(item.unit_price) * item.quantity} /></span>
+                      <span className="font-black text-primary"><Money amount={Number(item.unit_price) * item.quantity} specificRate={data.usd_rate} /></span>
                     </div>
                     {(item.purchaseItem as any) && (
                       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-1">
@@ -1224,16 +1224,16 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
           <div className="bg-muted/20 rounded-2xl p-4 border border-border/40 space-y-2">
              <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Toplam İade Değeri</span>
-                <span className="font-bold"><Money amount={data.total_amount} /></span>
+                <span className="font-bold"><Money amount={data.total_amount} specificRate={data.usd_rate} /></span>
              </div>
              <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground text-success font-medium">Alınan Nakit</span>
-                <span className="font-bold text-success"><Money amount={data.received_amount} /></span>
+                <span className="font-bold text-success"><Money amount={data.received_amount} specificRate={data.usd_rate} /></span>
              </div>
              <div className="flex justify-between items-center pt-2 border-t border-border/40">
                 <span className="text-sm font-bold">Borçtan Düşülen</span>
                 <span className="text-xl font-black text-destructive">
-                   <Money amount={Number(data.total_amount) - Number(data.received_amount)} />
+                   <Money amount={Number(data.total_amount) - Number(data.received_amount)} specificRate={data.usd_rate} />
                 </span>
              </div>
           </div>

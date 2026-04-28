@@ -145,6 +145,11 @@ export class ReturnService {
       });
 
       // c. İade kaydı oluştur
+      const company = await tx.company.findUnique({
+        where: { id: companyId },
+        select: { usd_rate: true },
+      });
+
       const returnRecord = await tx.return.create({
         data: {
           company_id: companyId,
@@ -154,6 +159,7 @@ export class ReturnService {
           total_amount: totalReturnAmount,
           refund_amount: dto.refund_amount,
           reason: dto.reason,
+          usd_rate: company?.usd_rate || 0,
           items: {
             create: returnItemsData.map(item => ({
               sale_item_id: item.sale_item_id,

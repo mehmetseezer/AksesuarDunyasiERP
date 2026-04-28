@@ -131,6 +131,7 @@ export interface Sale {
   profit: string;
   trade_id: string | null;
   status: TransactionStatus;
+  usd_rate?: string | number;
   created_at: string;
   updated_at: string;
   supplier_id: number | null;
@@ -165,6 +166,7 @@ export interface Purchase {
   paid_amount: string;
   trade_id: string | null;
   status: TransactionStatus;
+  usd_rate?: string | number;
   created_at: string;
   updated_at: string;
   supplier?: { name: string } | null;
@@ -195,6 +197,7 @@ export interface Return {
   total_amount: string;
   refund_amount: string;
   reason: string | null;
+  usd_rate?: string | number;
   created_at: string;
   status: TransactionStatus;
   customer?: { name: string; phone?: string } | null;
@@ -217,6 +220,7 @@ export interface Trade {
   trade_id: string | null;
   description: string | null;
   status: TransactionStatus;
+  usd_rate?: string | number;
   created_at: string;
   updated_at: string;
   customer?: { name: string; phone?: string } | null;

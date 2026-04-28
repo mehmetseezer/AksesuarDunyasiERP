@@ -25,6 +25,12 @@ export class ExpenseService {
           data: { company_id: companyId, balance: 0 },
         });
       }
+
+      const company = await tx.company.findUnique({
+        where: { id: companyId },
+        select: { usd_rate: true },
+      });
+
       const expense = await tx.expense.create({
         data: {
           company_id: companyId,
@@ -33,6 +39,7 @@ export class ExpenseService {
           amount: dto.amount,
           category: dto.category || 'GENEL',
           description: dto.description,
+          usd_rate: company?.usd_rate || 0,
         },
       });
 

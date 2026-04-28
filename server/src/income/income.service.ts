@@ -23,6 +23,11 @@ export class IncomeService {
       throw new BadRequestException('Kasa bulunamadı, önce bir kasa kaydı oluşturmalısınız');
     }
 
+    const company = await this.prisma.company.findUnique({
+      where: { id: companyId },
+      select: { usd_rate: true },
+    });
+
     return this.prisma.$transaction(async (tx) => {
       const income = await tx.income.create({
         data: {
@@ -32,6 +37,7 @@ export class IncomeService {
           amount: dto.amount,
           category: dto.category || 'GENEL',
           description: dto.description,
+          usd_rate: company?.usd_rate || 0,
         },
       });
 

@@ -57,12 +57,11 @@ interface Expense {
   category: string;
   description: string | null;
   created_at: string;
+  usd_rate?: number;
   employee: { name: string } | null;
 }
 
 const CATEGORIES = ["ALIM", "SATIŞ İADESİ", "FATURA", "MAAŞ", "YEMEK", "KİRA", "ULAŞIM", "KARGO", "VERGİ", "DİĞER"];
-
-
 
 export default function ExpensesPage() {
   const { isAdmin } = useRole();
@@ -131,7 +130,7 @@ export default function ExpensesPage() {
     {
       key: 'amount',
       header: 'Tutar',
-      render: (row) => <span className="font-bold text-destructive">- {<Money amount={row.amount} />}</span>,
+      render: (row) => <span className="font-bold text-destructive">- {<Money amount={row.amount} specificRate={row.usd_rate} />}</span>,
     },
     {
       key: 'employee',

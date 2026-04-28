@@ -48,8 +48,6 @@ import { cn } from '@/lib/utils';
 import { useRole } from '@/hooks/useRole';
 import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
 
-
-
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -155,19 +153,19 @@ export default function SupplierDetailPage() {
     {
       key: 'total_amount',
       header: 'Tutar',
-      render: (row) => <span className="font-semibold">{<Money amount={row.total_amount} />}</span>,
+      render: (row) => <span className="font-semibold">{<Money amount={row.total_amount} specificRate={row.usd_rate} />}</span>,
     },
     {
       key: 'paid_amount',
       header: 'Ödenen',
-      render: (row) => <span className="text-success font-semibold">{<Money amount={row.paid_amount} />}</span>,
+      render: (row) => <span className="text-success font-semibold">{<Money amount={row.paid_amount} specificRate={row.usd_rate} />}</span>,
     },
     {
       key: 'remaining',
       header: 'Kalan',
       render: (row) => {
         const rem = Number(row.total_amount) - Number(row.paid_amount);
-        return <span className={cn('font-semibold', rem > 0 ? 'text-destructive' : 'text-muted-foreground')}>{<Money amount={rem} />}</span>;
+        return <span className={cn('font-semibold', rem > 0 ? 'text-destructive' : 'text-muted-foreground')}>{<Money amount={rem} specificRate={row.usd_rate} />}</span>;
       },
     },
     {
@@ -419,7 +417,7 @@ function PurchaseDetailModal({
                         </span>
                         <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
                       </div>
-                      <span className="font-bold">{<Money amount={Number(item.unit_cost) * item.quantity} />}</span>
+                      <span className="font-bold">{<Money amount={Number(item.unit_cost) * item.quantity} specificRate={purchase.usd_rate} />}</span>
                     </div>
                     {item.singleDevice && (
                       <div className="flex gap-2 mt-1 text-[11px] text-muted-foreground font-mono">
@@ -438,7 +436,7 @@ function PurchaseDetailModal({
           )}
 
           <div className="flex flex-col gap-2 bg-muted/40 rounded-xl p-4 border border-border/60">
-            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{<Money amount={purchase.total_amount} />}</span></div>
+            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{<Money amount={purchase.total_amount} specificRate={purchase.usd_rate} />}</span></div>
             
             <div className="flex justify-between items-center py-1 border-t border-border/20 mt-1 pt-2">
               <span className="text-muted-foreground">Ödenen</span>
@@ -460,7 +458,7 @@ function PurchaseDetailModal({
                 </div>
               ) : (
                 <div className="flex items-center gap-2 group">
-                  <span className="font-bold text-emerald-600 text-lg">{<Money amount={purchase.paid_amount} />}</span>
+                  <span className="font-bold text-emerald-600 text-lg">{<Money amount={purchase.paid_amount} specificRate={purchase.usd_rate} />}</span>
                   {(isAdmin || isManager) && purchase.status !== 'RETURNED' && purchase.status !== 'CANCELLED' && (
                     <Button 
                       size="icon" 
@@ -478,7 +476,7 @@ function PurchaseDetailModal({
             {Number(purchase.total_amount) > Number(isEditingPayment ? (newPaidAmount || 0) : purchase.paid_amount) && (
               <div className="flex justify-between items-center pt-2 border-t border-emerald-500/20 italic">
                 <span className="text-rose-600 font-bold">Kalan Borç</span>
-                <span className="text-rose-600 font-black">{<Money amount={Number(purchase.total_amount) - Number(isEditingPayment ? (newPaidAmount || 0) : purchase.paid_amount)} />}</span>
+                <span className="text-rose-600 font-black">{<Money amount={Number(purchase.total_amount) - Number(isEditingPayment ? (newPaidAmount || 0) : purchase.paid_amount)} specificRate={purchase.usd_rate} />}</span>
               </div>
             )}
 

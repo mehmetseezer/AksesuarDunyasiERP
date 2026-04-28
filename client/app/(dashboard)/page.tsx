@@ -294,10 +294,10 @@ export default function DashboardPage() {
                       </div>
                       <div className="text-right shrink-0">
                         <p className={cn('text-sm font-semibold', sale.status === 'RETURNED' && 'line-through text-muted-foreground/60')}>
-                          <Money amount={sale.total_amount} />
+                          <Money amount={sale.total_amount} specificRate={sale.usd_rate} />
                         </p>
                         <p className={cn('text-xs font-medium', isPositive ? 'text-success' : 'text-destructive')}>
-                          {isPositive ? '+' : ''}<Money amount={sale.profit} />
+                          {isPositive ? '+' : ''}<Money amount={sale.profit} specificRate={sale.usd_rate} />
                         </p>
                       </div>
                     </div>

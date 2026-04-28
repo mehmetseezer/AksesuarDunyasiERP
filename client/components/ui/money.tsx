@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -12,15 +12,22 @@ interface MoneyProps {
   className?: string;
   valueClassName?: string;
   iconClassName?: string;
+  specificRate?: string | number;
 }
 
-export function Money({ amount, sub, className, valueClassName, iconClassName }: MoneyProps) {
-  const { isPrivacyMode, usdRate } = useSettings();
+export function Money({ amount, sub, className, valueClassName, iconClassName, specificRate }: MoneyProps) {
+  const { isPrivacyMode, usdRate: globalUsdRate } = useSettings();
+  const [mounted, setMounted] = useState(false);
   
   // Local override state (if global privacy is ON, you can still peek)
   const [peek, setPeek] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   
   const val = Number(amount);
+  const usdRate = Number(specificRate || globalUsdRate);
   const isHidden = isPrivacyMode && !peek;
 
   const tlStr = isNaN(val) ? '₺0,00' : `₺${val.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;

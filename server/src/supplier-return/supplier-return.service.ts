@@ -21,6 +21,12 @@ export class SupplierReturnService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // 0. Güncel Kur Bilgisini Al
+      const company = await tx.company.findUnique({
+        where: { id: companyId },
+        select: { usd_rate: true },
+      });
+
       // 1. İade kaydı oluştur
       const supplierReturn = await tx.supplierReturn.create({
         data: {
@@ -31,6 +37,7 @@ export class SupplierReturnService {
           total_amount: dto.total_amount,
           received_amount: dto.received_amount,
           reason: dto.reason,
+          usd_rate: company?.usd_rate || 0,
         },
       });
 

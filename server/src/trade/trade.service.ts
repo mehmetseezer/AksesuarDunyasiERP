@@ -45,6 +45,13 @@ export class TradeService {
 
     // 4. Transaction başlat
     return this.prisma.$transaction(async (tx) => {
+      // 4.5. Güncel Kur Bilgisini Al
+      const company = await tx.company.findUnique({
+        where: { id: companyId },
+        select: { usd_rate: true },
+      });
+      const currentUsdRate = company?.usd_rate || 0;
+
       // ========== A. ALIM (PURCHASE) İŞLEMİ ==========
       const purchase = await tx.purchase.create({
         data: {
@@ -54,6 +61,7 @@ export class TradeService {
           total_amount: tradeInValue,
           paid_amount: 0,
           trade_id: uuidv4(),
+          usd_rate: currentUsdRate,
         },
       });
 
@@ -157,6 +165,7 @@ export class TradeService {
           amount: tradeInValue,
           category: 'ALIM',
           description: `Müşteri ID: ${customer.id} üzerinden yapılan takas alımı`,
+          usd_rate: currentUsdRate,
         },
       });
 
@@ -210,6 +219,7 @@ export class TradeService {
           paid_amount: remainingAmount > 0 ? paidAmount : saleTotal,
           profit: 0,
           trade_id: uuidv4(),
+          usd_rate: currentUsdRate,
         },
       });
 
@@ -288,6 +298,7 @@ export class TradeService {
           paid_amount: paidAmount,
           trade_id: uuidv4(),
           description: dto.description,
+          usd_rate: currentUsdRate,
         },
       });
 

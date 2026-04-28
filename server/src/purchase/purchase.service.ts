@@ -24,6 +24,12 @@ export class PurchaseService {
     const targetEmployeeId = dto.employee_id || employeeId;
 
     return this.prisma.$transaction(async (tx) => {
+      // 0. Güncel Kur Bilgisini Al
+      const company = await tx.company.findUnique({
+        where: { id: companyId },
+        select: { usd_rate: true },
+      });
+
       let totalAmount = 0;
 
       const purchase = await tx.purchase.create({
@@ -34,6 +40,7 @@ export class PurchaseService {
           customer_id: dto.customer_id,
           total_amount: 0,
           paid_amount: dto.paid_amount,
+          usd_rate: company?.usd_rate || 0,
         },
       });
 
