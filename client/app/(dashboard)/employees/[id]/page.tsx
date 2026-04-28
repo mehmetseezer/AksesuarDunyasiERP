@@ -19,6 +19,11 @@ import {
   Wallet,
   Settings,
   Plus,
+  TrendingDown,
+  Zap,
+  ArrowRight,
+  ChevronRight,
+  CreditCard,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -92,6 +97,7 @@ export default function EmployeeDetailPage() {
 
   const salesPagination = usePagination<Sale>(`/employees/${id}/sales`, {}, { initialLimit: 10 });
   const activitiesPagination = usePagination<AuditLog>(`/employees/${id}/activities`, {}, { initialLimit: 10 });
+  const paymentsPagination = usePagination<any>(`/employees/${id}/payments`, {}, { initialLimit: 10 });
 
   useEffect(() => {
     if (!id) return;
@@ -101,16 +107,7 @@ export default function EmployeeDetailPage() {
       .finally(() => setIsLoading(false));
   }, [id]);
 
-  const handleAccrueSalary = async () => {
-    setAccruing(true);
-    try {
-      await api.post(`/employees/${id}/accrue-salary`);
-      toast.success('Maaş başarıyla bakiyeye eklendi');
-      refetchEmployee();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'İşlem başarısız');
-    } finally { setAccruing(false); }
-  };
+  // accrueSalary remains in backend but UI button removed as requested
 
   const salesColumns: ColumnDef<Sale>[] = [
     {
@@ -139,6 +136,29 @@ export default function EmployeeDetailPage() {
       render: (row) => (row as any).commission
         ? <span className="badge-indigo">{<Money amount={(row as any).commission.amount} />}</span>
         : <span className="text-muted-foreground text-sm">—</span>,
+    },
+  ];
+
+  const paymentColumns: ColumnDef<any>[] = [
+    {
+      key: 'created_at',
+      header: 'Tarih',
+      render: (row) => <span className="text-sm text-muted-foreground">{dateStr(row.created_at)}</span>,
+    },
+    {
+      key: 'category',
+      header: 'Kategori',
+      render: (row) => <span className="badge-slate font-bold">{row.category}</span>,
+    },
+    {
+      key: 'amount',
+      header: 'Tutar',
+      render: (row) => <span className="font-black text-success"><Money amount={row.amount} /></span>,
+    },
+    {
+      key: 'description',
+      header: 'Açıklama',
+      render: (row) => <span className="text-sm text-muted-foreground italic truncate max-w-[200px] block">{row.description || '—'}</span>,
     },
   ];
 
@@ -173,173 +193,205 @@ export default function EmployeeDetailPage() {
   const activeRule = employee.commissionRules?.find((r: CommissionRule) => r.is_active);
 
   return (
-    <div className="page-container">
-      <div className="flex items-center gap-3">
+    <div className="page-container space-y-6">
+      {/* Üst Navigasyon */}
+      <div className="flex items-center justify-between">
         <Link href="/employees">
           <Button size="sm" variant="ghost" className="gap-1.5 h-8">
             <ArrowLeft className="h-4 w-4" />Çalışanlar
           </Button>
         </Link>
+        <div className="flex items-center gap-2">
+           <RoleBadge role={employee.role} />
+           <StatusBadge status={employee.status} />
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="border-border/60 sm:col-span-2">
+      {/* Ana Özet Kartları */}
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Toplam Bakiye Kartı */}
+        <Card className="border-border/60 shadow-sm overflow-hidden relative">
           <CardContent className="p-6">
-            <div className="flex items-start gap-5">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-                <Briefcase className="h-7 w-7 text-primary" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-2xl font-bold tracking-tight">{employee.name}</h1>
-                  <RoleBadge role={employee.role} />
-                  <StatusBadge status={employee.status} />
-                </div>
-                <p className="text-muted-foreground mt-1">{employee.email}</p>
-              </div>
-              <div className="flex flex-col items-end gap-1">
-                <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Net Bakiye</p>
-                <p className={cn('text-2xl font-black', Number(employee.balance) >= 0 ? 'text-success' : 'text-destructive')}>
-                   <Money amount={employee.balance} />
-                </p>
-              </div>
+            <div className="flex items-start justify-between mb-4">
+               <div className="h-10 w-10 rounded-xl bg-success/10 flex items-center justify-center text-success">
+                  <Wallet className="h-5 w-5" />
+               </div>
+               <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-2 py-1 bg-slate-100 rounded-md">NET BAKİYE</span>
             </div>
-
-            <div className="mt-6 pt-6 border-t border-border/40 grid grid-cols-2 sm:grid-cols-4 gap-4">
-               <div className="space-y-1">
-                 <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Sabit Maaş</p>
-                 <div className="flex items-center gap-2">
-                    <p className="text-lg font-black">{<Money amount={employee.salary || 0} />}</p>
-                    <Button size="icon" variant="ghost" className="h-6 w-6 text-primary" onClick={handleAccrueSalary} disabled={accruing}>
-                      {accruing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                    </Button>
-                 </div>
-               </div>
-               <div className="space-y-1">
-                 <p className="text-[10px] uppercase font-bold text-indigo-500 tracking-wider">Komisyon Bakiyesi</p>
-                 <p className="text-lg font-black text-indigo-600">{<Money amount={employee.commission_balance || 0} />}</p>
-               </div>
-               <div className="space-y-1">
-                 <p className="text-[10px] uppercase font-bold text-rose-500 tracking-wider">Avans Bakiyesi</p>
-                 <p className="text-lg font-black text-rose-600">{<Money amount={employee.advance_balance || 0} />}</p>
-               </div>
-               <div className="flex flex-col gap-2">
-                 <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50" onClick={() => setShowAdvanceModal(true)}>
-                   <DollarSign className="h-3 w-3" /> Avans Ver
-                 </Button>
-                 <Button size="sm" className="h-8 text-xs gap-1.5" onClick={() => setShowPaymentModal(true)}>
-                   <CheckCircle2 className="h-3 w-3" /> Ödeme Yap
-                 </Button>
-               </div>
+            <p className="text-muted-foreground text-xs font-medium mb-1">Toplam Alacak</p>
+            <h2 className={cn('text-3xl font-black truncate', Number(employee.balance) >= 0 ? 'text-success' : 'text-destructive')}>
+              <Money amount={employee.balance} />
+            </h2>
+            <div className="mt-6 flex items-center justify-between">
+              <span className="text-[9px] font-bold text-muted-foreground uppercase">Genel Borç/Alacak Durumu</span>
+              <Button size="sm" variant="outline" className="h-7 text-[10px] font-bold px-3 border-success/20 text-success hover:bg-success/5" onClick={() => setShowPaymentModal(true)}>
+                 Ödeme Yap
+              </Button>
             </div>
           </CardContent>
         </Card>
 
-        <div className="flex flex-col gap-4">
-          <Card className="border-border/60">
-             <CardHeader className="p-4 pb-0 flex flex-row items-center justify-between space-y-0">
-               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                 <Settings className="h-4 w-4 text-primary" /> Komisyon Kuralı
-               </CardTitle>
-               <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setShowRuleModal(true)}>
-                 <Settings className="h-3.5 w-3.5" />
-               </Button>
-             </CardHeader>
-             <CardContent className="p-4 pt-2">
-               {activeRule ? (
-                 <div className="space-y-1">
-                   <p className="text-sm font-semibold">{activeRule.name}</p>
-                   <p className="text-[11px] text-muted-foreground">
-                      {activeRule.type === 'PERCENTAGE' ? `%${activeRule.value}` : 
-                       activeRule.type === 'DAILY_PROFIT_PERCENTAGE' ? `Günlük Kâr %${activeRule.value}` : 
-                       <Money amount={activeRule.value} />}
-                   </p>
-                 </div>
-               ) : (
-                 <p className="text-xs text-muted-foreground italic">Kural tanımlanmamış</p>
-               )}
-             </CardContent>
-          </Card>
-          
-          <Card className="border-border/60 flex-1">
-            <CardContent className="p-4 flex items-center gap-3 h-full">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-success/10 shrink-0">
-                <TrendingUp className="h-4 w-4 text-success" />
+        {/* Komisyon Kartı */}
+        <Card className="border-border/60 shadow-sm overflow-hidden relative">
+           <CardContent className="p-6">
+            <div className="flex items-start justify-between mb-4">
+               <div className="h-10 w-10 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-600">
+                  <Award className="h-5 w-5" />
+               </div>
+               <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest px-2 py-1 bg-slate-100 rounded-md">SATIŞ PRİMİ</span>
+            </div>
+            <p className="text-muted-foreground text-xs font-medium mb-1">Bekleyen Komisyon</p>
+            <h2 className="text-3xl font-black text-indigo-600 truncate">
+              <Money amount={employee.commission_balance || 0} />
+            </h2>
+            <div className="mt-6 flex items-center justify-between">
+              <span className="text-[9px] font-bold text-muted-foreground uppercase">Kazanılan toplam komisyon</span>
+              <div className="h-7 flex items-center text-[10px] font-bold text-indigo-600/60 uppercase">
+                Aktif Takip <ChevronRight className="h-3 w-3 ml-0.5" />
               </div>
-              <div>
-                <p className="text-lg font-bold">{employee._count?.sales ?? 0}</p>
-                <p className="text-xs text-muted-foreground">Toplam Satış</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Personel Bilgi Kartı */}
+        <Card className="border-border/60 shadow-sm flex flex-col justify-center">
+          <CardContent className="p-6">
+             <div className="flex items-center gap-4 mb-4">
+                <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500">
+                   <Briefcase className="h-5 w-5" />
+                </div>
+                <div>
+                   <h1 className="font-bold text-lg leading-tight">{employee.name}</h1>
+                   <p className="text-xs text-muted-foreground">{employee.email}</p>
+                </div>
+             </div>
+             <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border/40">
+                <div>
+                   <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-tighter">Sabit Maaş</p>
+                   <p className="text-sm font-black"><Money amount={employee.salary || 0} /></p>
+                </div>
+                <div>
+                   <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-tighter">Toplam Satış</p>
+                   <p className="text-sm font-black">{employee._count?.sales ?? 0}</p>
+                </div>
+             </div>
+          </CardContent>
+        </Card>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="sm:col-span-2">
-          <Tabs defaultValue="sales">
-            <TabsList>
-              <TabsTrigger value="sales" className="gap-1.5"><ShoppingCart className="h-3.5 w-3.5" />Satış Geçmişi</TabsTrigger>
-              <TabsTrigger value="activities" className="gap-1.5"><Clock className="h-3.5 w-3.5" />Aktiviteler</TabsTrigger>
-            </TabsList>
-            <TabsContent value="sales" className="mt-4"><DataTable columns={salesColumns} data={salesPagination.data} isLoading={salesPagination.isLoading} rowKey={(r) => r.id} /><PaginationBar page={salesPagination.page} totalPages={salesPagination.meta.totalPages} onPageChange={salesPagination.goToPage} limit={salesPagination.limit} onLimitChange={salesPagination.changeLimit} /></TabsContent>
-            <TabsContent value="activities" className="mt-4"><DataTable columns={activityColumns} data={activitiesPagination.data} isLoading={activitiesPagination.isLoading} rowKey={(r) => r.id} /><PaginationBar page={activitiesPagination.page} totalPages={activitiesPagination.meta.totalPages} onPageChange={activitiesPagination.goToPage} limit={activitiesPagination.limit} onLimitChange={activitiesPagination.changeLimit} /></TabsContent>
+      <div className="grid gap-6 md:grid-cols-12">
+        <div className="md:col-span-8">
+          <Tabs defaultValue="sales" className="w-full">
+            <Card className="border-border/60 shadow-sm">
+               <CardHeader className="px-6 py-4 border-b border-border/40 flex flex-row items-center justify-between space-y-0">
+                  <CardTitle className="text-sm font-bold flex items-center gap-2">
+                     <Clock className="h-4 w-4 text-primary" /> Son İşlemler
+                  </CardTitle>
+                   <TabsList className="h-8 bg-muted/50">
+                      <TabsTrigger value="sales" className="text-[10px] font-bold px-3">Satışlar</TabsTrigger>
+                      <TabsTrigger value="payments" className="text-[10px] font-bold px-3">Ödemeler</TabsTrigger>
+                      <TabsTrigger value="activities" className="text-[10px] font-bold px-3">Aktiviteler</TabsTrigger>
+                   </TabsList>
+               </CardHeader>
+               <CardContent className="p-0">
+                   <TabsContent value="sales" className="m-0 border-none">
+                      <DataTable columns={salesColumns} data={salesPagination.data} isLoading={salesPagination.isLoading} rowKey={(r) => r.id} emptyText="Henüz satış kaydı yok." />
+                      <div className="p-4 border-t border-border/40">
+                         <PaginationBar page={salesPagination.page} totalPages={salesPagination.meta.totalPages} onPageChange={salesPagination.goToPage} limit={salesPagination.limit} onLimitChange={salesPagination.changeLimit} />
+                      </div>
+                   </TabsContent>
+                   <TabsContent value="payments" className="m-0 border-none">
+                      <DataTable columns={paymentColumns} data={paymentsPagination.data} isLoading={paymentsPagination.isLoading} rowKey={(r) => r.id} emptyText="Henüz ödeme kaydı yok." />
+                      <div className="p-4 border-t border-border/40">
+                         <PaginationBar page={paymentsPagination.page} totalPages={paymentsPagination.meta.totalPages} onPageChange={paymentsPagination.goToPage} limit={paymentsPagination.limit} onLimitChange={paymentsPagination.changeLimit} />
+                      </div>
+                   </TabsContent>
+                   <TabsContent value="activities" className="m-0 border-none">
+                      <DataTable columns={activityColumns} data={activitiesPagination.data} isLoading={activitiesPagination.isLoading} rowKey={(r) => r.id} />
+                      <div className="p-4 border-t border-border/40">
+                         <PaginationBar page={activitiesPagination.page} totalPages={activitiesPagination.meta.totalPages} onPageChange={activitiesPagination.goToPage} limit={activitiesPagination.limit} onLimitChange={activitiesPagination.changeLimit} />
+                      </div>
+                   </TabsContent>
+               </CardContent>
+            </Card>
           </Tabs>
         </div>
-        
-        <div className="space-y-4">
-           <Card className="border-border/60">
-             <CardHeader className="p-4 pb-2 border-b border-border/40">
-               <CardTitle className="text-sm flex items-center gap-2"><Award className="h-4 w-4 text-warning" />Son Komisyonlar</CardTitle>
-             </CardHeader>
-             <CardContent className="p-0 divide-y divide-border/40">
-               {(employee.commissions ?? []).slice(0, 5).map((c: any) => (
-                 <div key={c.id} className="p-3 flex justify-between items-center text-sm">
-                   <div><p className="font-medium text-xs">{c.rule_snapshot?.name || 'Komisyon'}</p><p className="text-[10px] text-muted-foreground">{dateStr(c.created_at)}</p></div>
-                   <span className="font-bold text-warning"><Money amount={c.amount} /></span>
-                 </div>
-               ))}
-               {(employee.commissions?.length ?? 0) === 0 && <p className="p-4 text-xs text-muted-foreground italic text-center">Kayıt yok</p>}
-             </CardContent>
+
+        <div className="md:col-span-4 space-y-6">
+           {/* Komisyon Kuralı */}
+           <Card className="border-border/60 shadow-sm">
+              <div className="bg-slate-50 px-4 py-3 border-b border-border/40 flex items-center justify-between">
+                 <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                    <Zap className="h-4 w-4 text-amber-500" /> Komisyon Kuralı
+                 </h3>
+                 <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setShowRuleModal(true)}>
+                    <Settings className="h-4 w-4" />
+                 </Button>
+              </div>
+              <CardContent className="p-5">
+                 {activeRule ? (
+                   <div className="space-y-4">
+                      <div className="flex justify-between items-center">
+                         <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Kural İsmi</span>
+                         <span className="text-xs font-bold text-indigo-600">{activeRule.name}</span>
+                      </div>
+                      <div className="p-3 bg-indigo-50 rounded-xl border border-indigo-100 flex items-center justify-between">
+                         <div className="flex items-center gap-2">
+                            <div className="h-8 w-8 rounded-lg bg-white flex items-center justify-center text-indigo-600 shadow-sm">
+                               <TrendingUp className="h-4 w-4" />
+                            </div>
+                            <span className="text-xs font-bold text-indigo-900">Kazanç Oranı</span>
+                         </div>
+                         <span className="text-xl font-black text-indigo-600">
+                           {activeRule.type.includes('PERCENTAGE') ? `%${activeRule.value}` : <Money amount={activeRule.value} />}
+                         </span>
+                      </div>
+                      {activeRule.min_profit > 0 && (
+                        <p className="text-[10px] text-amber-600 font-medium flex items-center gap-1.5 px-1">
+                           <AlertCircle className="h-3 w-3" /> Min. {<Money amount={activeRule.min_profit} />} kâr şartı bulunmaktadır.
+                        </p>
+                      )}
+                   </div>
+                 ) : (
+                   <div className="text-center py-4">
+                      <p className="text-xs text-muted-foreground italic mb-3">Tanımlı kural yok</p>
+                      <Button size="sm" variant="outline" className="text-[10px] h-7" onClick={() => setShowRuleModal(true)}>Kural Oluştur</Button>
+                   </div>
+                 )}
+              </CardContent>
+           </Card>
+
+           {/* Son Komisyonlar - Sade Liste */}
+           <Card className="border-border/60 shadow-sm overflow-hidden">
+              <div className="bg-slate-50 px-4 py-3 border-b border-border/40">
+                 <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-success" /> Son Komisyonlar
+                 </h3>
+              </div>
+              <div className="divide-y divide-border/40">
+                 {(employee.commissions ?? []).slice(0, 5).map((c: any) => (
+                    <div key={c.id} className="p-4 flex justify-between items-center bg-white group hover:bg-slate-50 transition-colors">
+                       <div>
+                          <p className="font-bold text-xs text-slate-800">Satış Kazancı</p>
+                          <p className="text-[10px] text-muted-foreground font-medium">{dateStr(c.created_at)}</p>
+                       </div>
+                       <span className="font-black text-success text-sm">+<Money amount={c.amount} /></span>
+                    </div>
+                 ))}
+                 {(employee.commissions?.length ?? 0) === 0 && (
+                    <p className="p-8 text-center text-xs text-muted-foreground italic">Henüz komisyon kazancı yok.</p>
+                 )}
+              </div>
            </Card>
         </div>
       </div>
 
-      {showAdvanceModal && <AdvanceModal employeeId={Number(id)} onClose={() => setShowAdvanceModal(false)} onSuccess={() => { setShowAdvanceModal(false); refetchEmployee(); }} />}
       {showPaymentModal && <PaymentModal employee={employee} onClose={() => setShowPaymentModal(false)} onSuccess={() => { setShowPaymentModal(false); refetchEmployee(); }} />}
       {showRuleModal && <CommissionFormModal rule={activeRule} employeeId={Number(id)} onClose={() => setShowRuleModal(false)} onSuccess={() => { setShowRuleModal(false); refetchEmployee(); }} />}
     </div>
   );
 }
 
-function AdvanceModal({ employeeId, onClose, onSuccess }: { employeeId: number; onClose: () => void; onSuccess: () => void }) {
-  const [amount, setAmount] = useState('');
-  const [description, setDescription] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleSubmit = async () => {
-    if (!amount) return;
-    setIsSubmitting(true);
-    try {
-      await api.post(`/employees/${employeeId}/advance`, { amount: parseFloat(amount), description });
-      toast.success('Avans verildi');
-      onSuccess();
-    } catch (e: any) { toast.error(e?.response?.data?.message || 'Hata oluştu'); } finally { setIsSubmitting(false); }
-  };
-
-  return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>Avans Ver</DialogTitle></DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2"><Label>Tutar (₺)</Label><Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-          <div className="space-y-2"><Label>Açıklama</Label><Input value={description} onChange={(e) => setDescription(e.target.value)} /></div>
-        </div>
-        <DialogFooter><Button variant="outline" onClick={onClose}>İptal</Button><Button onClick={handleSubmit} disabled={isSubmitting || !amount}>{isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Onayla</Button></DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function PaymentModal({ employee, onClose, onSuccess }: { employee: any; onClose: () => void; onSuccess: () => void }) {
   const [amount, setAmount] = useState('');
@@ -370,16 +422,28 @@ function PaymentModal({ employee, onClose, onSuccess }: { employee: any; onClose
                 <SelectContent>
                   <SelectItem value="MAAŞ">Maaş Ödemesi</SelectItem>
                   <SelectItem value="KOMİSYON">Komisyon Ödemesi</SelectItem>
-                  <SelectItem value="AVANS_KAPAMA">Avans Kapama</SelectItem>
                   <SelectItem value="BONUS">Prim / Bonus</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <div className="space-y-2"><Label>Açıklama</Label><Input value={description} onChange={(e) => setDescription(e.target.value)} /></div>
-          <div className="bg-muted/40 p-3 rounded-lg text-xs flex flex-col gap-1">
-             <div className="flex justify-between"><span>Net Bakiye:</span><span className={cn('font-bold', Number(employee.balance) >= 0 ? 'text-success' : 'text-destructive')}><Money amount={employee.balance} /></span></div>
-             <div className="flex justify-between text-muted-foreground italic"><span>Maaş Ödemesi yapıldığında bakiye azalır.</span></div>
+          <div className="bg-muted/40 p-4 rounded-xl text-[11px] flex flex-col gap-2 border border-border/40">
+             <div className="flex justify-between">
+                <span className="text-muted-foreground font-medium">Güncel Bakiye:</span>
+                <span className={cn('font-black', Number(employee.balance) >= 0 ? 'text-success' : 'text-destructive')}>
+                   <Money amount={employee.balance} />
+                </span>
+             </div>
+             <div className="flex justify-between">
+                <span className="text-muted-foreground font-medium">Komisyon Alacağı:</span>
+                <span className="font-black text-indigo-600">
+                   <Money amount={employee.commission_balance || 0} />
+                </span>
+             </div>
+             <div className="mt-1 pt-2 border-t border-border/40 text-muted-foreground italic">
+                Ödeme yapıldığında kasadan para çıkışı kaydedilir ve bakiye düşer.
+             </div>
           </div>
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose}>İptal</Button><Button onClick={handleSubmit} disabled={isSubmitting || !amount}>{isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Ödemeyi Kaydet</Button></DialogFooter>

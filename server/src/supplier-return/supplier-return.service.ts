@@ -1,3 +1,4 @@
+// Forced re-scan of Prisma types
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto';
@@ -28,16 +29,23 @@ export class SupplierReturnService {
       });
 
       // 1. İade kaydı oluştur
-      const supplierReturn = await tx.supplierReturn.create({
+      const receivedCurrency = dto.received_currency || 'TL';
+      const usdRate = dto.usd_rate || company?.usd_rate || 0;
+      const receivedAmountTl = receivedCurrency === 'USD' 
+        ? Number(dto.received_amount) * Number(usdRate)
+        : Number(dto.received_amount);
+
+      const supplierReturn = await (tx.supplierReturn as any).create({
         data: {
           company_id: companyId,
           supplier_id: dto.supplier_id,
           employee_id: employeeId,
           purchase_id: dto.purchase_id,
           total_amount: dto.total_amount,
-          received_amount: dto.received_amount,
+          received_amount: receivedAmountTl,
+          received_currency: receivedCurrency,
           reason: dto.reason,
-          usd_rate: company?.usd_rate || 0,
+          usd_rate: usdRate,
         },
       });
 
@@ -117,7 +125,7 @@ export class SupplierReturnService {
       }
 
       // 3. Borçtan düşme mantığı
-      const debtAdjustment = dto.total_amount - dto.received_amount;
+      const debtAdjustment = Number(dto.total_amount) - receivedAmountTl;
       if (debtAdjustment > 0) {
         await tx.supplier.update({
           where: { id: dto.supplier_id },
@@ -126,7 +134,7 @@ export class SupplierReturnService {
       }
 
       // 4. Nakit girişi varsa kasaya ekle
-      if (dto.received_amount > 0) {
+      if (receivedAmountTl > 0) {
         const cashRegister = await tx.cashRegister.findUnique({
           where: { company_id: companyId },
         });
@@ -134,7 +142,7 @@ export class SupplierReturnService {
 
         await tx.cashRegister.update({
           where: { id: cashRegister.id },
-          data: { balance: { increment: dto.received_amount } },
+          data: { balance: { increment: receivedAmountTl } },
         });
 
         await tx.cashTransaction.create({
@@ -142,22 +150,21 @@ export class SupplierReturnService {
             company_id: companyId,
             cash_register_id: cashRegister.id,
             type: CashTransactionType.OTHER_INCOME,
-            amount: dto.received_amount,
+            amount: receivedAmountTl,
             reference_id: supplierReturn.id,
-            description: `Tedarikçi İadesi #${supplierReturn.id} Nakit Girişi`,
+            description: `Tedarikçi İadesi #${supplierReturn.id} Nakit Girişi${receivedCurrency === 'USD' ? ` (${dto.received_amount} USD @ ${usdRate})` : ''}`,
           },
         });
 
-        // Alım Giderini Dengele (Opsiyonel: Gider tablosuna negatif kayıt atarak toplam gideri düşürür)
         // Gelir Kaydı Oluştur
         await tx.income.create({
           data: {
             company_id: companyId,
             employee_id: employeeId,
             title: `Tedarikçi İadesi #${supplierReturn.id}`,
-            amount: dto.received_amount,
+            amount: receivedAmountTl,
             category: 'ALIM İADESİ',
-            description: `Tedarikçi ID: ${dto.supplier_id}`,
+            description: `Tedarikçi ID: ${dto.supplier_id}${receivedCurrency === 'USD' ? ` (${dto.received_amount} USD)` : ''}`,
           },
         });
       }

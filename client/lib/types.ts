@@ -82,6 +82,10 @@ export interface Customer {
   balance: string;
   created_at: string;
   updated_at: string;
+  sales?: Sale[];
+  purchases?: Purchase[];
+  trades?: Trade[];
+  returns?: Return[];
 }
 
 export interface Supplier {
@@ -286,7 +290,24 @@ export interface AuditLog {
   employee?: { name: string; role: Role } | null;
 }
 
-// ==================== RAPORLAR ====================
+// = =================== CASH & TRANSACTIONS ====================
+export type CashTransactionType = 
+  | 'SALE_INCOME' | 'PURCHASE_PAYMENT' | 'EXPENSE_OUT' | 'CUSTOMER_PAYMENT' 
+  | 'SUPPLIER_PAYMENT' | 'REFUND_OUT' | 'OTHER_INCOME'
+  | 'SALARY_PAYMENT' | 'COMMISSION_PAYMENT' | 'ADVANCE_PAYMENT' | 'DEBT_PAYMENT'
+  | 'TRADE';
+
+export interface CashTransaction {
+  id: number;
+  company_id: number;
+  cash_register_id: number;
+  type: CashTransactionType;
+  amount: string;
+  description: string | null;
+  reference_id: number | null;
+  created_at: string;
+}
+
 export interface DashboardSummary {
   todaySales: string;
   totalStock: number;
@@ -326,6 +347,7 @@ export interface SupplierReturn {
   purchase_id: number | null;
   total_amount: string;
   received_amount: string;
+  received_currency: string;
   reason: string | null;
   status: TransactionStatus;
   usd_rate?: string | number;

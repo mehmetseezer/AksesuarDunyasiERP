@@ -43,4 +43,12 @@ export class CreateSupplierReturnDto {
   @ValidateNested({ each: true })
   @Type(() => SupplierReturnItemDto)
   items: SupplierReturnItemDto[];
+
+  @IsString()
+  @IsOptional()
+  received_currency?: string;
+
+  @IsNumber()
+  @IsOptional()
+  usd_rate?: number;
 }

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Loader2, Settings2, Check } from 'lucide-react';
+import { Loader2, Settings2, Check, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
@@ -164,8 +164,8 @@ export function DataTable<T extends Record<string, any>>({
                   <td colSpan={columns.length}>
                     <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
                       {emptyIcon || (
-                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/50">
-                          <Loader2 className="h-5 w-5 opacity-40 animate-spin" />
+                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/20">
+                          <Plus className="h-5 w-5 opacity-20" />
                         </div>
                       )}
                       <p className="text-sm font-medium">{emptyText}</p>
@@ -178,7 +178,7 @@ export function DataTable<T extends Record<string, any>>({
                     key={rowKey ? rowKey(row, index) : index}
                     onClick={() => onRowClick?.(row)}
                     className={cn(
-                      'group transition-colors hover:bg-muted/30',
+                      'group transition-colors hover:bg-muted/40',
                       onRowClick && 'cursor-pointer',
                     )}
                   >
@@ -186,7 +186,7 @@ export function DataTable<T extends Record<string, any>>({
                       <td
                         key={col.key}
                         className={cn(
-                          'px-4 py-3 text-foreground transition-colors group-hover:text-primary group-hover:bg-primary/5',
+                          'px-4 py-3 text-foreground transition-colors',
                           col.className,
                         )}
                       >

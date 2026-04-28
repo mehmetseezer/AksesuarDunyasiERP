@@ -120,4 +120,54 @@ export class CustomerController {
   ) {
     return this.customerService.receivePayment(companyId, id, amount, employee.id, description);
   }
+
+  @Get(':id/sales')
+  @ApiOperation({ summary: 'Müşterinin satış geçmişini getir' })
+  findSales(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() pagination: PaginationDto,
+  ) {
+    return this.customerService.findSales(companyId, id, pagination);
+  }
+
+  @Get(':id/purchases')
+  @ApiOperation({ summary: 'Müşterinin alım geçmişini getir' })
+  findPurchases(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() pagination: PaginationDto,
+  ) {
+    return this.customerService.findPurchases(companyId, id, pagination);
+  }
+
+  @Get(':id/trades')
+  @ApiOperation({ summary: 'Müşterinin takas geçmişini getir' })
+  findTrades(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() pagination: PaginationDto,
+  ) {
+    return this.customerService.findTrades(companyId, id, pagination);
+  }
+
+  @Get(':id/returns')
+  @ApiOperation({ summary: 'Müşterinin iade geçmişini getir' })
+  findReturns(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() pagination: PaginationDto,
+  ) {
+    return this.customerService.findReturns(companyId, id, pagination);
+  }
+
+  @Get(':id/payments')
+  @ApiOperation({ summary: 'Müşterinin ödeme/tahsilat geçmişini getir' })
+  findPayments(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() pagination: PaginationDto,
+  ) {
+    return this.customerService.findPayments(companyId, id, pagination);
+  }
 }

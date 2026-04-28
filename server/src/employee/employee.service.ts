@@ -108,7 +108,6 @@ export class EmployeeService {
           status: true,
           salary: true,
           commission_balance: true,
-          advance_balance: true,
           last_login_at: true,
           created_at: true,
         },
@@ -438,58 +437,7 @@ export class EmployeeService {
     };
   }
 
-  async addAdvance(companyId: number, employeeId: number, currentEmployeeId: number, dto: any) {
-    return this.prisma.$transaction(async (tx) => {
-      const employee = await tx.employee.findFirst({
-        where: { id: employeeId, company_id: companyId, deleted_at: null },
-      });
-
-      if (!employee) throw new NotFoundException('Personel bulunamadı');
-
-      // 1. Bakiyeyi güncelle (Avans verince çalışanın bizdeki alacağı azalır veya borcu artar)
-      await tx.employee.update({
-        where: { id: employeeId },
-        data: { 
-          advance_balance: { increment: dto.amount },
-          balance: { decrement: dto.amount }
-        },
-      });
-
-      // 2. Kasa kontrolü ve güncelleme
-      const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
-      if (!cashRegister) throw new BadRequestException('Kasa bulunamadı');
-
-      await tx.cashRegister.update({
-        where: { id: cashRegister.id },
-        data: { balance: { decrement: dto.amount } },
-      });
-
-      // 3. Gider kaydı oluştur
-      await tx.expense.create({
-        data: {
-          company_id: companyId,
-          employee_id: employeeId,
-          title: `Personel Avansı: ${employee.name}`,
-          amount: dto.amount,
-          category: 'AVANS',
-          description: dto.description || 'Personel avans ödemesi',
-        },
-      });
-
-      // 4. Kasa hareketi
-      await tx.cashTransaction.create({
-        data: {
-          company_id: companyId,
-          cash_register_id: cashRegister.id,
-          type: 'EXPENSE_OUT',
-          amount: dto.amount,
-          description: `Personel Avansı: ${employee.name}`,
-        },
-      });
-
-      return { message: 'Avans başarıyla verildi' };
-    });
-  }
+  // addAdvance removed as per user request
 
   async makePayment(companyId: number, employeeId: number, currentEmployeeId: number, dto: any) {
     return this.prisma.$transaction(async (tx) => {
@@ -499,16 +447,16 @@ export class EmployeeService {
 
       if (!employee) throw new NotFoundException('Personel bulunamadı');
 
-      // Bakiyeleri güncelle
       const amount = Number(dto.amount);
+      
+      // 1. Bakiyeleri güncelle (Ödeme her zaman genel bakiyeyi düşürür)
       const updateData: any = {
         balance: { decrement: amount }
       };
 
+      // Eğer komisyon ödeniyorsa, komisyon bakiyesinden de düş
       if (dto.category === 'KOMİSYON') {
         updateData.commission_balance = { decrement: amount };
-      } else if (dto.category === 'AVANS_KAPAMA') {
-        updateData.advance_balance = { decrement: amount };
       }
 
       await tx.employee.update({
@@ -516,35 +464,47 @@ export class EmployeeService {
         data: updateData,
       });
 
-      // Kasa kontrolü ve güncelleme (Nakit çıkışı)
+      // 2. Kasa kontrolü ve güncelleme (Nakit çıkışı)
       const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
       if (!cashRegister) throw new BadRequestException('Kasa bulunamadı');
 
       await tx.cashRegister.update({
         where: { id: cashRegister.id },
-        data: { balance: { decrement: dto.amount } },
+        data: { balance: { decrement: amount } },
       });
 
-      // Gider kaydı oluştur
+      // 3. Gider kaydı oluştur (Giderler sayfasında görünmesi için)
       await tx.expense.create({
         data: {
           company_id: companyId,
           employee_id: employeeId,
           title: `${dto.category} Ödemesi: ${employee.name}`,
-          amount: dto.amount,
-          category: dto.category === 'KOMİSYON' ? 'KOMİSYON' : 'MAAŞ',
+          amount: amount,
+          category: dto.category, // MAAŞ, KOMİSYON, BONUS
           description: dto.description || `${dto.category} ödemesi`,
         },
       });
 
-      // Kasa hareketi
+      // 4. Kasa hareketi (Kasa geçmişinde görünmesi için)
       await tx.cashTransaction.create({
         data: {
           company_id: companyId,
           cash_register_id: cashRegister.id,
           type: 'EXPENSE_OUT',
-          amount: dto.amount,
+          amount: amount,
           description: `${dto.category} Ödemesi: ${employee.name}`,
+        },
+      });
+
+      // 5. Audit Log
+      await tx.auditLog.create({
+        data: {
+          company_id: companyId,
+          employee_id: currentEmployeeId,
+          action: 'EMPLOYEE_UPDATE',
+          entity: 'Employee',
+          entity_id: employeeId,
+          new_value: { action: 'PAYMENT', category: dto.category, amount: amount },
         },
       });
 
@@ -583,5 +543,38 @@ export class EmployeeService {
 
       return { message: 'Maaş başarıyla tahakkuk ettirildi', amount: salaryAmount };
     });
+  }
+
+  async getEmployeePayments(companyId: number, employeeId: number, pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.expense.findMany({
+        where: {
+          company_id: companyId,
+          employee_id: employeeId,
+        },
+        skip,
+        take: limit,
+        orderBy: { created_at: 'desc' },
+      }),
+      this.prisma.expense.count({
+        where: {
+          company_id: companyId,
+          employee_id: employeeId,
+        },
+      }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 }

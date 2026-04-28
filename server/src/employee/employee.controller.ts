@@ -176,17 +176,19 @@ export class EmployeeController {
     return this.employeeService.getEmployeeSales(companyId, id, pagination);
   }
 
-  @Post(':id/advance')
+  @Get(':id/payments')
   @Roles(Role.ADMIN, Role.MANAGER)
-  @ApiOperation({ summary: 'Personele avans ver' })
-  giveAdvance(
+  @ApiOperation({ summary: 'Personel ödeme geçmişini getir' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  getPayments(
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: GiveAdvanceDto,
-    @CurrentUser() currentUser: any,
+    @Query() pagination: PaginationDto,
   ) {
-    return this.employeeService.addAdvance(companyId, id, currentUser.id, dto);
+    return this.employeeService.getEmployeePayments(companyId, id, pagination);
   }
+
 
   @Post(':id/payment')
   @Roles(Role.ADMIN, Role.MANAGER)

@@ -108,7 +108,68 @@ export class CustomerService {
         deleted_at: null,
       },
       include: {
-        sales: { take: 5, orderBy: { created_at: 'desc' } },
+        sales: {
+          orderBy: { created_at: 'desc' },
+          include: {
+            items: {
+              include: {
+                bulkProduct: { select: { brand: true, model: true } },
+                singleDevice: { select: { name: true, imei: true } },
+              },
+            },
+            employee: { select: { name: true } },
+          },
+        },
+        purchases: {
+          orderBy: { created_at: 'desc' },
+          include: {
+            items: {
+              include: {
+                bulkProduct: { select: { brand: true, model: true } },
+                singleDevice: { select: { name: true, imei: true } },
+              },
+            },
+            employee: { select: { name: true } },
+          },
+        },
+        trades: {
+          orderBy: { created_at: 'desc' },
+          include: {
+            sale: {
+              include: {
+                items: {
+                  include: {
+                    bulkProduct: { select: { brand: true, model: true } },
+                    singleDevice: { select: { name: true, imei: true } },
+                  },
+                },
+              },
+            },
+            purchase: {
+              include: {
+                items: {
+                  include: {
+                    bulkProduct: { select: { brand: true, model: true } },
+                    singleDevice: { select: { name: true, imei: true } },
+                  },
+                },
+              },
+            },
+            employee: { select: { name: true } },
+          },
+        },
+        returns: {
+          orderBy: { created_at: 'desc' },
+          include: {
+            items: {
+              include: {
+                bulkProduct: { select: { brand: true, model: true } },
+                singleDevice: { select: { name: true, imei: true } },
+              },
+            },
+            employee: { select: { name: true } },
+          },
+        },
       },
     });
 
@@ -251,5 +312,150 @@ export class CustomerService {
 
       return updatedCustomer;
     });
+  }
+
+  async findSales(companyId: number, id: number, pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.sale.findMany({
+        where: { company_id: companyId, customer_id: id },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          items: {
+            include: {
+              bulkProduct: { select: { brand: true, model: true } },
+              singleDevice: { select: { name: true, imei: true } },
+            },
+          },
+          employee: { select: { name: true } },
+        },
+      }),
+      this.prisma.sale.count({ where: { company_id: companyId, customer_id: id } }),
+    ]);
+
+    return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+  }
+
+  async findPurchases(companyId: number, id: number, pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.purchase.findMany({
+        where: { company_id: companyId, customer_id: id },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          items: {
+            include: {
+              bulkProduct: { select: { brand: true, model: true } },
+              singleDevice: { select: { name: true, imei: true } },
+            },
+          },
+          employee: { select: { name: true } },
+        },
+      }),
+      this.prisma.purchase.count({ where: { company_id: companyId, customer_id: id } }),
+    ]);
+
+    return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+  }
+
+  async findTrades(companyId: number, id: number, pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.trade.findMany({
+        where: { company_id: companyId, customer_id: id },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          sale: {
+            include: {
+              items: {
+                include: {
+                  bulkProduct: { select: { brand: true, model: true } },
+                  singleDevice: { select: { name: true, imei: true } },
+                },
+              },
+            },
+          },
+          purchase: {
+            include: {
+              items: {
+                include: {
+                  bulkProduct: { select: { brand: true, model: true } },
+                  singleDevice: { select: { name: true, imei: true } },
+                },
+              },
+            },
+          },
+          employee: { select: { name: true } },
+        },
+      }),
+      this.prisma.trade.count({ where: { company_id: companyId, customer_id: id } }),
+    ]);
+
+    return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+  }
+
+  async findReturns(companyId: number, id: number, pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.return.findMany({
+        where: { company_id: companyId, customer_id: id },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          items: {
+            include: {
+              bulkProduct: { select: { brand: true, model: true } },
+              singleDevice: { select: { name: true, imei: true } },
+            },
+          },
+          employee: { select: { name: true } },
+        },
+      }),
+      this.prisma.return.count({ where: { company_id: companyId, customer_id: id } }),
+    ]);
+
+    return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+  }
+
+  async findPayments(companyId: number, id: number, pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.cashTransaction.findMany({
+        where: {
+          company_id: companyId,
+          reference_id: id,
+          type: { in: ['CUSTOMER_PAYMENT', 'PURCHASE_PAYMENT', 'REFUND_OUT', 'SALE_INCOME'] },
+        },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.cashTransaction.count({
+        where: {
+          company_id: companyId,
+          reference_id: id,
+          type: { in: ['CUSTOMER_PAYMENT', 'PURCHASE_PAYMENT', 'REFUND_OUT', 'SALE_INCOME'] },
+        },
+      }),
+    ]);
+
+    return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
   }
 }
