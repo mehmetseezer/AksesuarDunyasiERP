@@ -318,4 +318,130 @@ export class SuperAdminService {
       growthData,
     };
   }
+
+  // ==============================
+  // GLOBAL VIEWS (Omniscient View)
+  // ==============================
+  async getGlobalTransactions(pagination: PaginationDto, type?: string) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [sales, purchases, returns] = await Promise.all([
+      this.prisma.sale.findMany({
+        include: { company: true, employee: true },
+        orderBy: { created_at: 'desc' },
+        skip: type === 'sale' || !type ? skip : 0,
+        take: type === 'sale' || !type ? limit : 0,
+      }),
+      this.prisma.purchase.findMany({
+        include: { company: true, employee: true },
+        orderBy: { created_at: 'desc' },
+        skip: type === 'purchase' || !type ? skip : 0,
+        take: type === 'purchase' || !type ? limit : 0,
+      }),
+      this.prisma.return.findMany({
+        include: { company: true, employee: true },
+        orderBy: { created_at: 'desc' },
+        skip: type === 'return' || !type ? skip : 0,
+        take: type === 'return' || !type ? limit : 0,
+      }),
+    ]);
+
+    // Format and unify
+    let all: any[] = [];
+    if (!type || type === 'sale') {
+      all = [...all, ...sales.map(s => ({ ...s, tx_type: 'SATIS' }))];
+    }
+    if (!type || type === 'purchase') {
+      all = [...all, ...purchases.map(p => ({ ...p, tx_type: 'ALIS' }))];
+    }
+    if (!type || type === 'return') {
+      all = [...all, ...returns.map(r => ({ ...r, tx_type: 'IADE' }))];
+    }
+
+    all.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    const data = all.slice(0, limit);
+
+    // Calculate actual total
+    const [salesCount, purchasesCount, returnsCount] = await Promise.all([
+      this.prisma.sale.count(),
+      this.prisma.purchase.count(),
+      this.prisma.return.count(),
+    ]);
+
+    let total = 0;
+    if (!type || type === 'sale') total += salesCount;
+    if (!type || type === 'purchase') total += purchasesCount;
+    if (!type || type === 'return') total += returnsCount;
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      }
+    };
+  }
+
+  async getGlobalProducts(pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.bulkProduct.findMany({
+        include: { company: true },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.bulkProduct.count(),
+    ]);
+
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async getGlobalDevices(pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.singleDevice.findMany({
+        include: { company: true },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.singleDevice.count(),
+    ]);
+
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async getGlobalAuditLogs(pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        include: { company: true, employee: true },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.auditLog.count(),
+    ]);
+
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
 }

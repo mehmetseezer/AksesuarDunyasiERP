@@ -36,6 +36,14 @@ const navGroups = [
       { href: '/super-admin/companies', label: 'Şirketler', icon: Building },
       { href: '/super-admin/packages', label: 'Paketler', icon: Gem },
     ]
+  },
+  {
+    label: 'Küresel Görünüm',
+    items: [
+      { href: '/super-admin/all-transactions', label: 'Tüm İşlemler', icon: User2 },
+      { href: '/super-admin/all-products', label: 'Tüm Ürünler', icon: Building },
+      { href: '/super-admin/all-logs', label: 'Tüm Loglar', icon: ShieldCheck },
+    ]
   }
 ];
 

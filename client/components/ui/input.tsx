@@ -38,6 +38,8 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
       onFocus?.(e);
     };
 
+    const isControlled = value !== undefined;
+
     return (
       <input
         type={type === "number" ? "text" : type}
@@ -53,7 +55,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
           "md:text-sm dark:bg-input/20",
           className
         )}
-        value={formatDisplay(value)}
+        value={isControlled ? formatDisplay(value) : undefined}
         onChange={handleChange}
         onFocus={handleFocus}
         {...props}
