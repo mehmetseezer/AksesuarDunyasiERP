@@ -65,10 +65,18 @@ export class SingleDeviceService {
     };
 
     if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { imei: { contains: search, mode: 'insensitive' } },
+      where.AND = [
+        { company_id: companyId },
+        { deleted_at: null },
+        {
+          OR: [
+            { name: { contains: search } },
+            { imei: { contains: search } },
+          ],
+        },
       ];
+      delete where.company_id;
+      delete where.deleted_at;
     }
 
     const [data, total, statsData] = await Promise.all([
@@ -118,7 +126,7 @@ export class SingleDeviceService {
 
     return {
       totalInStock: inStockData._count.id || 0,
-      totalStockValue: inStockData._sum.purchase_price || 0,
+      totalStockValue: Number(inStockData._sum.purchase_price || 0),
       totalSold: totalSold || 0,
     };
   }
@@ -139,10 +147,20 @@ export class SingleDeviceService {
     };
 
     if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { imei: { contains: search, mode: 'insensitive' } },
+      where.AND = [
+        { company_id: companyId },
+        { status },
+        { deleted_at: null },
+        {
+          OR: [
+            { name: { contains: search } },
+            { imei: { contains: search } },
+          ],
+        },
       ];
+      delete where.company_id;
+      delete where.status;
+      delete where.deleted_at;
     }
 
     const [data, total, statsData] = await Promise.all([
