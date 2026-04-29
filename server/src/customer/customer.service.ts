@@ -48,11 +48,16 @@ export class CustomerService {
       deleted_at: null,
     };
 
-    if (search) {
-      where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { phone: { contains: search, mode: 'insensitive' } },
-        { identity_no: { contains: search, mode: 'insensitive' } },
+    if (search && search.trim()) {
+      const trimmedSearch = search.trim();
+      where.AND = [
+        {
+          OR: [
+            { name: { contains: trimmedSearch } },
+            { phone: { contains: trimmedSearch } },
+            { identity_no: { contains: trimmedSearch } },
+          ],
+        },
       ];
     }
 
@@ -100,8 +105,8 @@ export class CustomerService {
         totalPages: Math.ceil(total / limit),
       },
       stats: {
-        totalBalance: statsData._sum.balance || 0,
-        totalDebt: debtSum._sum.balance || 0,
+        totalBalance: Number(statsData._sum.balance || 0),
+        totalDebt: Number(debtSum._sum.balance || 0),
         totalCredit: Math.abs(Number(creditSum._sum.balance || 0)),
         debtorCount: debtSum._count.id || 0,
       },

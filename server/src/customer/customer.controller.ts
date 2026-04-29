@@ -24,6 +24,7 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 import { CustomerService } from './customer.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+import { CustomerQueryDto } from './dto/customer-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -55,10 +56,9 @@ export class CustomerController {
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
   findAll(
     @CompanyId() companyId: number,
-    @Query() pagination: PaginationDto,
-    @Query('search') search?: string,
+    @Query() query: CustomerQueryDto,
   ) {
-    return this.customerService.findAll(companyId, pagination, search);
+    return this.customerService.findAll(companyId, query, query.search);
   }
 
   @Get(':id')
