@@ -180,7 +180,7 @@ export default function TransactionsPage() {
           <TabsTrigger value="returns" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><RotateCcw className="h-3.5 w-3.5" />İadeler</TabsTrigger>
           <TabsTrigger value="supplier-returns" className="gap-1.5 whitespace-nowrap min-w-[160px] md:min-w-0"><Truck className="h-3.5 w-3.5" />Tedarikçi İadeleri</TabsTrigger>
           <TabsTrigger value="trades" className="gap-1.5 whitespace-nowrap min-w-[120px] md:min-w-0"><ArrowRightLeft className="h-3.5 w-3.5" />Takaslar</TabsTrigger>
-          <TabsTrigger value="imei-search" className="gap-1.5 whitespace-nowrap min-w-[140px] md:min-w-0"><Search className="h-3.5 w-3.5" />IMEI Sorgu</TabsTrigger>
+
         </TabsList>
 
         <TabsContent value="sales"><SalesTab employees={employeeOptions} customers={customerOptions} /></TabsContent>
@@ -188,7 +188,7 @@ export default function TransactionsPage() {
         <TabsContent value="returns"><ReturnsTab employees={employeeOptions} customers={customerOptions} /></TabsContent>
         <TabsContent value="supplier-returns"><SupplierReturnsTab employees={employeeOptions} suppliers={supplierOptions} /></TabsContent>
         <TabsContent value="trades"><TradesTab employees={employeeOptions} customers={customerOptions} /></TabsContent>
-        <TabsContent value="imei-search"><IMEISearchTab /></TabsContent>
+
       </Tabs>
     </div>
   );
@@ -576,11 +576,7 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
         ? <span className="badge-rose"><Money amount={row.refund_amount} specificRate={row.usd_rate} /></span>
         : <span className="text-muted-foreground text-sm">—</span>,
     },
-    {
-      key: 'reason',
-      header: 'Sebep',
-      render: (row) => <span className="text-sm text-muted-foreground">{row.reason ?? '—'}</span>,
-    },
+
     {
       key: 'usd_rate',
       header: 'Kur',
@@ -605,27 +601,32 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
       header: 'İşlemler',
       headerClassName: 'w-10',
       render: (row) => (
-        (isAdmin || isManager) && row.status !== 'CANCELLED' && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 w-7 p-0 text-destructive"
-            title="İptal Et"
-            onClick={async () => {
-              if (confirm('Bu iadeyi iptal etmek istediğinize emin misiniz?')) {
-                try {
-                  await api.patch(`/returns/${row.id}/cancel`);
-                  toast.success('İade başarıyla iptal edildi');
-                  refetch();
-                } catch (e: any) {
-                  toast.error(e?.response?.data?.message || 'İptal başarısız');
-                }
-              }
-            }}
-          >
-            <X className="h-3.5 w-3.5" />
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="İncele" onClick={() => setSelected(row)}>
+            <Eye className="h-3.5 w-3.5" />
           </Button>
-        )
+          {(isAdmin || isManager) && row.status !== 'CANCELLED' && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 w-7 p-0 text-destructive"
+              title="İptal Et"
+              onClick={async () => {
+                if (confirm('Bu iadeyi iptal etmek istediğinize emin misiniz?')) {
+                  try {
+                    await api.patch(`/returns/${row.id}/cancel`);
+                    toast.success('İade başarıyla iptal edildi');
+                    refetch();
+                  } catch (e: any) {
+                    toast.error(e?.response?.data?.message || 'İptal başarısız');
+                  }
+                }
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
       ),
     },
   ];
@@ -681,6 +682,13 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
         <CreateReturnModal
           onClose={() => setShowCreateModal(false)}
           onSuccess={() => { refetch(); setShowCreateModal(false); }}
+        />
+      )}
+
+      {selected && (
+        <ReturnDetailModal
+          data={selected}
+          onClose={() => setSelected(null)}
         />
       )}
     </div>
@@ -1135,6 +1143,80 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
   );
 }
 
+// ─── Return Detail Modal ──────────────────────────────────────
+function ReturnDetailModal({ data, onClose }: { data: Return; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <div className="flex items-center gap-2">
+            <DialogTitle>İade Detayı #{data.id}</DialogTitle>
+            <TransactionStatusBadge status={data.status} />
+          </div>
+        </DialogHeader>
+        <div className="flex flex-col gap-4 py-2">
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(data.created_at)}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Müşteri</p><p className="font-medium">{data.customer?.name ?? 'Anonim'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Personel</p><p className="font-medium">{data.employee?.name ?? '—'}</p></div>
+            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Satış No</p><p className="font-mono">#{data.sale_id}</p></div>
+          </div>
+
+          {data.reason && (
+            <div className="bg-amber-500/5 p-3 rounded-xl border border-amber-500/10 text-xs">
+              <p className="text-amber-600 text-[10px] uppercase font-bold tracking-tight mb-1">İade Sebebi</p>
+              <p className="text-amber-700 italic">"{data.reason}"</p>
+            </div>
+          )}
+
+          {data.description && (
+            <div className="bg-muted/30 p-3 rounded-xl border border-border/40 text-xs">
+              <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight mb-1">İşlem Notu</p>
+              <p className="text-foreground italic">"{data.description}"</p>
+            </div>
+          )}
+
+          {(data.items?.length ?? 0) > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İade Edilen Ürünler</p>
+              <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+                {data.items?.map((item: ReturnItem, i: number) => (
+                  <div key={i} className="flex justify-between p-3 text-sm bg-background/50">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">
+                        {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                      </span>
+                      {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
+                    </div>
+                    <span className="font-bold text-destructive"><Money amount={Number(item.unit_price) * item.quantity} specificRate={data.usd_rate} /></span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2 bg-muted/40 rounded-xl p-4 border border-border/60">
+            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam İade Tutarı</span><span className="text-lg font-bold text-destructive"><Money amount={data.total_amount} specificRate={data.usd_rate} /></span></div>
+            <div className="flex justify-between items-center py-1 border-t border-border/20 mt-1 pt-2">
+              <span className="text-muted-foreground">Nakit İade Edilen</span>
+              <span className="font-bold text-rose-600 text-lg"><Money amount={data.refund_amount} specificRate={data.usd_rate} /></span>
+            </div>
+            {Number(data.total_amount) > Number(data.refund_amount) && (
+              <div className="flex justify-between items-center pt-2 border-t border-emerald-500/20 italic">
+                <span className="text-emerald-600 font-bold">Borçtan Düşülen</span>
+                <span className="text-emerald-600 font-black"><Money amount={Number(data.total_amount) - Number(data.refund_amount)} specificRate={data.usd_rate} /></span>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <Button variant="outline" onClick={onClose}>Kapat</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ─── Create Return Modal ──────────────────────────────────────
 function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: Sale; onClose: () => void; onSuccess: () => void }) {
   const [saleId, setSaleId] = useState(initialSale?.id.toString() ?? '');
@@ -1360,7 +1442,11 @@ function SupplierReturnsTab({ employees, suppliers }: { employees: FilterBarOpti
     {
       key: 'employee',
       header: 'Personel',
-      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+      render: (row) => row.employee ? (
+        <Link href={`/employees/${row.employee_id}`} className="text-sm font-medium hover:text-primary transition-colors">
+          {row.employee.name}
+        </Link>
+      ) : <span className="text-sm text-muted-foreground">—</span>,
     },
     {
       key: 'status',
@@ -1701,265 +1787,4 @@ function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => voi
     </Dialog>
   );
 }
-
-// ═══ IMEI SEARCH ══════════════════════════════════════════════
-function IMEISearchTab() {
-  const [imei, setImei] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [device, setDevice] = useState<SingleDevice | null>(null);
-  const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
-  const [selectedPurchase, setSelectedPurchase] = useState<Purchase | null>(null);
-  const { isAdmin, isManager } = useRole();
-
-  const handleSearch = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!imei.trim()) return;
-
-    setLoading(true);
-    setDevice(null);
-    try {
-      const res = await api.get(`/single-devices/imei/${imei.trim()}`);
-      setDevice(res.data);
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Cihaz bulunamadı');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-6 mt-6">
-      <Card className="border-primary/20 bg-primary/5">
-        <CardContent className="pt-6">
-          <form onSubmit={handleSearch} className="flex gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="IMEI Numarası Yazın..."
-                value={imei}
-                onChange={(e) => setImei(e.target.value)}
-                className="pl-10 h-11 text-lg font-mono tracking-wider"
-              />
-            </div>
-            <Button type="submit" size="lg" disabled={loading} className="px-8">
-              {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Search className="h-4 w-4 mr-2" />}
-              Sorgula
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      {device && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          {/* Device Info */}
-          <Card className="lg:col-span-1">
-            <CardHeader className="pb-3">
-              <div className="flex justify-between items-start">
-                <div>
-                  <CardTitle className="text-xl">{device.name}</CardTitle>
-                  <CardDescription className="font-mono mt-1">IMEI: {device.imei}</CardDescription>
-                </div>
-                <Badge variant={device.status === 'IN_STOCK' ? 'default' : 'secondary'} className={cn(
-                  device.status === 'IN_STOCK' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-slate-500/10 text-slate-500 border-slate-500/20'
-                )}>
-                  {device.status === 'IN_STOCK' ? 'Stokta' : device.status === 'SOLD' ? 'Satıldı' : device.status === 'RETURNED' ? 'İade Alındı' : device.status}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-muted-foreground text-[10px] uppercase font-bold">Durum</p>
-                  <p className="font-medium">{device.device_condition === 'NEW' ? 'Sıfır' : 'İkinci El'}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground text-[10px] uppercase font-bold">Alış Fiyatı</p>
-                  <p className="font-medium"><Money amount={device.purchase_price} /></p>
-                </div>
-                {device.battery_health && (
-                  <div>
-                    <p className="text-muted-foreground text-[10px] uppercase font-bold">Pil Sağlığı</p>
-                    <p className="font-medium">%{device.battery_health}</p>
-                  </div>
-                )}
-                <div>
-                  <p className="text-muted-foreground text-[10px] uppercase font-bold">Eklenme</p>
-                  <p className="font-medium">{dateStr(device.created_at)}</p>
-                </div>
-              </div>
-              {device.specs && (
-                <div className="pt-2 border-t border-border/40">
-                  <p className="text-muted-foreground text-[10px] uppercase font-bold mb-1">Özellikler</p>
-                  <p className="text-sm">{device.specs}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Transaction History */}
-          <div className="lg:col-span-2 space-y-6">
-            <div className="space-y-4">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                <RefreshCcw className="h-4 w-4" /> İşlem Geçmişi
-              </h3>
-
-              <div className="space-y-3">
-                {/* Alım İşlemi */}
-                {device.purchaseItems?.map((pi: any, i: number) => (
-                  <div key={`p-${i}`} className="bg-card border border-border/60 rounded-xl p-4 flex justify-between items-center group hover:border-primary/40 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 rounded-full bg-indigo-500/10 flex items-center justify-center text-indigo-500">
-                        <ShoppingBag className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold">Alım İşlemi #{pi.purchase?.id}</span>
-                          <span className="text-[10px] text-muted-foreground">{dateStr(pi.purchase?.created_at)}</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          {pi.purchase?.supplier?.name || pi.purchase?.customer?.name || 'Bilinmeyen Kaynak'} tarafından getirildi
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <p className="font-bold"><Money amount={pi.unit_cost} specificRate={pi.purchase?.usd_rate} /></p>
-                        <p className="text-[10px] text-muted-foreground">Birim Maliyet</p>
-                      </div>
-                      <Button size="icon" variant="ghost" onClick={() => setSelectedPurchase(pi.purchase)}>
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-
-                {/* Satış İşlemi */}
-                {device.saleItems?.map((si: any, i: number) => (si.sale && (
-                  <div key={`s-${i}`} className="bg-card border border-border/60 rounded-xl p-4 flex justify-between items-center group hover:border-primary/40 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-                        <ShoppingCart className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold">Satış İşlemi #{si.sale?.id}</span>
-                          <span className="text-[10px] text-muted-foreground">{dateStr(si.sale?.created_at)}</span>
-                          <TransactionStatusBadge status={si.sale?.status} />
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          {si.sale?.customer?.name || 'Anonim'} müşterisine satıldı
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <p className="font-bold text-emerald-600"><Money amount={si.unit_price} specificRate={si.sale?.usd_rate} /></p>
-                        <p className="text-[10px] text-muted-foreground">Satış Fiyatı</p>
-                      </div>
-                      <Button size="icon" variant="ghost" onClick={() => setSelectedSale(si.sale)}>
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                )))}
-
-                {/* İade İşlemi */}
-                {device.returnItems?.map((ri: any, i: number) => (ri.return && (
-                  <div key={`r-${i}`} className="bg-card border border-border/60 rounded-xl p-4 flex justify-between items-center group hover:border-primary/40 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-500">
-                        <RotateCcw className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold">İade İşlemi #{ri.return?.id}</span>
-                          <span className="text-[10px] text-muted-foreground">{dateStr(ri.return?.created_at)}</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          Müşteriden iade alındı
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <p className="font-bold text-rose-600"><Money amount={ri.unit_price} specificRate={ri.return?.usd_rate} /></p>
-                        <p className="text-[10px] text-muted-foreground">İade Tutarı</p>
-                      </div>
-                      <Button size="icon" variant="ghost">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                )))}
-
-                {(!device.purchaseItems?.length && !device.saleItems?.length && !device.returnItems?.length) && (
-                  <div className="text-center py-12 border-2 border-dashed border-border/40 rounded-2xl bg-muted/5">
-                    <AlertCircle className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
-                    <p className="text-muted-foreground">Bu cihaza ait işlem geçmişi bulunamadı.</p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Stock Movements */}
-            {device.stockMovements && device.stockMovements.length > 0 && (
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                  <ArrowRightLeft className="h-4 w-4" /> Stok Hareketleri
-                </h3>
-                <div className="bg-card border border-border/60 rounded-xl overflow-hidden">
-                  <table className="w-full text-sm text-left">
-                    <thead className="bg-muted/30 text-[11px] uppercase font-bold text-muted-foreground">
-                      <tr>
-                        <th className="px-4 py-2">Tarih</th>
-                        <th className="px-4 py-2">Tür</th>
-                        <th className="px-4 py-2">Sebep</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/40">
-                      {device.stockMovements.map((m: any, i: number) => (
-                        <tr key={i} className="hover:bg-muted/10 transition-colors">
-                          <td className="px-4 py-2 text-muted-foreground text-xs">{dateStr(m.created_at)}</td>
-                          <td className="px-4 py-2">
-                            <Badge variant={m.type === 'IN' ? 'default' : 'destructive'} className="text-[10px] h-4 px-1.5">
-                              {m.type === 'IN' ? 'Giriş' : 'Çıkış'}
-                            </Badge>
-                          </td>
-                          <td className="px-4 py-2 text-muted-foreground">{m.reason}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {!device && !loading && imei && (
-        <div className="text-center py-20 bg-muted/5 border-2 border-dashed border-border/40 rounded-3xl animate-in fade-in zoom-in-95">
-          <Smartphone className="h-12 w-12 text-muted-foreground/20 mx-auto mb-4" />
-          <h3 className="text-lg font-bold text-muted-foreground/60">Sonuç Bulunamadı</h3>
-          <p className="text-muted-foreground/40 max-w-xs mx-auto">Girdiğiniz IMEI numarasına ait herhangi bir cihaz veya işlem kaydı bulunamadı.</p>
-        </div>
-      )}
-
-      {selectedSale && (
-        <SaleDetailModal
-          sale={selectedSale}
-          onClose={() => setSelectedSale(null)}
-          onUpdate={() => handleSearch()}
-        />
-      )}
-
-      {selectedPurchase && (
-        <PurchaseDetailModal
-          purchase={selectedPurchase}
-          onClose={() => setSelectedPurchase(null)}
-          onUpdate={() => handleSearch()}
-        />
-      )}
-    </div>
-  );
-}
+
