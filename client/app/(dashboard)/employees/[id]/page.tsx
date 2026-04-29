@@ -346,38 +346,48 @@ export default function EmployeeDetailPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-12">
-        <div className="md:col-span-8">
+        <div className="md:col-span-8 min-w-0">
           <Tabs defaultValue="ledger" className="w-full">
-            <Card className="border-border/60 shadow-sm">
-              <CardHeader className="px-6 py-4 border-b border-border/40 flex flex-row items-center justify-between space-y-0">
+            <Card className="border-border/60 shadow-sm overflow-hidden">
+              <CardHeader className="px-4 sm:px-6 py-4 border-b border-border/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:space-y-0">
                 <CardTitle className="text-sm font-bold flex items-center gap-2">
                   <Clock className="h-4 w-4 text-primary" /> Son İşlemler
                 </CardTitle>
-                <TabsList className="h-8 bg-muted/50">
-                  <TabsTrigger value="ledger" className="text-[10px] font-bold px-3">Defter</TabsTrigger>
-                  <TabsTrigger value="sales" className="text-[10px] font-bold px-3">Satışlar</TabsTrigger>
-                  <TabsTrigger value="payments" className="text-[10px] font-bold px-3">Ödemeler</TabsTrigger>
-                  <TabsTrigger value="activities" className="text-[10px] font-bold px-3">Aktiviteler</TabsTrigger>
-                </TabsList>
+                <div className="w-full sm:w-auto overflow-x-auto no-scrollbar">
+                  <TabsList className="h-8 bg-muted/50 inline-flex w-auto min-w-full sm:min-w-0">
+                    <TabsTrigger value="ledger" className="text-[10px] font-bold px-3 shrink-0">Defter</TabsTrigger>
+                    <TabsTrigger value="sales" className="text-[10px] font-bold px-3 shrink-0">Satışlar</TabsTrigger>
+                    <TabsTrigger value="payments" className="text-[10px] font-bold px-3 shrink-0">Ödemeler</TabsTrigger>
+                    <TabsTrigger value="activities" className="text-[10px] font-bold px-3 shrink-0">Aktiviteler</TabsTrigger>
+                  </TabsList>
+                </div>
               </CardHeader>
               <CardContent className="p-0">
-                <TabsContent value="ledger" className="m-0 border-none">
-                  <DataTable columns={ledgerColumns} data={employee.ledgers || []} isLoading={isLoading} rowKey={(r) => r.id} emptyText="Defter kaydı bulunamadı." />
+                <TabsContent value="ledger" className="m-0 border-none overflow-x-auto">
+                  <div className="min-w-[600px] sm:min-w-0">
+                    <DataTable columns={ledgerColumns} data={employee.ledgers || []} isLoading={isLoading} rowKey={(r) => r.id} emptyText="Defter kaydı bulunamadı." />
+                  </div>
                 </TabsContent>
-                <TabsContent value="sales" className="m-0 border-none">
-                  <DataTable columns={salesColumns} data={salesPagination.data} isLoading={salesPagination.isLoading} rowKey={(r) => r.id} emptyText="Henüz satış kaydı yok." />
+                <TabsContent value="sales" className="m-0 border-none overflow-x-auto">
+                  <div className="min-w-[600px] sm:min-w-0">
+                    <DataTable columns={salesColumns} data={salesPagination.data} isLoading={salesPagination.isLoading} rowKey={(r) => r.id} emptyText="Henüz satış kaydı yok." />
+                  </div>
                   <div className="p-4 border-t border-border/40">
                     <PaginationBar page={salesPagination.page} totalPages={salesPagination.meta.totalPages} onPageChange={salesPagination.goToPage} limit={salesPagination.limit} onLimitChange={salesPagination.changeLimit} />
                   </div>
                 </TabsContent>
-                <TabsContent value="payments" className="m-0 border-none">
-                  <DataTable columns={paymentColumns} data={paymentsPagination.data} isLoading={paymentsPagination.isLoading} rowKey={(r) => r.id} emptyText="Henüz ödeme kaydı yok." />
+                <TabsContent value="payments" className="m-0 border-none overflow-x-auto">
+                  <div className="min-w-[600px] sm:min-w-0">
+                    <DataTable columns={paymentColumns} data={paymentsPagination.data} isLoading={paymentsPagination.isLoading} rowKey={(r) => r.id} emptyText="Henüz ödeme kaydı yok." />
+                  </div>
                   <div className="p-4 border-t border-border/40">
                     <PaginationBar page={paymentsPagination.page} totalPages={paymentsPagination.meta.totalPages} onPageChange={paymentsPagination.goToPage} limit={paymentsPagination.limit} onLimitChange={paymentsPagination.changeLimit} />
                   </div>
                 </TabsContent>
-                <TabsContent value="activities" className="m-0 border-none">
-                  <DataTable columns={activityColumns} data={activitiesPagination.data} isLoading={activitiesPagination.isLoading} rowKey={(r) => r.id} />
+                <TabsContent value="activities" className="m-0 border-none overflow-x-auto">
+                  <div className="min-w-[600px] sm:min-w-0">
+                    <DataTable columns={activityColumns} data={activitiesPagination.data} isLoading={activitiesPagination.isLoading} rowKey={(r) => r.id} />
+                  </div>
                   <div className="p-4 border-t border-border/40">
                     <PaginationBar page={activitiesPagination.page} totalPages={activitiesPagination.meta.totalPages} onPageChange={activitiesPagination.goToPage} limit={activitiesPagination.limit} onLimitChange={activitiesPagination.changeLimit} />
                   </div>
@@ -387,7 +397,7 @@ export default function EmployeeDetailPage() {
           </Tabs>
         </div>
 
-        <div className="md:col-span-4 space-y-6">
+        <div className="md:col-span-4 space-y-6 min-w-0">
           {/* Komisyon Kuralı */}
           <Card className="border-border/60 shadow-sm">
             <div className="bg-slate-50 px-4 py-3 border-b border-border/40 flex items-center justify-between">
