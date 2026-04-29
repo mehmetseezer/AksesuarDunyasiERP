@@ -32,6 +32,9 @@ interface DataTableProps<T> {
   onRowClick?: (row: T) => void;
   className?: string;
   tableId?: string; // used for persistence
+  page?: number;
+  limit?: number;
+  showIndex?: boolean;
 }
 
 // ─── Skeleton rows ───────────────────────────────────────────
@@ -49,7 +52,7 @@ function SkeletonRow({ cols }: { cols: number }) {
 
 // ─── DataTable ───────────────────────────────────────────────
 export function DataTable<T extends Record<string, any>>({
-  columns: initialColumns,
+  columns: userColumns,
   data,
   isLoading = false,
   emptyText = 'Kayıt bulunamadı.',
@@ -58,7 +61,27 @@ export function DataTable<T extends Record<string, any>>({
   onRowClick,
   className,
   tableId,
+  page,
+  limit,
+  showIndex = true,
 }: DataTableProps<T>) {
+  const initialColumns = React.useMemo(() => {
+    if (!showIndex) return userColumns;
+    
+    const indexCol: ColumnDef<T> = {
+      key: '_row_index',
+      header: '#',
+      headerClassName: 'w-12 text-center',
+      className: 'text-center font-mono text-xs text-muted-foreground bg-muted/5 group-hover:bg-muted/10 transition-colors',
+      render: (_, index) => {
+        if (page !== undefined && limit !== undefined) {
+          return (page - 1) * limit + index + 1;
+        }
+        return index + 1;
+      }
+    };
+    return [indexCol, ...userColumns];
+  }, [userColumns, page, limit, showIndex]);
   const [visibleKeys, setVisibleKeys] = React.useState<Set<string>>(() => {
     if (typeof window === 'undefined') return new Set(initialColumns.map(c => c.key));
     

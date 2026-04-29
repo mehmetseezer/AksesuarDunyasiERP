@@ -334,6 +334,8 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
         emptyIcon={<ShoppingCart className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
         tableId="transactions_sales"
+        page={page}
+        limit={limit}
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
@@ -499,6 +501,8 @@ function PurchasesTab({ employees, customers, suppliers }: { employees: FilterBa
         emptyIcon={<ShoppingBag className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
         tableId="transactions_purchases"
+        page={page}
+        limit={limit}
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
@@ -668,6 +672,8 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
         emptyIcon={<RotateCcw className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
         tableId="transactions_returns"
+        page={page}
+        limit={limit}
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
@@ -828,6 +834,8 @@ function TradesTab({ employees, customers }: { employees: FilterBarOption[]; cus
         emptyIcon={<ArrowRightLeft className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
         tableId="transactions_trades"
+        page={page}
+        limit={limit}
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
@@ -1436,6 +1444,8 @@ function SupplierReturnsTab({ employees, suppliers }: { employees: FilterBarOpti
         emptyIcon={<RotateCcw className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
         tableId="transactions_supplier_returns"
+        page={page}
+        limit={limit}
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 

@@ -305,6 +305,8 @@ export default function SupplierDetailPage() {
             emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
             rowKey={(r) => r.id}
             tableId="supplier_purchases"
+            page={page}
+            limit={limit}
           />
         </CardContent>
       </Card>

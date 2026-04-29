@@ -187,6 +187,8 @@ export default function CustomersPage() {
             columns={columns}
             data={customers}
             isLoading={isLoading}
+            page={page}
+            limit={limit}
           />
           
           <div className="p-4 border-t border-border/60">

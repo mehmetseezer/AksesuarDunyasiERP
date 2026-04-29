@@ -373,7 +373,15 @@ export default function EmployeeDetailPage() {
                 </TabsContent>
                 <TabsContent value="sales" className="m-0 border-none overflow-x-auto">
                   <div className="min-w-[600px] sm:min-w-0">
-                    <DataTable columns={salesColumns} data={salesPagination.data} isLoading={salesPagination.isLoading} rowKey={(r) => r.id} emptyText="Henüz satış kaydı yok." />
+                    <DataTable 
+                      columns={salesColumns} 
+                      data={salesPagination.data} 
+                      isLoading={salesPagination.isLoading} 
+                      rowKey={(r) => r.id} 
+                      emptyText="Henüz satış kaydı yok." 
+                      page={salesPagination.page}
+                      limit={salesPagination.limit}
+                    />
                   </div>
                   <div className="p-4 border-t border-border/40">
                     <PaginationBar page={salesPagination.page} totalPages={salesPagination.meta.totalPages} onPageChange={salesPagination.goToPage} limit={salesPagination.limit} onLimitChange={salesPagination.changeLimit} />
@@ -381,7 +389,15 @@ export default function EmployeeDetailPage() {
                 </TabsContent>
                 <TabsContent value="payments" className="m-0 border-none overflow-x-auto">
                   <div className="min-w-[600px] sm:min-w-0">
-                    <DataTable columns={paymentColumns} data={paymentsPagination.data} isLoading={paymentsPagination.isLoading} rowKey={(r) => r.id} emptyText="Henüz ödeme kaydı yok." />
+                    <DataTable 
+                      columns={paymentColumns} 
+                      data={paymentsPagination.data} 
+                      isLoading={paymentsPagination.isLoading} 
+                      rowKey={(r) => r.id} 
+                      emptyText="Henüz ödeme kaydı yok." 
+                      page={paymentsPagination.page}
+                      limit={paymentsPagination.limit}
+                    />
                   </div>
                   <div className="p-4 border-t border-border/40">
                     <PaginationBar page={paymentsPagination.page} totalPages={paymentsPagination.meta.totalPages} onPageChange={paymentsPagination.goToPage} limit={paymentsPagination.limit} onLimitChange={paymentsPagination.changeLimit} />
@@ -389,7 +405,14 @@ export default function EmployeeDetailPage() {
                 </TabsContent>
                 <TabsContent value="activities" className="m-0 border-none overflow-x-auto">
                   <div className="min-w-[600px] sm:min-w-0">
-                    <DataTable columns={activityColumns} data={activitiesPagination.data} isLoading={activitiesPagination.isLoading} rowKey={(r) => r.id} />
+                    <DataTable 
+                      columns={activityColumns} 
+                      data={activitiesPagination.data} 
+                      isLoading={activitiesPagination.isLoading} 
+                      rowKey={(r) => r.id} 
+                      page={activitiesPagination.page}
+                      limit={activitiesPagination.limit}
+                    />
                   </div>
                   <div className="p-4 border-t border-border/40">
                     <PaginationBar page={activitiesPagination.page} totalPages={activitiesPagination.meta.totalPages} onPageChange={activitiesPagination.goToPage} limit={activitiesPagination.limit} onLimitChange={activitiesPagination.changeLimit} />

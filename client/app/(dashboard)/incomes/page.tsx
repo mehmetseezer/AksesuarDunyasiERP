@@ -193,6 +193,8 @@ export default function IncomesPage() {
           emptyIcon={<TrendingUp className="h-8 w-8 text-muted-foreground/40" />}
           rowKey={(r) => r.id}
           tableId="incomes"
+          page={page}
+          limit={limit}
         />
       </div>
       

@@ -217,6 +217,8 @@ export default function EmployeesPage() {
           emptyIcon={<Briefcase className="h-8 w-8 text-muted-foreground/40" />}
           rowKey={(r) => r.id}
           tableId="employees"
+          page={empPage}
+          limit={empLimit}
         />
         <PaginationBar page={empPage} totalPages={empMeta.totalPages} onPageChange={empGoTo}  limit={empLimit} onLimitChange={empChangeLimit} />
       </div>
