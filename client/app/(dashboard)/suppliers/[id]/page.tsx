@@ -185,7 +185,7 @@ export default function SupplierDetailPage() {
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-20',
       render: (row) => (
         <div className="flex items-center gap-1">

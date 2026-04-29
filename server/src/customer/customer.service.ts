@@ -51,9 +51,9 @@ export class CustomerService {
 
     if (search) {
       where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { phone: { contains: search, mode: 'insensitive' } },
-        { identity_no: { contains: search, mode: 'insensitive' } },
+        { name: { contains: search } },
+        { phone: { contains: search } },
+        { identity_no: { contains: search } },
       ];
     }
 

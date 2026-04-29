@@ -135,6 +135,7 @@ export class ReturnService {
           total_amount: totalReturnAmount,
           refund_amount: dto.refund_amount,
           reason: dto.reason,
+          description: dto.description,
           usd_rate: company?.usd_rate || 0,
           items: {
             create: returnItemsData.map(item => ({
@@ -150,7 +151,7 @@ export class ReturnService {
 
       // d. Komisyon Güncelleme / İptali (Ledger Kaydı Dahil)
       const refundRatio = dto.refund_amount / totalReturnAmount;
-      const originalCommission = await tx.commission.findUnique({ where: { sale_id: sale.id } });
+      const originalCommission = await tx.commission.findFirst({ where: { sale_id: sale.id } });
 
       if (originalCommission) {
         const newCommissionAmount = Number(originalCommission.amount) * (1 - refundRatio);

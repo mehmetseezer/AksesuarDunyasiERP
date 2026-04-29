@@ -640,6 +640,7 @@ function PurchaseTab() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [paymentCurrency, setPaymentCurrency] = useState<'TL' | 'USD'>('TL');
   const [costCurrency, setCostCurrency] = useState<'TL' | 'USD'>('TL');
+  const [description, setDescription] = useState('');
 
   const prevTotalRef = useRef<number>(0);
 
@@ -710,6 +711,7 @@ function PurchaseTab() {
           paid_amount_usd: paymentCurrency === 'USD' ? paid : 0,
           cost_currency: costCurrency,
           payment_currency: paymentCurrency,
+          description: description || undefined,
         };
         await api.post('/purchases', body);
       } else {
@@ -734,6 +736,7 @@ function PurchaseTab() {
           paid_amount_usd: paymentCurrency === 'USD' ? paid : 0,
           payment_currency: paymentCurrency,
           cost_currency: costCurrency,
+          description: description || undefined,
         };
         await api.post('/purchases', body);
       }
@@ -741,6 +744,7 @@ function PurchaseTab() {
       setImei(''); setDeviceName(''); setCondition('USED'); setBatteryHealth(''); setUnitCost(''); setPaidAmount('');
       setSelectedBulkProductId(''); setNewQty('1'); setNewUnitCost('');
       setNewBulkBrand(''); setNewBulkModel(''); setNewBulkCategory(''); setIsNewBulk(false);
+      setDescription('');
       reloadLists();
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? 'Alım oluşturulamadı');
@@ -772,10 +776,10 @@ function PurchaseTab() {
 
           {purchaseType === 'single' ? (
             <>
-              <div className="form-field"><Label>IMEI / Seri No (Opsiyonel)</Label><Input placeholder="356789012345678" value={imei} onChange={(e) => setImei(e.target.value)} /></div>
+              <div className="form-field"><Label>IMEI / Seri No (Opsiyonel)</Label><Input placeholder="Örn: 356789012345678" value={imei} onChange={(e) => setImei(e.target.value)} /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="form-field"><Label>Cihaz Adı / Model *</Label><Input placeholder="iPhone 13 Pro" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} /></div>
-                <div className="form-field"><Label>Batarya (%)</Label><Input type="number" placeholder="87" value={batteryHealth} onChange={(e) => setBatteryHealth(e.target.value)} /></div>
+                <div className="form-field"><Label>Cihaz Adı / Model *</Label><Input placeholder="Örn: iPhone 13 Pro" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} /></div>
+                <div className="form-field"><Label>Batarya (%)</Label><Input type="number" placeholder="Örn: 87" value={batteryHealth} onChange={(e) => setBatteryHealth(e.target.value)} /></div>
               </div>
               <div className="form-field">
                 <Label>Kozmetik Durum</Label>
@@ -785,7 +789,7 @@ function PurchaseTab() {
                   <option value="DISPLAY">Teşhir</option>
                 </select>
               </div>
-              <div className="form-field"><Label>Durum Notu</Label><Input placeholder="Çizik yok, tamirsiz..." value={condition_note} onChange={(e) => setCondition_note(e.target.value)} /></div>
+              <div className="form-field"><Label>Durum Notu</Label><Input placeholder="Örn: Çizik yok, tamirsiz..." value={condition_note} onChange={(e) => setCondition_note(e.target.value)} /></div>
               <div className="grid grid-cols-1 gap-3">
                 <div className="form-field">
                   <div className="flex items-center justify-between mb-1">
@@ -852,9 +856,9 @@ function PurchaseTab() {
                 </div>
                 {isNewBulk ? (
                   <div className="grid grid-cols-3 gap-2 border rounded-xl p-3 bg-muted/20">
-                    <div className="form-field-sm"><Label className="text-[10px]">Marka *</Label><Input size={1} className="h-8 text-xs" value={newBulkBrand} onChange={(e) => setNewBulkBrand(e.target.value)} placeholder="Apple" /></div>
-                    <div className="form-field-sm"><Label className="text-[10px]">Model</Label><Input size={1} className="h-8 text-xs" value={newBulkModel} onChange={(e) => setNewBulkModel(e.target.value)} placeholder="Şarj Kablosu" /></div>
-                    <div className="form-field-sm"><Label className="text-[10px]">Kategori</Label><Input size={1} className="h-8 text-xs" value={newBulkCategory} onChange={(e) => setNewBulkCategory(e.target.value)} placeholder="Aksesuar" /></div>
+                    <div className="form-field-sm"><Label className="text-[10px]">Marka *</Label><Input size={1} className="h-8 text-xs" value={newBulkBrand} onChange={(e) => setNewBulkBrand(e.target.value)} placeholder="Örn: Apple" /></div>
+                    <div className="form-field-sm"><Label className="text-[10px]">Model</Label><Input size={1} className="h-8 text-xs" value={newBulkModel} onChange={(e) => setNewBulkModel(e.target.value)} placeholder="Örn: Şarj Kablosu" /></div>
+                    <div className="form-field-sm"><Label className="text-[10px]">Kategori</Label><Input size={1} className="h-8 text-xs" value={newBulkCategory} onChange={(e) => setNewBulkCategory(e.target.value)} placeholder="Örn: Aksesuar" /></div>
                   </div>
                 ) : (
                   <Select value={selectedBulkProductId} onValueChange={setSelectedBulkProductId}>
@@ -930,6 +934,15 @@ function PurchaseTab() {
               value={paidAmount}
               onChange={(e) => setPaidAmount(e.target.value)}
               placeholder="0.00"
+            />
+          </div>
+
+          <div className="form-field">
+            <Label>İşlem Notu (Opsiyonel)</Label>
+            <Input
+              placeholder="İşlem ile ilgili not düşün..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 

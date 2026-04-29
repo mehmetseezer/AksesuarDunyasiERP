@@ -142,7 +142,7 @@ export default function IncomesPage() {
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-16',
       render: (row) => isAdmin ? (
         <div className="flex justify-end">

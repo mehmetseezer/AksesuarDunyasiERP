@@ -24,4 +24,9 @@ export class CreateReturnDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Type(() => Number)
   refund_amount?: number;
+
+  @ApiPropertyOptional({ example: 'Müşteri vazgeçti', description: 'Ek notlar' })
+  @IsOptional()
+  @IsString()
+  description?: string;
 }

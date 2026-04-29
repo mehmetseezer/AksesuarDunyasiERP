@@ -51,4 +51,8 @@ export class CreateSupplierReturnDto {
   @IsNumber()
   @IsOptional()
   usd_rate?: number;
+
+  @IsString()
+  @IsOptional()
+  description?: string;
 }

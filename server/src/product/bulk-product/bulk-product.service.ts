@@ -70,9 +70,9 @@ export class BulkProductService {
 
     if (search) {
       where.OR = [
-        { brand: { contains: search, mode: 'insensitive' } },
-        { model: { contains: search, mode: 'insensitive' } },
-        { barcode: { contains: search, mode: 'insensitive' } },
+        { brand: { contains: search } },
+        { model: { contains: search } },
+        { barcode: { contains: search } },
       ];
     }
 

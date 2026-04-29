@@ -110,7 +110,7 @@ export default function CustomersPage() {
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-24',
       render: (row) => (
         <div className="flex items-center gap-1 justify-end">

@@ -147,7 +147,7 @@ export default function EmployeesPage() {
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-28',
       render: (row) => canEdit ? (
         <div className="flex items-center gap-1 justify-end">

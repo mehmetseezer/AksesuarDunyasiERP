@@ -135,9 +135,12 @@ export default function EmployeeDetailPage() {
     {
       key: 'commission',
       header: 'Komisyon',
-      render: (row) => (row as any).commission
-        ? <span className="badge-indigo">{<Money amount={(row as any).commission.amount} />}</span>
-        : <span className="text-muted-foreground text-sm">—</span>,
+      render: (row) => {
+        const commAmount = row.commissions?.reduce((sum, c) => sum + Number(c.amount), 0) || 0;
+        return commAmount > 0
+          ? <span className="badge-indigo"><Money amount={commAmount} /></span>
+          : <span className="text-muted-foreground text-sm">—</span>;
+      },
     },
   ];
 

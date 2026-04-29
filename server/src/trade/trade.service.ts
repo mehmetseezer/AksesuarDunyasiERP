@@ -447,7 +447,6 @@ export class TradeService {
 
     if (search) {
       where.OR = [
-        { description: { contains: search } },
         { customer: { name: { contains: search } } },
         { employee: { name: { contains: search } } },
       ];

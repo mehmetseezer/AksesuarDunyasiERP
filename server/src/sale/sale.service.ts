@@ -444,7 +444,6 @@ export class SaleService {
 
     if (search) {
       where.OR = [
-        { description: { contains: search } },
         { customer: { name: { contains: search } } },
         { employee: { name: { contains: search } } },
       ];
@@ -469,7 +468,7 @@ export class SaleService {
         include: {
           customer: { select: { name: true, id: true } },
           employee: { select: { name: true, id: true } },
-          commission: { select: { amount: true } },
+          commissions: { select: { amount: true } },
           items: {
             include: {
               bulkProduct: true,

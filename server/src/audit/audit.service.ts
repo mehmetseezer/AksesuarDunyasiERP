@@ -24,8 +24,8 @@ export class AuditService {
 
     if (search) {
       where.OR = [
-        { entity: { contains: search, mode: 'insensitive' } },
-        { employee: { name: { contains: search, mode: 'insensitive' } } },
+        { entity: { contains: search } },
+        { employee: { name: { contains: search } } },
       ];
     }
 

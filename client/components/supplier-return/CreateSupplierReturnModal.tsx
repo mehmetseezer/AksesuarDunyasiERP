@@ -32,6 +32,7 @@ export default function CreateSupplierReturnModal({ initialPurchase, onClose, on
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [receivedAmount, setReceivedAmount] = useState<string>('');
+  const [description, setDescription] = useState('');
   const { usdRate: globalUsdRate } = useSettings();
   const [currency, setCurrency] = useState<'TL' | 'USD'>('TL');
   const [usdRate, setUsdRate] = useState<string>(globalUsdRate.toString());
@@ -83,6 +84,7 @@ export default function CreateSupplierReturnModal({ initialPurchase, onClose, on
         supplier_id: purchaseData.supplier_id,
         purchase_id: purchaseData.id,
         reason: reason || undefined,
+        description: description || undefined,
         total_amount: totalReturn,
         received_amount: parseFloat(receivedAmount) || 0,
         received_currency: currency,
@@ -182,7 +184,12 @@ export default function CreateSupplierReturnModal({ initialPurchase, onClose, on
 
               <div className="form-field">
                 <Label>İade Sebebi (Opsiyonel)</Label>
-                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Arızalı ürün, yanlış gönderim..." />
+                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Örn: Arızalı ürün, yanlış gönderim..." />
+              </div>
+
+              <div className="form-field">
+                <Label>İşlem Notu (Opsiyonel)</Label>
+                <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="İşlem ile ilgili ekstra not..." />
               </div>
 
               {Object.keys(selectedItems).length > 0 && (

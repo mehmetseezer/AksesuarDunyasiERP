@@ -65,8 +65,8 @@ export class SuperAdminService {
     const where: any = {};
     if (search) {
       where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { subdomain: { contains: search, mode: 'insensitive' } },
+        { name: { contains: search } },
+        { subdomain: { contains: search } },
       ];
     }
 
@@ -178,7 +178,7 @@ export class SuperAdminService {
 
     const where: any = {};
     if (search) {
-      where.name = { contains: search, mode: 'insensitive' };
+      where.name = { contains: search };
     }
 
     const [data, total] = await Promise.all([

@@ -58,6 +58,7 @@ export class PurchaseService {
           customer_id: dto.customer_id,
           total_amount: 0,
           paid_amount: totalReducedTlFromDebt,
+          description: dto.description,
           usd_rate: currentRate,
         },
       });

@@ -145,7 +145,7 @@ export default function ExpensesPage() {
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-16',
       render: (row) => isAdmin ? (
         <div className="flex justify-end">

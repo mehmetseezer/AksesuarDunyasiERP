@@ -143,6 +143,7 @@ export interface Sale {
   paid_amount: string;
   profit: string;
   trade_id: string | null;
+  description: string | null;
   status: TransactionStatus;
   usd_rate?: string | number;
   created_at: string;
@@ -152,7 +153,7 @@ export interface Sale {
   customer?: { name: string; phone?: string } | null;
   employee?: { name: string } | null;
   items?: SaleItem[];
-  commission?: Commission | null;
+  commissions?: Commission[];
   supplierReturns?: SupplierReturn[];
 }
 
@@ -178,6 +179,7 @@ export interface Purchase {
   total_amount: string;
   paid_amount: string;
   trade_id: string | null;
+  description: string | null;
   status: TransactionStatus;
   usd_rate?: string | number;
   created_at: string;
@@ -210,6 +212,7 @@ export interface Return {
   total_amount: string;
   refund_amount: string;
   reason: string | null;
+  description: string | null;
   usd_rate?: string | number;
   created_at: string;
   status: TransactionStatus;
@@ -356,6 +359,7 @@ export interface SupplierReturn {
   received_amount: string;
   received_currency: string;
   reason: string | null;
+  description: string | null;
   status: TransactionStatus;
   usd_rate?: string | number;
   created_at: string;

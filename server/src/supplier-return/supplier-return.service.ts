@@ -46,6 +46,7 @@ export class SupplierReturnService {
           received_amount: receivedAmountTl,
           received_currency: receivedCurrency,
           reason: dto.reason,
+          description: dto.description,
           usd_rate: usdRate,
         },
       });

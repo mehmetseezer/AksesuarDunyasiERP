@@ -171,7 +171,7 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-20',
       render: (row) => canEdit ? (
         <div className="flex items-center gap-1 justify-end">
@@ -337,7 +337,7 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-24',
       render: (row) => (
         <div className="flex items-center gap-1 justify-end">

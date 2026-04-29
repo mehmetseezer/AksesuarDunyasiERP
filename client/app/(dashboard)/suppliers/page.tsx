@@ -126,7 +126,7 @@ export default function SuppliersPage() {
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-24',
       render: (row) => canEdit ? (
         <div className="flex items-center gap-1 justify-end">

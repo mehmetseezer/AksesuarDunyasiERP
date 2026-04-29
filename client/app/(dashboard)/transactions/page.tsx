@@ -231,7 +231,7 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
       key: 'employee',
       header: 'Personel',
       render: (row) => row.employee ? (
-        <Link href={`/employees/${row.employee_id}`} className="text-sm text-muted-foreground hover:text-primary transition-colors">
+        <Link href={`/employees/${row.employee_id}`} className="text-sm font-medium hover:text-primary transition-colors">
           {row.employee.name}
         </Link>
       ) : <span className="text-sm text-muted-foreground">—</span>,
@@ -249,9 +249,12 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
     {
       key: 'commission',
       header: 'Komisyon',
-      render: (row) => row.commission
-        ? <span className="badge-indigo"><Money amount={row.commission.amount} specificRate={row.usd_rate} /></span>
-        : <span className="text-muted-foreground text-sm">—</span>,
+      render: (row) => {
+        const commAmount = row.commissions?.reduce((sum, c) => sum + Number(c.amount), 0) || 0;
+        return commAmount > 0
+          ? <span className="badge-indigo"><Money amount={commAmount} specificRate={row.usd_rate} /></span>
+          : <span className="text-muted-foreground text-sm">—</span>;
+      },
     },
     {
       key: 'usd_rate',
@@ -265,7 +268,7 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-20',
       render: (row) => (
         <div className="flex items-center gap-1">
@@ -294,7 +297,7 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
       <FilterBar
         search={filters.search}
         onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
-        searchPlaceholder="Müşteri, personel veya açıklama ara..."
+        searchPlaceholder="Müşteri veya personel ara..."
         imei={filters.imei}
         onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
         selectLabel="Personel"
@@ -429,14 +432,14 @@ function PurchasesTab({ employees, customers, suppliers }: { employees: FilterBa
       key: 'employee',
       header: 'Personel',
       render: (row) => row.employee ? (
-        <Link href={`/employees/${row.employee_id}`} className="text-sm text-muted-foreground hover:text-primary transition-colors">
+        <Link href={`/employees/${row.employee_id}`} className="text-sm font-medium hover:text-primary transition-colors">
           {row.employee.name}
         </Link>
       ) : <span className="text-sm text-muted-foreground">—</span>,
     },
     {
       key: 'view',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-20',
       render: (row) => (
         <div className="flex items-center gap-1">
@@ -583,7 +586,7 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
       key: 'employee',
       header: 'Personel',
       render: (row) => row.employee ? (
-        <Link href={`/employees/${row.employee_id}`} className="text-sm text-muted-foreground hover:text-primary transition-colors">
+        <Link href={`/employees/${row.employee_id}`} className="text-sm font-medium hover:text-primary transition-colors">
           {row.employee.name}
         </Link>
       ) : <span className="text-sm text-muted-foreground">—</span>,
@@ -595,7 +598,7 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-10',
       render: (row) => (
         (isAdmin || isManager) && row.status !== 'CANCELLED' && (
@@ -629,7 +632,7 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
       <FilterBar
         search={filters.search}
         onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
-        searchPlaceholder="Müşteri, personel veya sebep ara..."
+        searchPlaceholder="Müşteri veya personel ara..."
         imei={filters.imei}
         onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
         selectLabel="Müşteri"
@@ -743,7 +746,7 @@ function TradesTab({ employees, customers }: { employees: FilterBarOption[]; cus
       key: 'employee',
       header: 'Personel',
       render: (row) => row.employee ? (
-        <Link href={`/employees/${row.employee_id}`} className="text-sm text-muted-foreground hover:text-primary transition-colors">
+        <Link href={`/employees/${row.employee_id}`} className="text-sm font-medium hover:text-primary transition-colors">
           {row.employee.name}
         </Link>
       ) : <span className="text-sm text-muted-foreground">—</span>,
@@ -755,7 +758,7 @@ function TradesTab({ employees, customers }: { employees: FilterBarOption[]; cus
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-10',
       render: (row) => (
         <div className="flex items-center gap-1">
@@ -794,7 +797,7 @@ function TradesTab({ employees, customers }: { employees: FilterBarOption[]; cus
       <FilterBar
         search={filters.search}
         onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
-        searchPlaceholder="Müşteri, personel veya açıklama ara..."
+        searchPlaceholder="Müşteri veya personel ara..."
         imei={filters.imei}
         onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
         selectLabel="Müşteri"
@@ -909,8 +912,22 @@ function SaleDetailModal({
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(sale.created_at)}</p></div>
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Müşteri</p><p className="font-medium">{sale.customer?.name ?? 'Anonim'}</p></div>
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Personel</p><p className="font-medium">{sale.employee?.name ?? '—'}</p></div>
-            <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Komisyon</p><p className="font-medium text-primary">{sale.commission ? <Money amount={sale.commission.amount} specificRate={sale.usd_rate} /> : '—'}</p></div>
+            <div>
+              <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Komisyon</p>
+              <p className="font-medium text-primary">
+                {sale.commissions && sale.commissions.length > 0 ? (
+                  <Money amount={sale.commissions.reduce((sum, c) => sum + Number(c.amount), 0)} specificRate={sale.usd_rate} />
+                ) : '—'}
+              </p>
+            </div>
           </div>
+
+          {sale.description && (
+            <div className="bg-muted/30 p-3 rounded-xl border border-border/40 text-xs">
+              <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight mb-1">İşlem Notu</p>
+              <p className="text-foreground italic">"{sale.description}"</p>
+            </div>
+          )}
 
           {(sale.items?.length ?? 0) > 0 && (
             <div className="space-y-1.5">
@@ -1043,6 +1060,13 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
             </div>
           </div>
 
+          {purchase.description && (
+            <div className="bg-muted/30 p-3 rounded-xl border border-border/40 text-xs">
+              <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight mb-1">İşlem Notu</p>
+              <p className="text-foreground italic">"{purchase.description}"</p>
+            </div>
+          )}
+
           {(purchase.items?.length ?? 0) > 0 && (
             <div className="space-y-1.5">
               <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
@@ -1107,6 +1131,7 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
 function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: Sale; onClose: () => void; onSuccess: () => void }) {
   const [saleId, setSaleId] = useState(initialSale?.id.toString() ?? '');
   const [reason, setReason] = useState('');
+  const [description, setDescription] = useState('');
   const [saleData, setSaleData] = useState<Sale | null>(initialSale ?? null);
   const [selectedItems, setSelectedItems] = useState<Record<number, number>>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -1151,6 +1176,7 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
       await api.post('/returns', {
         sale_id: saleData.id,
         reason: reason || undefined,
+        description: description || undefined,
         refund_amount: parseFloat(refundAmount) || 0,
         items: Object.entries(selectedItems).map(([id, qty]) => ({
           sale_item_id: parseInt(id),
@@ -1223,7 +1249,12 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
 
               <div className="form-field">
                 <Label>İade Sebebi (Opsiyonel)</Label>
-                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Kutu hasarlı, ürün bozuk..." />
+                <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Örn: Kutu hasarlı, ürün bozuk..." />
+              </div>
+
+              <div className="form-field">
+                <Label>İşlem Notu (Opsiyonel)</Label>
+                <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="İşlem ile ilgili ekstra not..." />
               </div>
 
               {Object.keys(selectedItems).length > 0 && (
@@ -1330,7 +1361,7 @@ function SupplierReturnsTab({ employees, suppliers }: { employees: FilterBarOpti
     },
     {
       key: 'actions',
-      header: '',
+      header: 'İşlemler',
       headerClassName: 'w-20',
       render: (row) => (
         <div className="flex items-center gap-1">
@@ -1368,7 +1399,7 @@ function SupplierReturnsTab({ employees, suppliers }: { employees: FilterBarOpti
       <FilterBar
         search={filters.search}
         onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
-        searchPlaceholder="Tedarikçi, personel veya sebep ara..."
+        searchPlaceholder="Tedarikçi adı ara..."
         imei={filters.imei}
         onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
         selectLabel="Tedarikçi"
@@ -1462,6 +1493,13 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
             </div>
           </div>
 
+          {data.description && (
+            <div className="bg-muted/30 p-3 rounded-xl border border-border/40 text-xs">
+              <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight mb-1">İşlem Notu</p>
+              <p className="text-foreground italic">"{data.description}"</p>
+            </div>
+          )}
+
           <div className="space-y-3">
             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">İade Edilen Ürünler</h3>
             <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
@@ -1550,6 +1588,13 @@ function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => voi
               <TransactionStatusBadge status={trade.status} />
             </div>
           </div>
+
+          {trade.description && (
+            <div className="bg-muted/30 p-3 rounded-xl border border-border/40 text-xs">
+              <p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight mb-1">İşlem Notu</p>
+              <p className="text-foreground italic">"{trade.description}"</p>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Verilen Ürünler (Satış) */}
