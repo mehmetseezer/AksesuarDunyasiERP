@@ -57,7 +57,7 @@ import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import { useRole } from '@/hooks/useRole';
 import api from '@/lib/axios';
-import { Sale, Purchase, Return, Trade, SupplierReturn, SaleItem, PurchaseItem, SupplierReturnItem, SingleDevice } from '@/lib/types';
+import { Sale, Purchase, Return, Trade, SupplierReturn, SaleItem, PurchaseItem, ReturnItem, SupplierReturnItem, SingleDevice } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
 
@@ -951,15 +951,20 @@ function SaleDetailModal({
               <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
                 {sale.items?.map((item: SaleItem, i: number) => (
                   <div key={i} className="flex justify-between p-3 text-sm bg-background/50">
-                    <div className="flex items-center gap-2">
-                      <Link
-                        href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : (item.singleDevice && item.singleDevice.id) ? `/devices/${item.singleDevice.id}` : '#'}
-                        className="font-medium hover:text-primary transition-colors cursor-pointer"
-                      >
-                        {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
-                      </Link>
-                      {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
-                      <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : (item.singleDevice && item.singleDevice.id) ? `/devices/${item.singleDevice.id}` : '#'}
+                          className="font-medium hover:text-primary transition-colors cursor-pointer"
+                        >
+                          {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                        </Link>
+                        {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
+                        <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+                      </div>
+                      {item.singleDevice?.imei && (
+                        <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>
+                      )}
                     </div>
                     <span className="font-bold"><Money amount={Number(item.unit_price) * item.quantity} specificRate={sale.usd_rate} /></span>
                   </div>
@@ -1182,11 +1187,16 @@ function ReturnDetailModal({ data, onClose }: { data: Return; onClose: () => voi
               <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
                 {data.items?.map((item: ReturnItem, i: number) => (
                   <div key={i} className="flex justify-between p-3 text-sm bg-background/50">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">
-                        {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
-                      </span>
-                      {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">
+                          {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                        </span>
+                        {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
+                      </div>
+                      {item.singleDevice?.imei && (
+                        <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>
+                      )}
                     </div>
                     <span className="font-bold text-destructive"><Money amount={Number(item.unit_price) * item.quantity} specificRate={data.usd_rate} /></span>
                   </div>
@@ -1742,30 +1752,30 @@ function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => voi
             </div>
           </div>
 
-          <div className="bg-slate-900 rounded-2xl p-5 text-white space-y-4 shadow-xl">
+          <div className="bg-muted/40 rounded-2xl p-5 border border-border/60 space-y-4 shadow-sm">
              <div className="flex justify-between items-center">
-                <span className="text-slate-400 text-sm font-medium">Net Fark</span>
+                <span className="text-muted-foreground text-sm font-medium">Net Fark</span>
                 <div className="text-right">
-                   <p className={cn("text-2xl font-black", Number(trade.remaining_amount) >= 0 ? "text-emerald-400" : "text-rose-400")}>
+                   <p className={cn("text-2xl font-black", Number(trade.remaining_amount) >= 0 ? "text-emerald-600" : "text-rose-600")}>
                       <Money amount={Math.abs(Number(trade.remaining_amount))} specificRate={trade.usd_rate} />
                    </p>
-                   <p className="text-[10px] text-slate-500 uppercase font-bold">
+                   <p className="text-[10px] text-muted-foreground uppercase font-bold">
                       {Number(trade.remaining_amount) >= 0 ? 'Müşteriden Alınacak' : 'Müşteriye Ödenecek'}
                    </p>
                 </div>
              </div>
              
-             <div className="h-px bg-slate-800" />
+             <div className="h-px bg-border/40" />
              
              <div className="flex justify-between items-center">
-                <span className="text-slate-400 text-sm font-medium">Ödenen / Tahsil Edilen</span>
-                <span className="text-xl font-bold text-white"><Money amount={trade.paid_amount} specificRate={trade.usd_rate} /></span>
+                <span className="text-muted-foreground text-sm font-medium">Ödenen / Tahsil Edilen</span>
+                <span className="text-xl font-bold text-foreground"><Money amount={trade.paid_amount} specificRate={trade.usd_rate} /></span>
              </div>
 
              {Number(trade.remaining_amount) !== Number(trade.paid_amount) && (
                 <div className="flex justify-between items-center pt-1">
-                   <span className="text-slate-500 text-xs font-medium">Kalan Bakiye (Cariye İşlenen)</span>
-                   <span className="text-sm font-bold text-slate-300">
+                   <span className="text-muted-foreground text-xs font-medium">Kalan Bakiye (Cariye İşlenen)</span>
+                   <span className="text-sm font-bold text-muted-foreground">
                       <Money amount={Math.abs(Number(trade.remaining_amount) - Number(trade.paid_amount))} specificRate={trade.usd_rate} />
                    </span>
                 </div>
