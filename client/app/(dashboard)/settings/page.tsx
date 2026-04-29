@@ -64,8 +64,9 @@ export default function SettingsPage() {
       setUsdRate(rateNum);
       await checkAuth();
       toast.success('Dolar Kuru başarıyla güncellendi.');
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Dolar kuru güncellenirken bir hata oluştu.');
+    } catch (error: unknown) {
+      const errorMsg = error as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg.response?.data?.message || 'Dolar kuru güncellenirken bir hata oluştu.');
     } finally {
       setLoading(false);
     }

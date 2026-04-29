@@ -88,8 +88,9 @@ export default function IncomesPage() {
       toast.success('Gelir kaydı başarıyla silindi');
       refetch();
       setDeleteTarget(null);
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message || 'Silme işlemi başarısız');
     } finally {
       setIsDeleting(false);
     }
@@ -249,8 +250,9 @@ function AddIncomeModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
       });
       toast.success('Gelir başarıyla kaydedildi');
       onSuccess();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Gelir eklenirken hata oluştu');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message || 'Gelir eklenirken hata oluştu');
     } finally {
       setIsSubmitting(false);
     }

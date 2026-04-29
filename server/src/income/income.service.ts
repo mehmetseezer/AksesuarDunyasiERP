@@ -20,7 +20,9 @@ export class IncomeService {
     });
 
     if (!cashRegister) {
-      throw new BadRequestException('Kasa bulunamadı, önce bir kasa kaydı oluşturmalısınız');
+      throw new BadRequestException(
+        'Kasa bulunamadı, önce bir kasa kaydı oluşturmalısınız',
+      );
     }
 
     const company = await this.prisma.company.findUnique({
@@ -65,7 +67,11 @@ export class IncomeService {
           action: AuditAction.INCOME_CREATE,
           entity: 'Income',
           entity_id: income.id,
-          new_value: { title: dto.title, amount: dto.amount, category: income.category },
+          new_value: {
+            title: dto.title,
+            amount: dto.amount,
+            category: income.category,
+          },
         },
       });
 

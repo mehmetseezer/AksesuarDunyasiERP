@@ -21,7 +21,7 @@ interface UsePaginationOptions {
   initialLimit?: number;
 }
 
-export function usePagination<T>(
+export function usePagination<T, S = any>(
   endpoint: string,
   params: Record<string, string | number | undefined> = {},
   options: UsePaginationOptions = {},
@@ -37,12 +37,20 @@ export function usePagination<T>(
     totalPages: 0,
   });
   const [page, setPage] = useState(initialPage);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [stats, setStats] = useState<any>(null);
-
+  
   // Serialize params for change detection
   const paramsKey = JSON.stringify(params);
+  const [prevParamsKey, setPrevParamsKey] = useState(paramsKey);
+  
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [stats, setStats] = useState<S | null>(null);
+
+  // Reset to page 1 when params change (using render-time state adjustment to avoid extra effects)
+  if (paramsKey !== prevParamsKey) {
+    setPage(1);
+    setPrevParamsKey(paramsKey);
+  }
 
   const fetchData = useCallback(
     async (targetPage: number, currentParams: Record<string, string | number | undefined>, targetLimit: number = limitState) => {
@@ -59,16 +67,17 @@ export function usePagination<T>(
           ),
         });
 
-        const { data: response } = await api.get<PaginatedResponse<T>>(
+        const { data: response } = await api.get<PaginatedResponse<T, S>>(
           `${endpoint}?${queryParams}`,
         );
         setData(response.data);
         setMeta(response.meta);
         if (response.stats) setStats(response.stats);
-      } catch (err: any) {
+      } catch (err: unknown) {
+        const errorMsg = err as { response?: { data?: { message?: string } }; message?: string };
         const message =
-          err?.response?.data?.message ||
-          err?.message ||
+          errorMsg?.response?.data?.message ||
+          errorMsg?.message ||
           'Veri yüklenirken bir hata oluştu.';
         setError(message);
       } finally {
@@ -78,17 +87,10 @@ export function usePagination<T>(
     [endpoint, limitState],
   );
 
-  // Refetch when page or params change; reset to page 1 when params change
-  useEffect(() => {
-    setPage(1);
-    fetchData(1, params, limitState);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramsKey, fetchData]);
-
+  // Refetch when page, paramsKey, limit, or fetchData change
   useEffect(() => {
     fetchData(page, params, limitState);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  }, [page, paramsKey, limitState, fetchData]);
 
   const goToPage = useCallback(
     (newPage: number) => {
@@ -100,21 +102,19 @@ export function usePagination<T>(
 
   const refetch = useCallback(() => {
     fetchData(page, params, limitState);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchData, page, paramsKey, limitState]);
+  }, [fetchData, page, params, limitState]);
 
   const reset = useCallback(() => {
     setPage(initialPage);
     setLimitState(initialLimit);
     fetchData(initialPage, params, initialLimit);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchData, initialPage, initialLimit, paramsKey]);
+  }, [fetchData, initialPage, initialLimit, params]);
 
   const changeLimit = useCallback((newLimit: number) => {
     setLimitState(newLimit);
     setPage(1);
     fetchData(1, params, newLimit);
-  }, [fetchData, paramsKey, params]);
+  }, [fetchData, params]);
 
   return {
     data,

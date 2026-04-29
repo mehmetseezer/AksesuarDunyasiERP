@@ -84,7 +84,7 @@ export function SuperAdminSidebar({ isMobileView, onNavigate }: { isMobileView?:
             </div>
           ) : (
             <Link href="/super-admin/dashboard" className="relative h-14 w-full">
-              <Image src="/logo-full.png" alt="Nexus" fill className="object-contain object-left" priority />
+              <Image src="/logo-full.png" alt="Nexus" fill sizes="200px" className="object-contain object-left" priority />
             </Link>
           )}
         </div>
@@ -165,7 +165,7 @@ export function SuperAdminSidebar({ isMobileView, onNavigate }: { isMobileView?:
               <div className="flex items-center justify-between px-4 opacity-40 hover:opacity-100 transition-opacity">
                 <span className="text-[9px] font-black uppercase tracking-widest text-slate-500">Powered By</span>
                 <Link href="https://sezkon.com" target="_blank" className="relative h-4 w-12">
-                  <Image src="/sezkon-logo.png" alt="Sezkon" fill className="object-contain" />
+                  <Image src="/sezkon-logo.png" alt="Sezkon" fill sizes="48px" className="object-contain" />
                 </Link>
               </div>
             )}

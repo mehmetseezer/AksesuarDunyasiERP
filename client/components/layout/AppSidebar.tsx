@@ -125,6 +125,7 @@ export function AppSidebar({ isMobileView, onNavigate }: { isMobileView?: boolea
                 src="/logo-full.png"
                 alt="Nexus"
                 fill
+                sizes="128px"
                 className="object-contain object-left dark:invert"
               />
             </div>
@@ -268,6 +269,7 @@ export function AppSidebar({ isMobileView, onNavigate }: { isMobileView?: boolea
               src="/sezkon-logo.png"
               alt="Sezkon"
               fill
+              sizes="48px"
               className="object-contain"
             />
           </div>

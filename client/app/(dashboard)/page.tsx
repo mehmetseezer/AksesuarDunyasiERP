@@ -73,7 +73,7 @@ export default function DashboardPage() {
   const [isLoadingSummary, setIsLoadingSummary] = useState(true);
 
   // Recent sales
-  const { data: recentSales, isLoading: salesLoading, limit, changeLimit } = usePagination<any>(
+  const { data: recentSales, isLoading: salesLoading, limit, changeLimit } = usePagination<import('@/lib/types').Sale>(
     '/sales', {}, { initialLimit: 6 },
   );
 
@@ -293,7 +293,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="divide-y divide-border/30">
-                {recentSales.map((sale: any) => {
+                {recentSales.map((sale) => {
                   const isPositive = Number(sale.profit) >= 0;
                   return (
                     <div key={sale.id} className="group flex items-center gap-4 px-6 py-4 transition-colors hover:bg-muted/[0.15]">

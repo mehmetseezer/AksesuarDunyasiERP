@@ -28,7 +28,9 @@ export class ReturnService {
 
     if (!sale) throw new NotFoundException('Satış bulunamadı');
     if (sale.status === TransactionStatus.CANCELLED) {
-      throw new BadRequestException('İptal edilmiş bir satış için iade oluşturulamaz');
+      throw new BadRequestException(
+        'İptal edilmiş bir satış için iade oluşturulamaz',
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -40,7 +42,9 @@ export class ReturnService {
         if (!saleItem) throw new BadRequestException('Geçersiz satış kalemi');
 
         if (saleItem.quantity - saleItem.returned_quantity < item.quantity) {
-          throw new BadRequestException('İade miktarı kalan miktardan fazla olamaz');
+          throw new BadRequestException(
+            'İade miktarı kalan miktardan fazla olamaz',
+          );
         }
 
         // SaleItem durumunu güncelle
@@ -51,14 +55,18 @@ export class ReturnService {
           where: { id: saleItem.id },
           data: {
             returned_quantity: newReturnedQuantity,
-            status: isFullyReturned ? ItemStatus.RETURNED : ItemStatus.PARTIALLY_RETURNED,
+            status: isFullyReturned
+              ? ItemStatus.RETURNED
+              : ItemStatus.PARTIALLY_RETURNED,
           },
         });
 
         // Kaynak bilgisini al
         let customerName = 'Anonim';
         if (sale.customer_id) {
-          const customer = await tx.customer.findUnique({ where: { id: sale.customer_id } });
+          const customer = await tx.customer.findUnique({
+            where: { id: sale.customer_id },
+          });
           if (customer) customerName = customer.name;
         }
 
@@ -107,17 +115,22 @@ export class ReturnService {
       let returnedItemsCost = 0;
       for (const data of returnItemsData) {
         if (data.bulkProductId) {
-          const product = await tx.bulkProduct.findUnique({ where: { id: data.bulkProductId } });
-          if (product) returnedItemsCost += Number(product.purchase_price) * data.quantity;
+          const product = await tx.bulkProduct.findUnique({
+            where: { id: data.bulkProductId },
+          });
+          if (product)
+            returnedItemsCost += Number(product.purchase_price) * data.quantity;
         } else if (data.singleDeviceId) {
-          const device = await tx.singleDevice.findUnique({ where: { id: data.singleDeviceId } });
+          const device = await tx.singleDevice.findUnique({
+            where: { id: data.singleDeviceId },
+          });
           if (device) returnedItemsCost += Number(device.purchase_price);
         }
       }
       const profitAdjustment = returnedItemsCost - dto.refund_amount;
       await tx.sale.update({
         where: { id: sale.id },
-        data: { profit: { increment: profitAdjustment } }
+        data: { profit: { increment: profitAdjustment } },
       });
 
       // c. İade kaydı oluştur
@@ -138,24 +151,28 @@ export class ReturnService {
           description: dto.description,
           usd_rate: company?.usd_rate || 0,
           items: {
-            create: returnItemsData.map(item => ({
+            create: returnItemsData.map((item) => ({
               sale_item_id: item.sale_item_id,
               bulk_product_id: item.bulkProductId,
               single_device_id: item.singleDeviceId,
               quantity: item.quantity,
               unit_price: item.unit_price,
-            }))
-          }
+            })),
+          },
         },
       });
 
       // d. Komisyon Güncelleme / İptali (Ledger Kaydı Dahil)
       const refundRatio = dto.refund_amount / totalReturnAmount;
-      const originalCommission = await tx.commission.findFirst({ where: { sale_id: sale.id } });
+      const originalCommission = await tx.commission.findFirst({
+        where: { sale_id: sale.id },
+      });
 
       if (originalCommission) {
-        const newCommissionAmount = Number(originalCommission.amount) * (1 - refundRatio);
-        const commissionDiff = Number(originalCommission.amount) - newCommissionAmount;
+        const newCommissionAmount =
+          Number(originalCommission.amount) * (1 - refundRatio);
+        const commissionDiff =
+          Number(originalCommission.amount) - newCommissionAmount;
 
         if (newCommissionAmount > 0) {
           await tx.commission.update({
@@ -215,20 +232,34 @@ export class ReturnService {
       }
 
       // d. Satış durumunu güncelle
-      const allItems = await tx.saleItem.findMany({ where: { sale_id: sale.id } });
-      const allReturned = allItems.every(i => i.status === ItemStatus.RETURNED);
-      const anyReturned = allItems.some(i => i.status === ItemStatus.RETURNED || i.status === ItemStatus.PARTIALLY_RETURNED);
+      const allItems = await tx.saleItem.findMany({
+        where: { sale_id: sale.id },
+      });
+      const allReturned = allItems.every(
+        (i) => i.status === ItemStatus.RETURNED,
+      );
+      const anyReturned = allItems.some(
+        (i) =>
+          i.status === ItemStatus.RETURNED ||
+          i.status === ItemStatus.PARTIALLY_RETURNED,
+      );
 
       await tx.sale.update({
         where: { id: sale.id },
         data: {
-          status: allReturned ? TransactionStatus.RETURNED : (anyReturned ? TransactionStatus.PARTIALLY_RETURNED : TransactionStatus.COMPLETED)
+          status: allReturned
+            ? TransactionStatus.RETURNED
+            : anyReturned
+              ? TransactionStatus.PARTIALLY_RETURNED
+              : TransactionStatus.COMPLETED,
         },
       });
 
       // e. Nakit iade işlemleri
       if (dto.refund_amount > 0) {
-        const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+        const cashRegister = await tx.cashRegister.findUnique({
+          where: { company_id: companyId },
+        });
         if (!cashRegister) throw new BadRequestException('Kasa bulunamadı');
 
         await tx.cashRegister.update({
@@ -264,10 +295,21 @@ export class ReturnService {
     });
   }
 
-  async findAll(companyId: number, pagination: PaginationDto): Promise<PaginatedResult<any>> {
-    const { 
-      page, limit, search, imei, customerId, employeeId, 
-      startDate, endDate, minAmount, maxAmount 
+  async findAll(
+    companyId: number,
+    pagination: PaginationDto,
+  ): Promise<PaginatedResult<any>> {
+    const {
+      page,
+      limit,
+      search,
+      imei,
+      customerId,
+      employeeId,
+      startDate,
+      endDate,
+      minAmount,
+      maxAmount,
     } = pagination;
     const skip = (page - 1) * limit;
 
@@ -275,7 +317,7 @@ export class ReturnService {
 
     if (customerId) where.customer_id = customerId;
     if (employeeId) where.employee_id = employeeId;
-    
+
     if (startDate || endDate) {
       where.created_at = {};
       if (startDate) where.created_at.gte = new Date(startDate);
@@ -304,9 +346,9 @@ export class ReturnService {
       where.items = {
         some: {
           singleDevice: {
-            imei: { contains: imei }
-          }
-        }
+            imei: { contains: imei },
+          },
+        },
       };
     }
 
@@ -374,15 +416,21 @@ export class ReturnService {
     });
 
     if (!returnRecord) throw new NotFoundException('İade bulunamadı');
-    if ((returnRecord as any).status === TransactionStatus.CANCELLED) throw new BadRequestException('Bu iade zaten iptal edilmiş');
+    if ((returnRecord as any).status === TransactionStatus.CANCELLED)
+      throw new BadRequestException('Bu iade zaten iptal edilmiş');
 
     return this.prisma.$transaction(async (tx) => {
       // 1. SaleItem ve Stok Güncelle
       for (const item of returnRecord.items) {
-        const saleItem = returnRecord.sale.items.find(si => si.id === item.sale_item_id);
+        const saleItem = returnRecord.sale.items.find(
+          (si) => si.id === item.sale_item_id,
+        );
         if (saleItem) {
           const newReturnedQty = saleItem.returned_quantity - item.quantity;
-          const status = newReturnedQty === 0 ? ItemStatus.NORMAL : ItemStatus.PARTIALLY_RETURNED;
+          const status =
+            newReturnedQty === 0
+              ? ItemStatus.NORMAL
+              : ItemStatus.PARTIALLY_RETURNED;
 
           await tx.saleItem.update({
             where: { id: saleItem.id },
@@ -428,14 +476,26 @@ export class ReturnService {
       }
 
       // 2. Satış Durumunu Yeniden Hesapla
-      const updatedSaleItems = await tx.saleItem.findMany({ where: { sale_id: returnRecord.sale_id } });
-      const allReturned = updatedSaleItems.every(i => i.status === ItemStatus.RETURNED);
-      const anyReturned = updatedSaleItems.some(i => i.status === ItemStatus.RETURNED || i.status === ItemStatus.PARTIALLY_RETURNED);
+      const updatedSaleItems = await tx.saleItem.findMany({
+        where: { sale_id: returnRecord.sale_id },
+      });
+      const allReturned = updatedSaleItems.every(
+        (i) => i.status === ItemStatus.RETURNED,
+      );
+      const anyReturned = updatedSaleItems.some(
+        (i) =>
+          i.status === ItemStatus.RETURNED ||
+          i.status === ItemStatus.PARTIALLY_RETURNED,
+      );
 
       await tx.sale.update({
         where: { id: returnRecord.sale_id },
         data: {
-          status: allReturned ? TransactionStatus.RETURNED : (anyReturned ? TransactionStatus.PARTIALLY_RETURNED : TransactionStatus.COMPLETED)
+          status: allReturned
+            ? TransactionStatus.RETURNED
+            : anyReturned
+              ? TransactionStatus.PARTIALLY_RETURNED
+              : TransactionStatus.COMPLETED,
         },
       });
 
@@ -443,22 +503,29 @@ export class ReturnService {
       let itemsCost = 0;
       for (const item of returnRecord.items) {
         if (item.bulk_product_id) {
-          const product = await tx.bulkProduct.findUnique({ where: { id: item.bulk_product_id } });
-          if (product) itemsCost += Number(product.purchase_price) * item.quantity;
+          const product = await tx.bulkProduct.findUnique({
+            where: { id: item.bulk_product_id },
+          });
+          if (product)
+            itemsCost += Number(product.purchase_price) * item.quantity;
         } else if (item.single_device_id) {
-          const device = await tx.singleDevice.findUnique({ where: { id: item.single_device_id } });
+          const device = await tx.singleDevice.findUnique({
+            where: { id: item.single_device_id },
+          });
           if (device) itemsCost += Number(device.purchase_price);
         }
       }
       const profitAdjustment = itemsCost - Number(returnRecord.refund_amount);
       await tx.sale.update({
         where: { id: returnRecord.sale_id },
-        data: { profit: { decrement: profitAdjustment } }
+        data: { profit: { decrement: profitAdjustment } },
       });
 
       // 4. Kasa ve Nakit İşlemlerini Geri Al
       if (Number(returnRecord.refund_amount) > 0) {
-        const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+        const cashRegister = await tx.cashRegister.findUnique({
+          where: { company_id: companyId },
+        });
         if (cashRegister) {
           await tx.cashRegister.update({
             where: { id: cashRegister.id },

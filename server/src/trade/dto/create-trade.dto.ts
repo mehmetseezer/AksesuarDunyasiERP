@@ -22,23 +22,35 @@ export class CreateTradeDto {
   @Type(() => Number)
   employee_id?: number;
 
-  @ApiProperty({ type: [TradeItemDto], description: 'Müşteriden alınan eski ürün(ler)' })
+  @ApiProperty({
+    type: [TradeItemDto],
+    description: 'Müşteriden alınan eski ürün(ler)',
+  })
   @ValidateNested({ each: true })
   @Type(() => TradeItemDto)
   trade_in_items: TradeItemDto[];
 
-  @ApiProperty({ type: [SaleItemDto], description: 'Müşteriye satılan yeni ürün(ler)' })
+  @ApiProperty({
+    type: [SaleItemDto],
+    description: 'Müşteriye satılan yeni ürün(ler)',
+  })
   @ValidateNested({ each: true })
   @Type(() => SaleItemDto)
   sale_items: SaleItemDto[];
 
-  @ApiProperty({ example: 1000.0, description: 'Fark için alınan nakit ödeme tutarı' })
+  @ApiProperty({
+    example: 1000.0,
+    description: 'Fark için alınan nakit ödeme tutarı',
+  })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Type(() => Number)
   paid_amount: number;
 
-  @ApiPropertyOptional({ example: 'iPhone 11 takas ile iPhone 15 alımı', description: 'İşlem açıklaması' })
+  @ApiPropertyOptional({
+    example: 'iPhone 11 takas ile iPhone 15 alımı',
+    description: 'İşlem açıklaması',
+  })
   @IsOptional()
   @IsString()
   description?: string;

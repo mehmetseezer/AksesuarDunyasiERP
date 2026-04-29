@@ -9,6 +9,8 @@ export class CreateSupplierDto {
 
   @ApiPropertyOptional({ example: '+902161234567' })
   @IsOptional()
-  @IsPhoneNumber('TR', { message: 'Geçerli bir Türkiye telefon numarası giriniz' })
+  @IsPhoneNumber('TR', {
+    message: 'Geçerli bir Türkiye telefon numarası giriniz',
+  })
   phone?: string;
 }

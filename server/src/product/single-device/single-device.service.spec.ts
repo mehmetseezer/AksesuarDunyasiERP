@@ -227,16 +227,19 @@ describe('SingleDeviceService', () => {
       prisma.singleDevice.findFirst.mockResolvedValue(existingProduct);
       prisma.singleDevice.findUnique.mockResolvedValue({ id: 2 });
 
-      await expect(service.update(companyId, productId, dto as any)).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(
+        service.update(companyId, productId, dto as any),
+      ).rejects.toThrow(ConflictException);
       expect(prisma.singleDevice.update).not.toHaveBeenCalled();
     });
 
     it('should update without stock movement if status unchanged', async () => {
       const dto = { name: 'New Name' };
       prisma.singleDevice.findFirst.mockResolvedValue(existingProduct);
-      prisma.singleDevice.update.mockResolvedValue({ ...existingProduct, ...dto });
+      prisma.singleDevice.update.mockResolvedValue({
+        ...existingProduct,
+        ...dto,
+      });
 
       await service.update(companyId, productId, dto as any);
 

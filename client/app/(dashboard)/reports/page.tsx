@@ -70,6 +70,54 @@ interface InventoryData {
   totalInventoryValue: number;
 }
 
+interface SalesSummary {
+  totalSales: number;
+  totalProfit: number;
+  totalCount: number;
+  averageTicket: number;
+}
+
+interface DailySaleRecord {
+  date: string;
+  count: number;
+  total: number;
+  profit: number;
+}
+
+interface EmployeeProductivity {
+  employee_id: number;
+  employee_name: string;
+  totalSales: number;
+  totalProfit: number;
+  salesCount: number;
+  commissionEarned: number;
+}
+
+interface TopProduct {
+  type: 'new' | 'used';
+  id: number;
+  brand?: string;
+  model?: string;
+  name?: string;
+  quantitySold: number;
+  imei?: string;
+}
+
+interface CashFlowRecord {
+  date: string;
+  income: number;
+  expense: number;
+  net: number;
+}
+
+interface CashFlowSummary {
+  totalIncome: number;
+  totalExpense: number;
+  netCashFlow: number;
+}
+
+
+
 export default function ReportsPage() {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [inventory, setInventory] = useState<InventoryData | null>(null);
@@ -89,7 +137,7 @@ export default function ReportsPage() {
   const { startDate, endDate } = useMemo(() => {
     const now = new Date();
     let start = new Date();
-    let end = endOfDay(now);
+    const end = endOfDay(now);
 
     if (dateRange === 'today') {
       start.setHours(0, 0, 0, 0);
@@ -292,7 +340,10 @@ export default function ReportsPage() {
 
 // ─── End of Day Report ────────────────────────────────────────
 function EndOfDayTab() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<{
+    summary: { totalSales: number; salesProfit: number; totalExpenses: number; netProfit: number };
+    details: { sales: import('@/lib/types').Sale[]; purchases: import('@/lib/types').Purchase[]; expenses: any[]; incomes: any[] };
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const { user } = useAuth();
@@ -303,7 +354,7 @@ function EndOfDayTab() {
     try {
       const res = await api.get(`/reports/end-of-day?date=${date}`);
       setData(res.data);
-    } catch (e) {
+    } catch (e: unknown) {
       console.error(e);
     } finally {
       setIsLoading(false);
@@ -506,7 +557,7 @@ function EndOfDayTab() {
 // ─── PDF Export Logic ─────────────────────────────────────────
 const tr = (text: string) => {
   if (!text) return '';
-  const map: any = {
+  const map: Record<string, string> = {
     'ğ': 'g', 'Ğ': 'G', 'ü': 'u', 'Ü': 'U', 'ş': 's', 'Ş': 'S',
     'ı': 'i', 'İ': 'I', 'ö': 'o', 'Ö': 'O', 'ç': 'c', 'Ç': 'C'
   };
@@ -625,8 +676,8 @@ async function exportToPDF(data: any, date: string, companyName: string) {
 
 // ─── Daily Sales (from /reports/sales) ───────────────────────
 function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<any>('/reports/sales', { startDate, endDate }, { initialLimit: 15 });
-  const [summary, setSummary] = useState<any>(null);
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<DailySaleRecord>('/reports/sales', { startDate, endDate }, { initialLimit: 15 });
+  const [summary, setSummary] = useState<SalesSummary | null>(null);
 
   useEffect(() => {
     api.get(`/reports/sales?limit=1${startDate ? `&startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`).then((r) => {
@@ -634,7 +685,7 @@ function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: 
     }).catch(() => {});
   }, [startDate, endDate]);
 
-  const columns: ColumnDef<any>[] = [
+  const columns: ColumnDef<DailySaleRecord>[] = [
     { key: 'date', header: 'Tarih', render: (row) => <span className="font-medium">{row.date}</span> },
     { key: 'count', header: 'İşlem Sayısı', render: (row) => <span className="text-sm">{row.count}</span> },
     { key: 'total', header: 'Toplam Gelir', render: (row) => <span className="font-semibold">{<Money amount={row.total ?? 0} />}</span> },
@@ -681,7 +732,7 @@ function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: 
                 <YAxis fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `₺${v/1000}k`} />
                 <Tooltip
                   contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                  formatter={(v: any) => [<Money amount={v} />, 'Gelir']}
+                  formatter={(v: unknown) => [<Money amount={v as number} />, 'Gelir']}
                 />
                 <Area type="monotone" dataKey="total" stroke="#6366f1" fillOpacity={1} fill="url(#colorTotal)" strokeWidth={3} dot={{ r: 4, fill: '#6366f1', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} />
                 <Area type="monotone" dataKey="profit" stroke="#10b981" fillOpacity={0} strokeWidth={2} strokeDasharray="5 5" />
@@ -710,7 +761,7 @@ function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: 
 
 // ─── Employee Productivity ───────────────────────────────────
 function EmployeeProductivityTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {
-  const [data, setData] = useState<any[]>([]);
+  const [data, setData] = useState<EmployeeProductivity[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -741,7 +792,7 @@ function EmployeeProductivityTab({ startDate, endDate }: { startDate?: string; e
                 <Tooltip
                   cursor={{ fill: 'var(--color-muted)', opacity: 0.4 }}
                   contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                  formatter={(v: any) => <Money amount={v} />}
+                  formatter={(v: unknown) => <Money amount={v as number} />}
                 />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', paddingTop: '20px' }} />
                 <Bar dataKey="totalSales" name="Toplam Satış" fill="#6366f1" radius={[0, 4, 4, 0]} barSize={20} />
@@ -768,7 +819,7 @@ function EmployeeProductivityTab({ startDate, endDate }: { startDate?: string; e
                   paddingAngle={5}
                   dataKey="salesCount"
                   nameKey="employee_name"
-                  label={({ employee_name, percent }: any) => 
+                  label={({ employee_name, percent }: { employee_name: string; percent: number }) => 
                     employee_name ? `${employee_name} ${(percent * 100).toFixed(0)}%` : ''
                   }
                 >
@@ -821,9 +872,9 @@ function EmployeeProductivityTab({ startDate, endDate }: { startDate?: string; e
 // ─── Top Products (from /reports/top-products) ────────────────
 // Response: { data: [{type, id, brand?, model?, name?, quantitySold}], meta }
 function TopProductsTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<any>('/reports/top-products', { startDate, endDate }, { initialLimit: 15 });
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<TopProduct>('/reports/top-products', { startDate, endDate }, { initialLimit: 15 });
 
-  const columns: ColumnDef<any>[] = [
+  const columns: ColumnDef<TopProduct>[] = [
     {
       key: 'rank',
       header: '#',
@@ -880,8 +931,8 @@ function TopProductsTab({ startDate, endDate }: { startDate?: string; endDate?: 
 // ─── Cash Flow (from /reports/cash-flow) ─────────────────────
 // Response: { data: [{date, income, expense, net}], meta, summary }
 function CashFlowTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<any>('/reports/cash-flow', { startDate, endDate }, { initialLimit: 15 });
-  const [summary, setSummary] = useState<any>(null);
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<CashFlowRecord>('/reports/cash-flow', { startDate, endDate }, { initialLimit: 15 });
+  const [summary, setSummary] = useState<CashFlowSummary | null>(null);
 
   useEffect(() => {
     api.get(`/reports/cash-flow?limit=1${startDate ? `&startDate=${startDate}` : ''}${endDate ? `&endDate=${endDate}` : ''}`).then((r) => {
@@ -889,7 +940,7 @@ function CashFlowTab({ startDate, endDate }: { startDate?: string; endDate?: str
     }).catch(() => {});
   }, [startDate, endDate]);
 
-  const columns: ColumnDef<any>[] = [
+  const columns: ColumnDef<CashFlowRecord>[] = [
     { key: 'date', header: 'Tarih', render: (row) => <span className="font-medium">{row.date}</span> },
     { key: 'income', header: 'Giriş', render: (row) => <span className="font-semibold text-success">{<Money amount={row.income ?? 0} />}</span> },
     { key: 'expense', header: 'Çıkış', render: (row) => <span className="font-semibold text-destructive">{<Money amount={row.expense ?? 0} />}</span> },
@@ -939,9 +990,9 @@ function CashFlowTab({ startDate, endDate }: { startDate?: string; endDate?: str
 
 // ─── Stock Status (from /bulk-products) ───────────────────────
 function StockReportTab() {
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<any>('/bulk-products', {}, { initialLimit: 20 });
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit } = usePagination<import('@/lib/types').BulkProduct>('/bulk-products', {}, { initialLimit: 20 });
 
-  const columns: ColumnDef<any>[] = [
+  const columns: ColumnDef<import('@/lib/types').BulkProduct>[] = [
     {
       key: 'product',
       header: 'Ürün',

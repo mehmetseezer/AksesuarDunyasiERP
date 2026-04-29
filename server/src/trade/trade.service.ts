@@ -84,7 +84,9 @@ export class TradeService {
           let lastExitInfo = '';
           if (existing) {
             if (existing.status !== DeviceStatus.SOLD) {
-              throw new BadRequestException(`IMEI ${item.single_device_imei} zaten kayıtlı (Durum: ${existing.status})`);
+              throw new BadRequestException(
+                `IMEI ${item.single_device_imei} zaten kayıtlı (Durum: ${existing.status})`,
+              );
             }
 
             // Daha önce satılmış bir cihaz geri alınıyor
@@ -181,32 +183,48 @@ export class TradeService {
       const [bulkProducts, singleDevices] = await Promise.all([
         bulkProductIds.length > 0
           ? tx.bulkProduct.findMany({
-            where: { id: { in: bulkProductIds }, company_id: companyId, deleted_at: null },
+            where: {
+              id: { in: bulkProductIds },
+              company_id: companyId,
+              deleted_at: null,
+            },
           })
           : [],
         singleDeviceIds.length > 0
           ? tx.singleDevice.findMany({
-            where: { id: { in: singleDeviceIds }, company_id: companyId, deleted_at: null },
+            where: {
+              id: { in: singleDeviceIds },
+              company_id: companyId,
+              deleted_at: null,
+            },
           })
           : [],
       ]);
 
       for (const item of dto.sale_items) {
         if (item.bulk_product_id) {
-          const product = bulkProducts.find((p) => p.id === item.bulk_product_id);
-          if (!product) throw new NotFoundException(`Ürün bulunamadı: ${item.bulk_product_id}`);
+          const product = bulkProducts.find(
+            (p) => p.id === item.bulk_product_id,
+          );
+          if (!product)
+            throw new NotFoundException(
+              `Ürün bulunamadı: ${item.bulk_product_id}`,
+            );
           if (product.quantity < item.quantity) {
             throw new BadRequestException(
               `${product.brand} ${product.model} için yetersiz stok`,
             );
           }
         } else if (item.single_device_id) {
-          const product = singleDevices.find((p) => p.id === item.single_device_id);
-          if (!product) throw new NotFoundException(`Ürün bulunamadı: ${item.single_device_id}`);
-          if (product.status !== DeviceStatus.IN_STOCK) {
-            throw new BadRequestException(
-              `${product.name} stokta değil`,
+          const product = singleDevices.find(
+            (p) => p.id === item.single_device_id,
+          );
+          if (!product)
+            throw new NotFoundException(
+              `Ürün bulunamadı: ${item.single_device_id}`,
             );
+          if (product.status !== DeviceStatus.IN_STOCK) {
+            throw new BadRequestException(`${product.name} stokta değil`);
           }
         }
       }
@@ -229,7 +247,9 @@ export class TradeService {
         let cost = 0;
 
         if (item.bulk_product_id) {
-          const product = bulkProducts.find((p) => p.id === item.bulk_product_id);
+          const product = bulkProducts.find(
+            (p) => p.id === item.bulk_product_id,
+          );
           cost = Number(product.purchase_price) * item.quantity;
 
           await tx.bulkProduct.update({
@@ -247,7 +267,9 @@ export class TradeService {
             },
           });
         } else if (item.single_device_id) {
-          const product = singleDevices.find((p) => p.id === item.single_device_id);
+          const product = singleDevices.find(
+            (p) => p.id === item.single_device_id,
+          );
           cost = Number(product.purchase_price);
 
           await tx.singleDevice.update({
@@ -303,11 +325,11 @@ export class TradeService {
         },
       });
 
-
       // ========== D. MÜŞTERİ BAKİYESİ ==========
-      const balanceChange = remainingAmount > 0
-        ? (remainingAmount - paidAmount)
-        : -Math.min(Math.max(Number(customer.balance), 0), -remainingAmount);
+      const balanceChange =
+        remainingAmount > 0
+          ? remainingAmount - paidAmount
+          : -Math.min(Math.max(Number(customer.balance), 0), -remainingAmount);
 
       if (balanceChange !== 0) {
         await tx.customer.update({
@@ -366,7 +388,11 @@ export class TradeService {
 
       // ========== F. KOMİSYON ==========
       const rule = await tx.commissionRule.findFirst({
-        where: { company_id: companyId, employee_id: targetEmployeeId, is_active: true },
+        where: {
+          company_id: companyId,
+          employee_id: targetEmployeeId,
+          is_active: true,
+        },
         orderBy: { min_profit: 'desc' },
       });
 
@@ -382,7 +408,9 @@ export class TradeService {
 
           commissionAmount = baseCommission;
           if (stepAmount > 0 && profit > baseThreshold) {
-            const extraSteps = Math.floor((profit - baseThreshold) / stepAmount);
+            const extraSteps = Math.floor(
+              (profit - baseThreshold) / stepAmount,
+            );
             commissionAmount += extraSteps * stepValue;
           }
         } else {
@@ -418,9 +446,17 @@ export class TradeService {
   }
 
   async findAll(companyId: number, pagination: PaginationDto) {
-    const { 
-      page, limit, search, imei, customerId, employeeId, 
-      startDate, endDate, minAmount, maxAmount 
+    const {
+      page,
+      limit,
+      search,
+      imei,
+      customerId,
+      employeeId,
+      startDate,
+      endDate,
+      minAmount,
+      maxAmount,
     } = pagination;
     const skip = (page - 1) * limit;
 
@@ -428,7 +464,7 @@ export class TradeService {
 
     if (customerId) where.customer_id = customerId;
     if (employeeId) where.employee_id = employeeId;
-    
+
     if (startDate || endDate) {
       where.created_at = {};
       if (startDate) where.created_at.gte = new Date(startDate);
@@ -454,8 +490,16 @@ export class TradeService {
 
     if (imei) {
       where.OR = [
-        { sale: { items: { some: { singleDevice: { imei: { contains: imei } } } } } },
-        { purchase: { items: { some: { singleDevice: { imei: { contains: imei } } } } } },
+        {
+          sale: {
+            items: { some: { singleDevice: { imei: { contains: imei } } } },
+          },
+        },
+        {
+          purchase: {
+            items: { some: { singleDevice: { imei: { contains: imei } } } },
+          },
+        },
       ];
     }
 
@@ -474,8 +518,17 @@ export class TradeService {
               total_amount: true,
               items: {
                 include: {
-                  bulkProduct: { select: { id: true, brand: true, model: true, barcode: true } },
-                  singleDevice: { select: { id: true, name: true, imei: true } },
+                  bulkProduct: {
+                    select: {
+                      id: true,
+                      brand: true,
+                      model: true,
+                      barcode: true,
+                    },
+                  },
+                  singleDevice: {
+                    select: { id: true, name: true, imei: true },
+                  },
                 },
               },
             },
@@ -486,7 +539,9 @@ export class TradeService {
               total_amount: true,
               items: {
                 include: {
-                  singleDevice: { select: { id: true, name: true, imei: true } },
+                  singleDevice: {
+                    select: { id: true, name: true, imei: true },
+                  },
                 },
               },
             },
@@ -512,7 +567,9 @@ export class TradeService {
           include: {
             items: {
               include: {
-                bulkProduct: { select: { id: true, brand: true, model: true, barcode: true } },
+                bulkProduct: {
+                  select: { id: true, brand: true, model: true, barcode: true },
+                },
                 singleDevice: { select: { id: true, name: true, imei: true } },
               },
             },
@@ -544,7 +601,8 @@ export class TradeService {
     });
 
     if (!trade) throw new NotFoundException('Takas bulunamadı');
-    if ((trade as any).status === TransactionStatus.CANCELLED) throw new BadRequestException('Bu takas zaten iptal edilmiş');
+    if ((trade as any).status === TransactionStatus.CANCELLED)
+      throw new BadRequestException('Bu takas zaten iptal edilmiş');
 
     return this.prisma.$transaction(async (tx) => {
       // 1. Satış Tarafını İptal Et (Stokları geri al)
@@ -598,7 +656,9 @@ export class TradeService {
       }
 
       // 3. Finansal İşlemleri Geri Al
-      const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      const cashRegister = await tx.cashRegister.findUnique({
+        where: { company_id: companyId },
+      });
       if (cashRegister) {
         // Ödenen nakit tutarı kasadan düş (Müşteri bize para vermişti, şimdi geri veriyoruz)
         if (Number(trade.paid_amount) > 0) {
@@ -635,13 +695,26 @@ export class TradeService {
         }
 
         // Gider ve Gelir kayıtlarını temizle
-        await tx.expense.deleteMany({ where: { company_id: companyId, title: { contains: `Takas Alım Bedeli #${trade.purchase_id}` } } });
-        await tx.income.deleteMany({ where: { company_id: companyId, title: { contains: `Takas Satış Geliri #${trade.sale_id}` } } });
+        await tx.expense.deleteMany({
+          where: {
+            company_id: companyId,
+            title: { contains: `Takas Alım Bedeli #${trade.purchase_id}` },
+          },
+        });
+        await tx.income.deleteMany({
+          where: {
+            company_id: companyId,
+            title: { contains: `Takas Satış Geliri #${trade.sale_id}` },
+          },
+        });
       }
 
       // 4. Müşteri Bakiyesini Geri Al
       // Bakiye Etkisi = (Satış Tutarı - Alım Tutarı) - Ödenen Nakit
-      const balanceImpact = (Number(trade.sale_total) - Number(trade.trade_in_value)) - Number(trade.paid_amount);
+      const balanceImpact =
+        Number(trade.sale_total) -
+        Number(trade.trade_in_value) -
+        Number(trade.paid_amount);
       if (balanceImpact !== 0) {
         await tx.customer.update({
           where: { id: trade.customer_id },

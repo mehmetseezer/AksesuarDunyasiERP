@@ -39,14 +39,17 @@ import { Role, EmployeeStatus } from '@prisma/client';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('employees')
 export class EmployeeController {
-  constructor(private readonly employeeService: EmployeeService) { }
+  constructor(private readonly employeeService: EmployeeService) {}
 
   @Post()
   @Roles(Role.ADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Yeni personel oluştur' })
   @ApiResponse({ status: 201, description: 'Personel başarıyla oluşturuldu' })
   @ApiResponse({ status: 409, description: 'E-posta adresi zaten kayıtlı' })
-  @ApiResponse({ status: 403, description: 'Bu işlem için yetkiniz bulunmamaktadır' })
+  @ApiResponse({
+    status: 403,
+    description: 'Bu işlem için yetkiniz bulunmamaktadır',
+  })
   create(
     @CompanyId() companyId: number,
     @Body() createEmployeeDto: CreateEmployeeDto,
@@ -68,17 +71,21 @@ export class EmployeeController {
   @ApiQuery({ name: 'role', required: false, enum: Role })
   @ApiQuery({ name: 'status', required: false, enum: EmployeeStatus })
   @ApiQuery({ name: 'search', required: false, type: String })
-  findAll(
-    @CompanyId() companyId: number,
-    @Query() query: EmployeeQueryDto,
-  ) {
+  findAll(@CompanyId() companyId: number, @Query() query: EmployeeQueryDto) {
     const { role, status, search, ...pagination } = query;
-    return this.employeeService.findAll(companyId, pagination, { role, status, search });
+    return this.employeeService.findAll(companyId, pagination, {
+      role,
+      status,
+      search,
+    });
   }
 
   @Get('me')
   @ApiOperation({ summary: 'Kendi profil bilgilerimi getir' })
-  @ApiResponse({ status: 200, description: 'Profil bilgileri başarıyla getirildi' })
+  @ApiResponse({
+    status: 200,
+    description: 'Profil bilgileri başarıyla getirildi',
+  })
   async getMyProfile(@CurrentUser() currentUser: any) {
     return currentUser;
   }
@@ -100,7 +107,10 @@ export class EmployeeController {
   @ApiResponse({ status: 200, description: 'Güncelleme başarılı' })
   @ApiResponse({ status: 404, description: 'Personel bulunamadı' })
   @ApiResponse({ status: 409, description: 'E-posta adresi çakışması' })
-  @ApiResponse({ status: 403, description: 'Bu işlem için yetkiniz bulunmamaktadır' })
+  @ApiResponse({
+    status: 403,
+    description: 'Bu işlem için yetkiniz bulunmamaktadır',
+  })
   update(
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
@@ -138,14 +148,22 @@ export class EmployeeController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Personeli sil (soft delete) - Sadece Admin' })
   @ApiResponse({ status: 204, description: 'Silme başarılı' })
-  @ApiResponse({ status: 403, description: 'Bu işlem için yetkiniz bulunmamaktadır' })
+  @ApiResponse({
+    status: 403,
+    description: 'Bu işlem için yetkiniz bulunmamaktadır',
+  })
   @ApiResponse({ status: 404, description: 'Personel bulunamadı' })
   async remove(
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() currentUser: any,
   ) {
-    await this.employeeService.remove(companyId, id, currentUser.id, currentUser.role);
+    await this.employeeService.remove(
+      companyId,
+      id,
+      currentUser.id,
+      currentUser.role,
+    );
   }
 
   @Get(':id/activities')
@@ -158,7 +176,11 @@ export class EmployeeController {
     @Param('id', ParseIntPipe) id: number,
     @Query() pagination: PaginationDto,
   ) {
-    return this.employeeService.getEmployeeActivities(companyId, id, pagination);
+    return this.employeeService.getEmployeeActivities(
+      companyId,
+      id,
+      pagination,
+    );
   }
 
   @Get(':id/sales')

@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, MinLength, IsString, IsIn, IsOptional } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  MinLength,
+  IsString,
+  IsIn,
+  IsOptional,
+} from 'class-validator';
 import { Role } from '@prisma/client';
 
 export class RegisterDto {
@@ -23,12 +30,18 @@ export class RegisterDto {
   })
   role: Role;
 
-  @ApiPropertyOptional({ example: 'nexus', description: 'Mevcut şirkete katılmak için' })
+  @ApiPropertyOptional({
+    example: 'nexus',
+    description: 'Mevcut şirkete katılmak için',
+  })
   @IsOptional()
   @IsString()
   subdomain?: string;
 
-  @ApiPropertyOptional({ example: 'Yeni Teknoloji Ltd.', description: 'Yeni şirket oluşturmak için' })
+  @ApiPropertyOptional({
+    example: 'Yeni Teknoloji Ltd.',
+    description: 'Yeni şirket oluşturmak için',
+  })
   @IsOptional()
   @IsString()
   companyName?: string;

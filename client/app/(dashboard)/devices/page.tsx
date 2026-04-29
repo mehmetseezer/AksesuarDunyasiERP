@@ -2,7 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { Money } from '@/components/ui/money';
-import { useState, useEffect, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import {
   Package,
@@ -11,7 +11,6 @@ import {
   Search,
   Edit2,
   Trash2,
-  AlertCircle,
   CheckCircle2,
   Loader2,
   BatteryMedium,
@@ -20,7 +19,6 @@ import {
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
@@ -97,7 +95,7 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
   const [deleteTarget, setDeleteTarget] = useState<BulkProduct | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<BulkProduct>('/bulk-products', { search: search || undefined }, { initialLimit: 15 });
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<BulkProduct, { totalValue: number; totalLowStock: number; totalOutOfStock: number }>('/bulk-products', { search: search || undefined }, { initialLimit: 15 });
 
 
   const totalValue = data.reduce((s, p) => s + Number(p.purchase_price) * p.quantity, 0);
@@ -111,8 +109,9 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
       toast.success('Ürün başarıyla silindi');
       refetch(); 
       setDeleteTarget(null); 
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message || 'Silme işlemi başarısız');
     } finally { setIsDeleting(false); }
   };
 
@@ -267,7 +266,9 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
   const [deleteTarget, setDeleteTarget] = useState<SingleDevice | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<SingleDevice>('/single-devices', { status: statusFilter || undefined, search: search || undefined }, { initialLimit: 15 });
+  interface SingleDeviceStats { totalInStock: number; totalStockValue: number; totalSold: number }
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<SingleDevice, SingleDeviceStats>('/single-devices', { status: statusFilter || undefined, search: search || undefined }, { initialLimit: 15 });
+  const s = stats as SingleDeviceStats | null;
 
 
   const statusCounts = {
@@ -284,8 +285,9 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
       toast.success('Cihaz başarıyla silindi');
       refetch();
       setDeleteTarget(null);
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message || 'Silme işlemi başarısız');
     } finally {
       setIsDeleting(false);
     }
@@ -372,9 +374,9 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
     <div className="flex flex-col gap-4">
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam Stok</p><p className="text-3xl font-bold mt-1 text-emerald-600">{stats?.totalInStock ?? '...'}</p></CardContent></Card>
-        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stok Değeri</p><div className="text-2xl font-bold mt-1 text-primary">{stats ? <Money amount={stats.totalStockValue} /> : '...'}</div></CardContent></Card>
-        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam Satılan</p><p className="text-3xl font-bold mt-1 text-blue-600">{stats?.totalSold ?? '...'}</p></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam Stok</p><p className="text-3xl font-bold mt-1 text-emerald-600">{s?.totalInStock ?? '...'}</p></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stok Değeri</p><div className="text-2xl font-bold mt-1 text-primary">{s ? <Money amount={s.totalStockValue} /> : '...'}</div></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam Satılan</p><p className="text-3xl font-bold mt-1 text-blue-600">{s?.totalSold ?? '...'}</p></CardContent></Card>
       </div>
 
       {/* Controls */}
@@ -485,8 +487,9 @@ function BulkProductFormModal({
         await api.post('/bulk-products', body);
       }
       onSuccess();
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'İşlem başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      setError(errorMsg?.response?.data?.message ?? 'İşlem başarısız');
     } finally { setIsSubmitting(false); }
   };
 
@@ -571,8 +574,9 @@ function SingleDeviceFormModal({
         await api.post(`/single-devices`, body);
       }
       onSuccess();
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'İşlem başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      setError(errorMsg?.response?.data?.message ?? 'İşlem başarısız');
     } finally { setIsSubmitting(false); }
   };
 

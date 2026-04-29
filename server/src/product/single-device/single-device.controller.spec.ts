@@ -73,7 +73,10 @@ describe('SingleDeviceController', () => {
     it('should return paginated products when no status filter', async () => {
       const companyId = 1;
       const pagination: PaginationDto = { page: 1, limit: 10 };
-      const expectedResult = { data: [], meta: { total: 0, page: 1, limit: 10, totalPages: 0 } };
+      const expectedResult = {
+        data: [],
+        meta: { total: 0, page: 1, limit: 10, totalPages: 0 },
+      };
 
       service.findAll.mockResolvedValue(expectedResult);
 
@@ -88,13 +91,20 @@ describe('SingleDeviceController', () => {
       const companyId = 1;
       const pagination: PaginationDto = { page: 1, limit: 10 };
       const status = DeviceStatus.IN_STOCK;
-      const expectedResult = { data: [], meta: { total: 0, page: 1, limit: 10, totalPages: 0 } };
+      const expectedResult = {
+        data: [],
+        meta: { total: 0, page: 1, limit: 10, totalPages: 0 },
+      };
 
       service.findByStatus.mockResolvedValue(expectedResult);
 
       const result = await controller.findAll(companyId, pagination, status);
 
-      expect(service.findByStatus).toHaveBeenCalledWith(companyId, status, pagination);
+      expect(service.findByStatus).toHaveBeenCalledWith(
+        companyId,
+        status,
+        pagination,
+      );
       expect(service.findAll).not.toHaveBeenCalled();
       expect(result).toEqual(expectedResult);
     });

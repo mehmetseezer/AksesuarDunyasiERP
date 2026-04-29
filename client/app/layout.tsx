@@ -16,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="tr" className="h-full" suppressHydrationWarning>
-      <body className="min-h-full bg-background font-sans text-foreground antialiased">
+      <body className="min-h-full bg-background font-sans text-foreground antialiased" suppressHydrationWarning>
         <AuthProvider>
           <SettingsProvider>
             {children}

@@ -6,18 +6,31 @@ import { PaginatedResult } from '../common/interfaces/pagination.interface';
 
 @Injectable()
 export class ReportService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   // ------------------- Dashboard Özet (Tarih Filtreli) -------------------
-  async getDashboardSummary(companyId: number, startDate?: string, endDate?: string) {
+  async getDashboardSummary(
+    companyId: number,
+    startDate?: string,
+    endDate?: string,
+  ) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    const where: Prisma.SaleWhereInput = { company_id: companyId, status: { not: TransactionStatus.CANCELLED } };
-    const purchaseWhere: Prisma.PurchaseWhereInput = { company_id: companyId, status: { not: TransactionStatus.CANCELLED } };
-    const expenseWhere: Prisma.ExpenseWhereInput = { company_id: companyId, deleted_at: null };
+    const where: Prisma.SaleWhereInput = {
+      company_id: companyId,
+      status: { not: TransactionStatus.CANCELLED },
+    };
+    const purchaseWhere: Prisma.PurchaseWhereInput = {
+      company_id: companyId,
+      status: { not: TransactionStatus.CANCELLED },
+    };
+    const expenseWhere: Prisma.ExpenseWhereInput = {
+      company_id: companyId,
+      deleted_at: null,
+    };
 
     if (startDate || endDate) {
       const dateFilter: any = {};
@@ -31,12 +44,11 @@ export class ReportService {
         e.setHours(23, 59, 59, 999);
         dateFilter.lte = e;
       }
-      
+
       where.created_at = dateFilter;
       purchaseWhere.created_at = dateFilter;
       expenseWhere.created_at = dateFilter;
     } else {
-
       // Varsayılan: Bugün
       where.created_at = { gte: today, lt: tomorrow };
       purchaseWhere.created_at = { gte: today, lt: tomorrow };
@@ -68,7 +80,11 @@ export class ReportService {
         _sum: { amount: true },
       }),
       this.prisma.income.aggregate({
-        where: { company_id: companyId, created_at: where.created_at as any, deleted_at: null },
+        where: {
+          company_id: companyId,
+          created_at: where.created_at as any,
+          deleted_at: null,
+        },
         _sum: { amount: true },
       }),
       this.prisma.cashRegister.findUnique({
@@ -87,10 +103,10 @@ export class ReportService {
         where: { company_id: companyId, deleted_at: null, quantity: { lt: 5 } },
       }),
       this.prisma.return.findMany({
-        where: { 
-          company_id: companyId, 
+        where: {
+          company_id: companyId,
           created_at: where.created_at as any,
-          status: { not: TransactionStatus.CANCELLED }
+          status: { not: TransactionStatus.CANCELLED },
         },
         include: {
           items: {
@@ -102,29 +118,32 @@ export class ReportService {
         },
       }),
       this.prisma.supplierReturn.aggregate({
-        where: { 
-          company_id: companyId, 
+        where: {
+          company_id: companyId,
           created_at: where.created_at as any,
-          status: { not: TransactionStatus.CANCELLED }
+          status: { not: TransactionStatus.CANCELLED },
         },
         _sum: { total_amount: true },
       }),
     ]);
 
     // İade kaynaklı kâr kaybını hesapla
-    let returnLoss = 0;
+    const returnLoss = 0;
     let returnsRefundTotal = 0;
-    returnsAgg.forEach(ret => {
+    returnsAgg.forEach((ret) => {
       const refund = Number(ret.refund_amount);
       returnsRefundTotal += refund;
-      
+
       let costOfReturnedItems = 0;
-      ret.items.forEach(item => {
-        if (item.bulkProduct) costOfReturnedItems += Number(item.bulkProduct.purchase_price) * item.quantity;
-        else if (item.singleDevice) costOfReturnedItems += Number(item.singleDevice.purchase_price);
+      ret.items.forEach((item) => {
+        if (item.bulkProduct)
+          costOfReturnedItems +=
+            Number(item.bulkProduct.purchase_price) * item.quantity;
+        else if (item.singleDevice)
+          costOfReturnedItems += Number(item.singleDevice.purchase_price);
       });
-      
-      // Eğer müşteriye 60k'lık ürünü 55k iade ettiysek, aslında 5k kârda kalırız? 
+
+      // Eğer müşteriye 60k'lık ürünü 55k iade ettiysek, aslında 5k kârda kalırız?
       // Hayır, satıştan 10k kâr etmiştik (60-50). 55 iade edince (60-55) = 5k net kâr kalır.
       // Yani kâr kaybı = (Satış Fiyatı - İade Fiyatı) gibi bir durum değil.
       // Gerçek Kâr Kaybı = (Orijinal Satış Kârı) - (İade sonrası kalan kâr)
@@ -133,53 +152,66 @@ export class ReportService {
 
     // Senior Yaklaşım: Net Kâr = (Satış Kârları) - (İade Kayıpları) - (Genel Giderler - Alım Giderleri)
     // Not: Expense tablosunda ALIM giderleri de var, onları kârdan düşmemeliyiz çünkü zaten Sale.profit içinde maliyet düşülüyor.
-    
+
     const generalExpenses = await this.prisma.expense.aggregate({
       where: {
         ...expenseWhere,
-        category: { not: 'ALIM' }
+        category: { not: 'ALIM' },
       },
-      _sum: { amount: true }
+      _sum: { amount: true },
     });
 
     const salesProfit = Number(salesAgg._sum.profit || 0);
-    const returnRefunds = returnsAgg.reduce((s, r) => s + Number(r.refund_amount), 0);
-    
+    const returnRefunds = returnsAgg.reduce(
+      (s, r) => s + Number(r.refund_amount),
+      0,
+    );
+
     // İade edilen ürünlerin toplam maliyetini bul (kâra geri eklemek için, çünkü satış kârından düştük)
     // Aslında iade mantığı: Satış kârından iade edilen kalemin kârını düşmeliyiz.
-    let totalReturnedProfit = 0;
+    const totalReturnedProfit = 0;
     for (const ret of returnsAgg) {
-       const sale = await this.prisma.sale.findUnique({ 
-         where: { id: ret.sale_id },
-         include: { items: true }
-       });
-       if (sale) {
-         // Bu basit versiyon: İade edilen her kuruş kârdan düşer varsayalım (muhafazakar hesap)
-         // Ama daha doğrusu iade kalemlerinin tek tek kârını bulup düşmektir.
-       }
+      const sale = await this.prisma.sale.findUnique({
+        where: { id: ret.sale_id },
+        include: { items: true },
+      });
+      if (sale) {
+        // Bu basit versiyon: İade edilen her kuruş kârdan düşer varsayalım (muhafazakar hesap)
+        // Ama daha doğrusu iade kalemlerinin tek tek kârını bulup düşmektir.
+      }
     }
 
     // Basitleştirilmiş ama doğru Net Kâr formülü:
     // Net Kâr = (Gelirler Toplamı) - (Giderler Toplamı - Alım Ödemeleri) - (Satılan Ürünlerin Maliyeti)
-    
+
     const totalIncome = Number(incomesAgg._sum.amount || 0);
     const totalExpense = Number(expensesAgg._sum.amount || 0);
-    const totalSupplierReturns = Number(supplierReturnsAgg?._sum?.total_amount || 0);
-    
-    const salesTotalNet = Number(salesAgg._sum.total_amount || 0) - returnRefunds;
-    const purchasesTotal = Number(purchasesAgg._sum.total_amount || 0) - totalSupplierReturns;
-    
+    const totalSupplierReturns = Number(
+      supplierReturnsAgg?._sum?.total_amount || 0,
+    );
+
+    const salesTotalNet =
+      Number(salesAgg._sum.total_amount || 0) - returnRefunds;
+    const purchasesTotal =
+      Number(purchasesAgg._sum.total_amount || 0) - totalSupplierReturns;
+
     // Dashboard'da gösterilecek "Kâr" -> Satışlardan gelen kâr (Satış - Maliyet)
     const netProfit = salesProfit;
 
-    const salesCount = await this.prisma.sale.count({ 
-      where: { 
+    const salesCount = await this.prisma.sale.count({
+      where: {
         ...where,
-        status: { notIn: [TransactionStatus.RETURNED, TransactionStatus.CANCELLED] }
-      } 
+        status: {
+          notIn: [TransactionStatus.RETURNED, TransactionStatus.CANCELLED],
+        },
+      },
     });
     const usedStockCount = await this.prisma.singleDevice.count({
-      where: { company_id: companyId, deleted_at: null, status: DeviceStatus.IN_STOCK },
+      where: {
+        company_id: companyId,
+        deleted_at: null,
+        status: DeviceStatus.IN_STOCK,
+      },
     });
 
     const grossSales = Number(salesAgg._sum.total_amount || 0);
@@ -197,8 +229,12 @@ export class ReportService {
         supplierReturnsTotal: totalSupplierReturns,
       },
       cashBalance: cashBalance ? Number(cashBalance.balance) : 0,
-      totalReceivable: totalReceivable._sum.balance ? Number(totalReceivable._sum.balance) : 0,
-      totalPayable: totalPayable._sum.total_debt ? Number(totalPayable._sum.total_debt) : 0,
+      totalReceivable: totalReceivable._sum.balance
+        ? Number(totalReceivable._sum.balance)
+        : 0,
+      totalPayable: totalPayable._sum.total_debt
+        ? Number(totalPayable._sum.total_debt)
+        : 0,
       lowStockCount,
       usedStockCount,
     };
@@ -214,84 +250,101 @@ export class ReportService {
     const where = {
       company_id: companyId,
       created_at: { gte: targetDate, lt: nextDay },
-      status: { not: TransactionStatus.CANCELLED }
+      status: { not: TransactionStatus.CANCELLED },
     };
 
     const incomeExpenseWhere = {
       company_id: companyId,
       created_at: { gte: targetDate, lt: nextDay },
-      deleted_at: null
+      deleted_at: null,
     };
 
-    const [
-      sales,
-      purchases,
-      expenses,
-      incomes,
-      returns,
-      trades,
-      cashRegister,
-    ] = await Promise.all([
-      this.prisma.sale.findMany({
-        where,
-        include: { 
-          customer: { select: { name: true, identity_no: true, phone: true } },
-          employee: { select: { name: true } },
-          items: { include: { bulkProduct: true, singleDevice: true } }
-        },
-        orderBy: { created_at: 'desc' },
-      }),
-      this.prisma.purchase.findMany({
-        where,
-        include: { 
-          supplier: { select: { name: true, phone: true } },
-          customer: { select: { name: true, identity_no: true, phone: true } },
-          employee: { select: { name: true } },
-          items: { include: { bulkProduct: true, singleDevice: true } }
-        },
-        orderBy: { created_at: 'desc' },
-      }),
-      this.prisma.expense.findMany({
-        where: incomeExpenseWhere,
-        include: { employee: { select: { name: true } } },
-        orderBy: { created_at: 'desc' },
-      }),
-      this.prisma.income.findMany({
-        where: incomeExpenseWhere,
-        include: { employee: { select: { name: true } } },
-        orderBy: { created_at: 'desc' },
-      }),
-      this.prisma.return.findMany({
-        where,
-        include: { 
-          customer: { select: { name: true, identity_no: true, phone: true } },
-          employee: { select: { name: true } },
-          items: { include: { bulkProduct: true, singleDevice: true } }
-        },
-        orderBy: { created_at: 'desc' },
-      }),
-      this.prisma.trade.findMany({
-        where,
-        include: {
-          customer: { select: { name: true, identity_no: true, phone: true } },
-          employee: { select: { name: true } },
-          purchase: { include: { items: { include: { bulkProduct: true, singleDevice: true } } } },
-          sale: { include: { items: { include: { bulkProduct: true, singleDevice: true } } } }
-        },
-        orderBy: { created_at: 'desc' }
-      }),
-      this.prisma.cashRegister.findUnique({
-        where: { company_id: companyId },
-      }),
-    ]);
+    const [sales, purchases, expenses, incomes, returns, trades, cashRegister] =
+      await Promise.all([
+        this.prisma.sale.findMany({
+          where,
+          include: {
+            customer: {
+              select: { name: true, identity_no: true, phone: true },
+            },
+            employee: { select: { name: true } },
+            items: { include: { bulkProduct: true, singleDevice: true } },
+          },
+          orderBy: { created_at: 'desc' },
+        }),
+        this.prisma.purchase.findMany({
+          where,
+          include: {
+            supplier: { select: { name: true, phone: true } },
+            customer: {
+              select: { name: true, identity_no: true, phone: true },
+            },
+            employee: { select: { name: true } },
+            items: { include: { bulkProduct: true, singleDevice: true } },
+          },
+          orderBy: { created_at: 'desc' },
+        }),
+        this.prisma.expense.findMany({
+          where: incomeExpenseWhere,
+          include: { employee: { select: { name: true } } },
+          orderBy: { created_at: 'desc' },
+        }),
+        this.prisma.income.findMany({
+          where: incomeExpenseWhere,
+          include: { employee: { select: { name: true } } },
+          orderBy: { created_at: 'desc' },
+        }),
+        this.prisma.return.findMany({
+          where,
+          include: {
+            customer: {
+              select: { name: true, identity_no: true, phone: true },
+            },
+            employee: { select: { name: true } },
+            items: { include: { bulkProduct: true, singleDevice: true } },
+          },
+          orderBy: { created_at: 'desc' },
+        }),
+        this.prisma.trade.findMany({
+          where,
+          include: {
+            customer: {
+              select: { name: true, identity_no: true, phone: true },
+            },
+            employee: { select: { name: true } },
+            purchase: {
+              include: {
+                items: { include: { bulkProduct: true, singleDevice: true } },
+              },
+            },
+            sale: {
+              include: {
+                items: { include: { bulkProduct: true, singleDevice: true } },
+              },
+            },
+          },
+          orderBy: { created_at: 'desc' },
+        }),
+        this.prisma.cashRegister.findUnique({
+          where: { company_id: companyId },
+        }),
+      ]);
 
     const totalSales = sales.reduce((s, x) => s + Number(x.total_amount), 0);
-    const totalPurchases = purchases.reduce((s, x) => s + Number(x.total_amount), 0);
+    const totalPurchases = purchases.reduce(
+      (s, x) => s + Number(x.total_amount),
+      0,
+    );
     const totalExpenses = expenses.reduce((s, x) => s + Number(x.amount), 0);
     const totalIncomes = incomes.reduce((s, x) => s + Number(x.amount), 0);
-    const totalReturns = returns.reduce((s, x) => s + Number(x.refund_amount), 0);
+    const totalReturns = returns.reduce(
+      (s, x) => s + Number(x.refund_amount),
+      0,
+    );
     const salesProfit = sales.reduce((s, x) => s + Number(x.profit), 0);
-    const generalExpenses = expenses.filter(e => e.category !== 'ALIM').reduce((s, x) => s + Number(x.amount), 0);
+    const generalExpenses = expenses
+      .filter((e) => e.category !== 'ALIM')
+      .reduce((s, x) => s + Number(x.amount), 0);
 
     return {
       summary: {
@@ -302,7 +355,12 @@ export class ReportService {
         totalReturns,
         salesProfit,
         netProfit: salesProfit, // Kullanıcı isteği: Satış - Maliyet
-        netCash: totalSales + totalIncomes - totalPurchases - totalExpenses - totalReturns,
+        netCash:
+          totalSales +
+          totalIncomes -
+          totalPurchases -
+          totalExpenses -
+          totalReturns,
         cashBalance: cashRegister ? Number(cashRegister.balance) : 0,
       },
       details: {
@@ -316,7 +374,6 @@ export class ReportService {
     };
   }
 
-
   // ------------------- Satış Raporu (Sayfalama Destekli) -------------------
   async getSalesReport(
     companyId: number,
@@ -325,7 +382,10 @@ export class ReportService {
     endDate?: string,
   ): Promise<PaginatedResult<any> & { summary: any }> {
     const { page, limit } = pagination;
-    const where: Prisma.SaleWhereInput = { company_id: companyId, status: { not: TransactionStatus.CANCELLED } };
+    const where: Prisma.SaleWhereInput = {
+      company_id: companyId,
+      status: { not: TransactionStatus.CANCELLED },
+    };
 
     if (startDate) {
       const s = new Date(startDate);
@@ -342,7 +402,7 @@ export class ReportService {
     }
 
     // Not: Günlük gruplama için salesItem üzerinden gidip created_at'i gün bazında gruplamak
-    // veya tüm satışları çekip hafızada gruplamak gerekir. 
+    // veya tüm satışları çekip hafızada gruplamak gerekir.
     // Basitlik ve performans için burada tüm aralıktaki satışları çekip hafızada gruplayacağız.
     const sales = await this.prisma.sale.findMany({
       where,
@@ -358,7 +418,7 @@ export class ReportService {
       where: {
         company_id: companyId,
         created_at: where.created_at as any,
-        status: { not: TransactionStatus.CANCELLED }
+        status: { not: TransactionStatus.CANCELLED },
       },
       include: {
         items: {
@@ -380,13 +440,16 @@ export class ReportService {
       where: {
         company_id: companyId,
         created_at: where.created_at as any,
-        status: { not: TransactionStatus.CANCELLED }
+        status: { not: TransactionStatus.CANCELLED },
       },
       _sum: { refund_amount: true },
     });
 
-    const dailyMap = new Map<string, { total: number; profit: number; count: number }>();
-    sales.forEach(sale => {
+    const dailyMap = new Map<
+      string,
+      { total: number; profit: number; count: number }
+    >();
+    sales.forEach((sale) => {
       const date = sale.created_at.toISOString().split('T')[0];
       const entry = dailyMap.get(date) || { total: 0, profit: 0, count: 0 };
       entry.total += Number(sale.total_amount);
@@ -395,19 +458,21 @@ export class ReportService {
       dailyMap.set(date, entry);
     });
 
-    returns.forEach(ret => {
+    returns.forEach((ret) => {
       const date = ret.created_at.toISOString().split('T')[0];
       const entry = dailyMap.get(date) || { total: 0, profit: 0, count: 0 };
-      
+
       const refundAmt = Number(ret.refund_amount);
       let returnCost = 0;
-      ret.items.forEach(item => {
-        if (item.bulkProduct) returnCost += Number(item.bulkProduct.purchase_price) * item.quantity;
-        else if (item.singleDevice) returnCost += Number(item.singleDevice.purchase_price);
+      ret.items.forEach((item) => {
+        if (item.bulkProduct)
+          returnCost += Number(item.bulkProduct.purchase_price) * item.quantity;
+        else if (item.singleDevice)
+          returnCost += Number(item.singleDevice.purchase_price);
       });
 
       const profitLoss = refundAmt - returnCost;
-      
+
       entry.total -= refundAmt;
       entry.profit -= profitLoss;
       // İade bir satış işlemi değildir, o yüzden count düşülmüyor (veya istenirse düşülebilir)
@@ -416,26 +481,31 @@ export class ReportService {
 
     const daily = Array.from(dailyMap.entries()).map(([date, val]) => ({
       date,
-      ...val
+      ...val,
     }));
 
-
     const returnsSum = Number(returnsAgg?._sum?.refund_amount || 0);
-    
+
     // Toplam kâr kaybını hesapla
     let totalReturnProfitLoss = 0;
-    returns.forEach(ret => {
+    returns.forEach((ret) => {
       const refundAmt = Number(ret.refund_amount);
       let returnCost = 0;
-      ret.items.forEach(item => {
-        if (item.bulkProduct) returnCost += Number(item.bulkProduct.purchase_price) * item.quantity;
-        else if (item.singleDevice) returnCost += Number(item.singleDevice.purchase_price);
+      ret.items.forEach((item) => {
+        if (item.bulkProduct)
+          returnCost += Number(item.bulkProduct.purchase_price) * item.quantity;
+        else if (item.singleDevice)
+          returnCost += Number(item.singleDevice.purchase_price);
       });
-      totalReturnProfitLoss += (refundAmt - returnCost);
+      totalReturnProfitLoss += refundAmt - returnCost;
     });
 
-    const totalSales = (aggregate._sum.total_amount ? Number(aggregate._sum.total_amount) : 0) - returnsSum;
-    const totalProfit = (aggregate._sum.profit ? Number(aggregate._sum.profit) : 0) - totalReturnProfitLoss;
+    const totalSales =
+      (aggregate._sum.total_amount ? Number(aggregate._sum.total_amount) : 0) -
+      returnsSum;
+    const totalProfit =
+      (aggregate._sum.profit ? Number(aggregate._sum.profit) : 0) -
+      totalReturnProfitLoss;
     const totalCount = aggregate._count;
 
     const totalDaily = daily.length;
@@ -489,7 +559,6 @@ export class ReportService {
       }
     }
 
-
     const bulkProducts = await this.prisma.saleItem.groupBy({
       by: ['bulk_product_id'],
       where: {
@@ -510,7 +579,6 @@ export class ReportService {
       orderBy: { _count: { single_device_id: 'desc' } },
     });
 
-
     const bulkProductIds = bulkProducts
       .map((p) => p.bulk_product_id)
       .filter((id): id is number => id !== null);
@@ -521,15 +589,15 @@ export class ReportService {
     const [newDetails, usedDetails] = await Promise.all([
       bulkProductIds.length > 0
         ? this.prisma.bulkProduct.findMany({
-          where: { id: { in: bulkProductIds } },
-          select: { id: true, brand: true, model: true },
-        })
+            where: { id: { in: bulkProductIds } },
+            select: { id: true, brand: true, model: true },
+          })
         : [],
       singleDeviceIds.length > 0
         ? this.prisma.singleDevice.findMany({
-          where: { id: { in: singleDeviceIds } },
-          select: { id: true, name: true, imei: true }, // ← brand/model yerine name
-        })
+            where: { id: { in: singleDeviceIds } },
+            select: { id: true, name: true, imei: true }, // ← brand/model yerine name
+          })
         : [],
     ]);
 
@@ -541,10 +609,11 @@ export class ReportService {
         // Ancak groupBy içinde returned_quantity'yi de sum'layabiliriz
         return {
           type: 'new' as const,
-          id: p.bulk_product_id!,
+          id: p.bulk_product_id,
           brand: detail?.brand,
           model: detail?.model,
-          quantitySold: (p._sum.quantity ?? 0) - (p._sum.returned_quantity ?? 0),
+          quantitySold:
+            (p._sum.quantity ?? 0) - (p._sum.returned_quantity ?? 0),
         };
       })
       .filter((item) => item.quantitySold > 0);
@@ -554,7 +623,7 @@ export class ReportService {
         const detail = usedDetails.find((d) => d.id === p.single_device_id);
         return {
           type: 'used' as const,
-          id: p.single_device_id!,
+          id: p.single_device_id,
           name: detail?.name, // ← brand/model yerine name
           imei: detail?.imei,
           quantitySold: p._count,
@@ -588,7 +657,7 @@ export class ReportService {
     endDateStr?: string,
   ): Promise<PaginatedResult<any> & { summary: any }> {
     const { page, limit } = pagination;
-    
+
     const where: any = { company_id: companyId };
     if (startDateStr || endDateStr) {
       where.created_at = {};
@@ -603,7 +672,6 @@ export class ReportService {
         where.created_at.lte = e;
       }
     } else {
-
       // Default: Last 30 days
       const defaultStart = new Date();
       defaultStart.setDate(defaultStart.getDate() - 30);
@@ -617,7 +685,6 @@ export class ReportService {
       _sum: { amount: true },
     });
 
-
     const dailyMap = new Map<string, { income: number; expense: number }>();
 
     transactions.forEach((t) => {
@@ -625,7 +692,11 @@ export class ReportService {
       const entry = dailyMap.get(date) || { income: 0, expense: 0 };
       const amount = t._sum.amount ? Number(t._sum.amount) : 0;
 
-      if (t.type === 'SALE_INCOME' || t.type === 'CUSTOMER_PAYMENT' || t.type === 'OTHER_INCOME') {
+      if (
+        t.type === 'SALE_INCOME' ||
+        t.type === 'CUSTOMER_PAYMENT' ||
+        t.type === 'OTHER_INCOME'
+      ) {
         entry.income += amount;
       } else if (
         t.type === 'PURCHASE_PAYMENT' ||
@@ -713,7 +784,11 @@ export class ReportService {
   }
 
   // ------------------- Çalışan Verimliliği -------------------
-  async getEmployeeProductivity(companyId: number, startDate?: string, endDate?: string) {
+  async getEmployeeProductivity(
+    companyId: number,
+    startDate?: string,
+    endDate?: string,
+  ) {
     const saleWhere: Prisma.SaleWhereInput = { company_id: companyId };
     if (startDate) {
       const s = new Date(startDate);
@@ -728,7 +803,6 @@ export class ReportService {
         lte: e,
       };
     }
-
 
     const [sales, commissions] = await Promise.all([
       this.prisma.sale.groupBy({
@@ -757,15 +831,20 @@ export class ReportService {
 
     const returns = await this.prisma.return.findMany({
       where: { sale: saleWhere },
-      select: { refund_amount: true, sale: { select: { employee_id: true } } }
+      select: { refund_amount: true, sale: { select: { employee_id: true } } },
     });
 
     const result = sales.map((s) => {
       const emp = employees.find((e) => e.id === s.employee_id);
       const comm = commissions.find((c) => c.employee_id === s.employee_id);
-      
-      const empReturns = returns.filter(r => r.sale?.employee_id === s.employee_id);
-      const totalRefunds = empReturns.reduce((sum, r) => sum + Number(r.refund_amount), 0);
+
+      const empReturns = returns.filter(
+        (r) => r.sale?.employee_id === s.employee_id,
+      );
+      const totalRefunds = empReturns.reduce(
+        (sum, r) => sum + Number(r.refund_amount),
+        0,
+      );
 
       return {
         employee_id: s.employee_id,

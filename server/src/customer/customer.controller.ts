@@ -37,7 +37,7 @@ import { Role, Employee } from '@prisma/client';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('customers')
 export class CustomerController {
-  constructor(private readonly customerService: CustomerService) { }
+  constructor(private readonly customerService: CustomerService) {}
 
   @Post()
   @ApiOperation({ summary: 'Yeni müşteri oluştur' })
@@ -55,10 +55,7 @@ export class CustomerController {
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
   @ApiQuery({ name: 'search', required: false, type: String })
-  findAll(
-    @CompanyId() companyId: number,
-    @Query() query: CustomerQueryDto,
-  ) {
+  findAll(@CompanyId() companyId: number, @Query() query: CustomerQueryDto) {
     const { search, ...pagination } = query;
     return this.customerService.findAll(companyId, pagination, search);
   }
@@ -91,7 +88,10 @@ export class CustomerController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Müşteriyi sil (soft delete) - Sadece Admin' })
   @ApiResponse({ status: 204, description: 'Silme başarılı' })
-  @ApiResponse({ status: 403, description: 'Bu işlem için yetkiniz bulunmamaktadır' })
+  @ApiResponse({
+    status: 403,
+    description: 'Bu işlem için yetkiniz bulunmamaktadır',
+  })
   @ApiResponse({ status: 404, description: 'Müşteri bulunamadı' })
   async remove(
     @CompanyId() companyId: number,
@@ -109,7 +109,13 @@ export class CustomerController {
     @Body('description') description: string,
     @CurrentUser() employee: Employee,
   ) {
-    return this.customerService.payCustomer(companyId, id, amount, employee.id, description);
+    return this.customerService.payCustomer(
+      companyId,
+      id,
+      amount,
+      employee.id,
+      description,
+    );
   }
 
   @Post(':id/receive-payment')
@@ -121,7 +127,13 @@ export class CustomerController {
     @Body('description') description: string,
     @CurrentUser() employee: Employee,
   ) {
-    return this.customerService.receivePayment(companyId, id, amount, employee.id, description);
+    return this.customerService.receivePayment(
+      companyId,
+      id,
+      amount,
+      employee.id,
+      description,
+    );
   }
 
   @Get(':id/sales')

@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Body, Patch, Param, UseGuards, Put, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  UseGuards,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { SuperAdminService } from './super-admin.service';
 import { SuperAdminJwtAuthGuard } from './guards/super-admin-jwt.guard';
 import { PaginationDto } from '../common/dto/pagination.dto';

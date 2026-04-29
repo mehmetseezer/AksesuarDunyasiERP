@@ -51,7 +51,7 @@ function SkeletonRow({ cols }: { cols: number }) {
 }
 
 // ─── DataTable ───────────────────────────────────────────────
-export function DataTable<T extends Record<string, any>>({
+export function DataTable<T extends object>({
   columns: userColumns,
   data,
   isLoading = false,
@@ -90,7 +90,7 @@ export function DataTable<T extends Record<string, any>>({
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return new Set(parsed);
-      } catch (e) {
+      } catch (e: unknown) {
         console.error('Failed to parse saved columns', e);
       }
     }
@@ -215,7 +215,7 @@ export function DataTable<T extends Record<string, any>>({
                       >
                         {col.render
                           ? col.render(row, index)
-                          : (row[col.key] ?? '—')}
+                          : ((row as Record<string, unknown>)[col.key] as React.ReactNode ?? '—')}
                       </td>
                     ))}
                   </tr>

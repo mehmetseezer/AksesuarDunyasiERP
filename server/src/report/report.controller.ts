@@ -1,5 +1,10 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { ReportService } from './report.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -19,7 +24,11 @@ export class ReportController {
     @CompanyId() companyId: number,
     @Query() filter: ReportFilterDto,
   ) {
-    return this.reportService.getDashboardSummary(companyId, filter.startDate, filter.endDate);
+    return this.reportService.getDashboardSummary(
+      companyId,
+      filter.startDate,
+      filter.endDate,
+    );
   }
 
   @Get('end-of-day')
@@ -37,7 +46,12 @@ export class ReportController {
     @CompanyId() companyId: number,
     @Query() filter: ReportFilterDto,
   ) {
-    return this.reportService.getSalesReport(companyId, filter, filter.startDate, filter.endDate);
+    return this.reportService.getSalesReport(
+      companyId,
+      filter,
+      filter.startDate,
+      filter.endDate,
+    );
   }
 
   @Get('top-products')
@@ -46,7 +60,12 @@ export class ReportController {
     @CompanyId() companyId: number,
     @Query() filter: ReportFilterDto,
   ) {
-    return this.reportService.getTopSellingProducts(companyId, filter, filter.startDate, filter.endDate);
+    return this.reportService.getTopSellingProducts(
+      companyId,
+      filter,
+      filter.startDate,
+      filter.endDate,
+    );
   }
 
   @Get('cash-flow')
@@ -55,7 +74,12 @@ export class ReportController {
     @CompanyId() companyId: number,
     @Query() filter: ReportFilterDto,
   ) {
-    return this.reportService.getCashFlowSummary(companyId, filter, filter.startDate, filter.endDate);
+    return this.reportService.getCashFlowSummary(
+      companyId,
+      filter,
+      filter.startDate,
+      filter.endDate,
+    );
   }
 
   @Get('inventory-value')
@@ -70,6 +94,10 @@ export class ReportController {
     @CompanyId() companyId: number,
     @Query() filter: ReportFilterDto,
   ) {
-    return this.reportService.getEmployeeProductivity(companyId, filter.startDate, filter.endDate);
+    return this.reportService.getEmployeeProductivity(
+      companyId,
+      filter.startDate,
+      filter.endDate,
+    );
   }
 }

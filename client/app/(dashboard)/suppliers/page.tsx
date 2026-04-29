@@ -63,11 +63,13 @@ export default function SuppliersPage() {
   const [deleteTarget, setDeleteTarget] = useState<Supplier | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data: suppliers, meta, page, isLoading, error, goToPage, refetch, limit, changeLimit, stats } = usePagination<Supplier>(
+  interface SupplierStats { totalDebt: number; totalDebtUsd: number; totalReceivable: number; balance: number }
+  const { data: suppliers, meta, page, isLoading, error, goToPage, refetch, limit, changeLimit, stats } = usePagination<Supplier, SupplierStats>(
     '/suppliers',
     { search: search || undefined },
     { initialLimit: 15 }
   );
+  const s = stats as SupplierStats | null;
 
 
   const handleDelete = async () => {
@@ -78,8 +80,9 @@ export default function SuppliersPage() {
       toast.success('Tedarikçi başarıyla silindi');
       refetch();
       setDeleteTarget(null);
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message || 'Silme işlemi başarısız');
     } finally {
       setIsDeleting(false);
     }
@@ -174,13 +177,13 @@ export default function SuppliersPage() {
               <div>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Toplam Borç</p>
                 <div className="text-2xl font-bold mt-1 text-destructive">
-                  {stats ? (
+                  {s ? (
                     <div className="flex flex-col">
-                      <Money amount={stats.totalDebt} hideUsd />
+                      <Money amount={s.totalDebt} hideUsd />
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="text-[10px] px-1.5 py-0.5 bg-destructive/10 text-destructive font-black rounded border border-destructive/20">USD BORÇ</span>
                         <span className="text-sm font-mono font-bold">
-                          {stats.totalDebtUsd ? `$${Number(stats.totalDebtUsd).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '...'}
+                          {s.totalDebtUsd ? `$${Number(s.totalDebtUsd).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '...'}
                         </span>
                       </div>
                     </div>
@@ -202,7 +205,7 @@ export default function SuppliersPage() {
               <div>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Toplam Alacak</p>
                 <p className="text-2xl font-bold mt-1 text-success">
-                  {stats ? <Money amount={stats.totalReceivable} hideUsd /> : '...'}
+                  {s ? <Money amount={s.totalReceivable} hideUsd /> : '...'}
                 </p>
               </div>
               <div className="bg-success/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
@@ -221,9 +224,9 @@ export default function SuppliersPage() {
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Genel Denge</p>
                 <p className={cn(
                   "text-2xl font-bold mt-1",
-                  stats?.balance < 0 ? 'text-success' : stats?.balance > 0 ? 'text-destructive' : 'text-primary'
+                  s && s.balance < 0 ? 'text-success' : s && s.balance > 0 ? 'text-destructive' : 'text-primary'
                 )}>
-                  {stats ? <Money amount={stats.balance} hideUsd /> : '...'}
+                  {s ? <Money amount={s.balance} hideUsd /> : '...'}
                 </p>
               </div>
               <div className="bg-primary/10 p-2.5 rounded-xl transition-transform group-hover:scale-110">
@@ -314,8 +317,9 @@ function SupplierFormModal({
       }
       toast.success(supplier ? 'Tedarikçi güncellendi' : 'Yeni tedarikçi kaydedildi');
       onSuccess();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? 'İşlem başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message ?? 'İşlem başarısız');
     } finally {
       setIsSubmitting(false);
     }

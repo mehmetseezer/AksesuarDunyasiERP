@@ -41,10 +41,7 @@ export class BulkProductController {
   @ApiOperation({ summary: 'Yeni toptan ürün ekle (Admin/Manager)' })
   @ApiResponse({ status: 201, description: 'Ürün oluşturuldu' })
   @ApiResponse({ status: 409, description: 'Barkod zaten kayıtlı' })
-  create(
-    @CompanyId() companyId: number,
-    @Body() dto: CreateBulkProductDto,
-  ) {
+  create(@CompanyId() companyId: number, @Body() dto: CreateBulkProductDto) {
     return this.bulkProductService.create(companyId, dto);
   }
 
@@ -67,7 +64,11 @@ export class BulkProductController {
     @Param('id', ParseIntPipe) id: number,
     @Query() pagination: PaginationDto,
   ) {
-    return this.bulkProductService.getCommercialHistory(companyId, id, pagination);
+    return this.bulkProductService.getCommercialHistory(
+      companyId,
+      id,
+      pagination,
+    );
   }
 
   @Get(':id/stock-movements')

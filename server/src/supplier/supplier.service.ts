@@ -66,7 +66,11 @@ export class SupplierService {
           },
           supplierReturns: {
             where: { status: 'COMPLETED' },
-            select: { total_amount: true, received_amount: true, usd_rate: true },
+            select: {
+              total_amount: true,
+              received_amount: true,
+              usd_rate: true,
+            },
           },
         },
         orderBy: { name: 'asc' },
@@ -100,7 +104,8 @@ export class SupplierService {
       s.supplierReturns.forEach((r) => {
         const rate = Number(r.usd_rate) > 1 ? Number(r.usd_rate) : currentRate;
         if (rate > 1) {
-          debtUsd -= (Number(r.total_amount) - Number(r.received_amount)) / rate;
+          debtUsd -=
+            (Number(r.total_amount) - Number(r.received_amount)) / rate;
         }
       });
 
@@ -115,7 +120,11 @@ export class SupplierService {
     // Stats için dolar toplamı (Ham SQL veya Aggregate)
     // Not: Performans için ham SQL daha iyi olabilir ama burada aggregate ile gidelim
     const allPurchases = await this.prisma.purchase.findMany({
-      where: { company_id: companyId, status: 'COMPLETED', supplier_id: { not: null } },
+      where: {
+        company_id: companyId,
+        status: 'COMPLETED',
+        supplier_id: { not: null },
+      },
       select: { total_amount: true, paid_amount: true, usd_rate: true },
     });
     const allReturns = await this.prisma.supplierReturn.findMany({
@@ -124,27 +133,36 @@ export class SupplierService {
     });
 
     let totalDebtUsd = 0;
-    allPurchases.forEach(p => {
+    allPurchases.forEach((p) => {
       const rate = Number(p.usd_rate) > 1 ? Number(p.usd_rate) : currentRate;
       if (rate > 1) {
         totalDebtUsd += (Number(p.total_amount) - Number(p.paid_amount)) / rate;
       }
     });
-    allReturns.forEach(r => {
+    allReturns.forEach((r) => {
       const rate = Number(r.usd_rate) > 1 ? Number(r.usd_rate) : currentRate;
       if (rate > 1) {
-        totalDebtUsd -= (Number(r.total_amount) - Number(r.received_amount)) / rate;
+        totalDebtUsd -=
+          (Number(r.total_amount) - Number(r.received_amount)) / rate;
       }
     });
 
     // Pozitif ve negatif bakiyeleri ayrı ayrı hesaplamak için ek sorgular
     const [debtSum, receivableSum] = await Promise.all([
       this.prisma.supplier.aggregate({
-        where: { company_id: companyId, deleted_at: null, total_debt: { gt: 0 } },
+        where: {
+          company_id: companyId,
+          deleted_at: null,
+          total_debt: { gt: 0 },
+        },
         _sum: { total_debt: true },
       }),
       this.prisma.supplier.aggregate({
-        where: { company_id: companyId, deleted_at: null, total_debt: { lt: 0 } },
+        where: {
+          company_id: companyId,
+          deleted_at: null,
+          total_debt: { lt: 0 },
+        },
         _sum: { total_debt: true },
       }),
     ]);
@@ -183,8 +201,8 @@ export class SupplierService {
           select: { total_amount: true, received_amount: true, usd_rate: true },
         },
         company: {
-          select: { usd_rate: true }
-        }
+          select: { usd_rate: true },
+        },
       },
     });
 
@@ -260,12 +278,12 @@ export class SupplierService {
   }
 
   async paySupplier(
-    companyId: number, 
-    id: number, 
-    amount: number, 
-    employeeId: number, 
+    companyId: number,
+    id: number,
+    amount: number,
+    employeeId: number,
     currency: 'TL' | 'USD' = 'TL',
-    description?: string
+    description?: string,
   ) {
     if (amount <= 0) {
       throw new BadRequestException('Ödenecek tutar 0 dan büyük olmalıdır');
@@ -297,7 +315,9 @@ export class SupplierService {
 
       // 2. Sadece borcu kalanları filtrele
       // Borç hesaplama: (Total - Paid) / Rate
-      const unpaidPurchases = allPurchases.filter(p => Number(p.paid_amount) < Number(p.total_amount));
+      const unpaidPurchases = allPurchases.filter(
+        (p) => Number(p.paid_amount) < Number(p.total_amount),
+      );
 
       let remainingPayment = amount; // Bu tutar seçilen currency cinsindendir
       let totalTlPaidFromRegister = 0;
@@ -306,24 +326,30 @@ export class SupplierService {
       for (const purchase of unpaidPurchases) {
         if (remainingPayment <= 0) break;
 
-        const purchaseRate = Number(purchase.usd_rate) > 1 ? Number(purchase.usd_rate) : currentRate;
-        
+        const purchaseRate =
+          Number(purchase.usd_rate) > 1
+            ? Number(purchase.usd_rate)
+            : currentRate;
+
         let paymentInPurchaseCurrency;
         let paymentToReduceTlDebt;
 
         if (currency === 'USD') {
           // Dolar ödemesi: Kalan dolar borcu kadar veya ödenen dolar kadar düşer
-          const purchaseDebtUsd = (Number(purchase.total_amount) - Number(purchase.paid_amount)) / purchaseRate;
+          const purchaseDebtUsd =
+            (Number(purchase.total_amount) - Number(purchase.paid_amount)) /
+            purchaseRate;
           const paymentUsdForThis = Math.min(remainingPayment, purchaseDebtUsd);
-          
+
           paymentToReduceTlDebt = paymentUsdForThis * purchaseRate;
           totalTlPaidFromRegister += paymentUsdForThis * currentRate;
           remainingPayment -= paymentUsdForThis;
         } else {
           // TL ödemesi: Klasik mantık
-          const purchaseDebtTl = Number(purchase.total_amount) - Number(purchase.paid_amount);
+          const purchaseDebtTl =
+            Number(purchase.total_amount) - Number(purchase.paid_amount);
           const paymentTlForThis = Math.min(remainingPayment, purchaseDebtTl);
-          
+
           paymentToReduceTlDebt = paymentTlForThis;
           totalTlPaidFromRegister += paymentTlForThis;
           remainingPayment -= paymentTlForThis;
@@ -388,7 +414,9 @@ export class SupplierService {
           cash_register_id: register.id,
           type: 'SUPPLIER_PAYMENT',
           amount: totalTlPaidFromRegister,
-          description: description || `${supplier.name} - Tedarikçi Ödemesi (${amount} ${currency})`,
+          description:
+            description ||
+            `${supplier.name} - Tedarikçi Ödemesi (${amount} ${currency})`,
           reference_id: supplier.id,
         },
       });
@@ -401,7 +429,9 @@ export class SupplierService {
           title: `Tedarikçi Ödemesi: ${supplier.name}`,
           amount: totalTlPaidFromRegister,
           category: 'ALIM',
-          description: description || `${supplier.name} şirketine yapılan ${amount} ${currency} tutarında borç ödemesi`,
+          description:
+            description ||
+            `${supplier.name} şirketine yapılan ${amount} ${currency} tutarında borç ödemesi`,
         },
       });
 

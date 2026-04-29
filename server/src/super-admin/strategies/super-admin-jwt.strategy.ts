@@ -5,7 +5,10 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
-export class SuperAdminJwtStrategy extends PassportStrategy(Strategy, 'super-admin-jwt') {
+export class SuperAdminJwtStrategy extends PassportStrategy(
+  Strategy,
+  'super-admin-jwt',
+) {
   constructor(
     private configService: ConfigService,
     private prisma: PrismaService,
@@ -30,7 +33,9 @@ export class SuperAdminJwtStrategy extends PassportStrategy(Strategy, 'super-adm
 
   async validate(payload: any) {
     if (!payload.isSuperAdmin) {
-      throw new UnauthorizedException('Bu işlem için Süper Admin yetkisi gereklidir.');
+      throw new UnauthorizedException(
+        'Bu işlem için Süper Admin yetkisi gereklidir.',
+      );
     }
 
     const admin = await this.prisma.systemAdmin.findUnique({

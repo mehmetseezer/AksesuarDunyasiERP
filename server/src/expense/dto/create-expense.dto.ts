@@ -16,7 +16,21 @@ export class CreateExpenseDto {
   @ApiPropertyOptional({ example: 'GENEL', default: 'GENEL' })
   @IsOptional()
   @IsString()
-  @IsIn(['GENEL', 'ALIM', 'SATIŞ İADESİ', 'FATURA', 'MAAŞ', 'YEMEK', 'KİRA', 'ULAŞIM', 'KARGO', 'VERGİ', 'DİĞER', 'AVANS', 'KOMİSYON'])
+  @IsIn([
+    'GENEL',
+    'ALIM',
+    'SATIŞ İADESİ',
+    'FATURA',
+    'MAAŞ',
+    'YEMEK',
+    'KİRA',
+    'ULAŞIM',
+    'KARGO',
+    'VERGİ',
+    'DİĞER',
+    'AVANS',
+    'KOMİSYON',
+  ])
   category?: string;
 
   @ApiPropertyOptional({ example: 'Nisan ayı ofis kirası' })

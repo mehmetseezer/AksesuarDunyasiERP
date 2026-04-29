@@ -159,12 +159,12 @@ function SaleTab() {
     setIsLoadingProducts(true);
     try {
       const [np, up] = await Promise.all([
-        api.get<any>('/bulk-products?limit=50&page=1'),
-        api.get<any>('/single-devices?limit=50&page=1'),
+        api.get<{ data: import('@/lib/types').BulkProduct[]; meta: any }>('/bulk-products?limit=50&page=1'),
+        api.get<{ data: import('@/lib/types').SingleDevice[]; meta: any }>('/single-devices?limit=50&page=1'),
       ]);
       setBulkProducts(np.data.data ?? []);
-      setSingleDevices((up.data.data ?? []).filter((p: SingleDevice) => p.status === 'IN_STOCK'));
-    } catch (e) {
+      setSingleDevices((up.data.data ?? []).filter((p) => p.status === 'IN_STOCK'));
+    } catch (e: unknown) {
       console.error('Products load error:', e);
     } finally {
       setIsLoadingProducts(false);
@@ -173,20 +173,20 @@ function SaleTab() {
 
   const loadSuppliers = useCallback(async () => {
     try {
-      const { data } = await api.get<any>('/suppliers?limit=100');
+      const { data } = await api.get<{ data: import('@/lib/types').Supplier[]; meta: any }>('/suppliers?limit=100');
       setSuppliers(data.data);
-    } catch (e) {
+    } catch (e: unknown) {
       console.error('Suppliers load error:', e);
     }
   }, []);
 
   const loadEmployees = useCallback(async () => {
     try {
-      const res = await api.get('/employees?limit=100');
+      const res = await api.get<{ data: import('@/lib/types').Employee[]; meta: any }>('/employees?limit=100');
       setEmployees(res.data.data || []);
-      const meRes = await api.get('/employees/me');
+      const meRes = await api.get<{ id: number }>('/employees/me');
       setSelectedEmployeeId(String(meRes.data.id));
-    } catch (e) {
+    } catch (e: unknown) {
       console.error('Employees load error:', e);
     }
   }, []);
@@ -300,8 +300,9 @@ function SaleTab() {
       setRedirectAmount('');
       setShowRedirectModal(false);
       loadProducts();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? 'Satış oluşturulamadı');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message ?? 'Satış oluşturulamadı');
     } finally {
       setIsSubmitting(false);
     }
@@ -646,9 +647,9 @@ function PurchaseTab() {
 
   const reloadLists = () => {
     Promise.all([
-      api.get<any>('/suppliers?limit=100'),
-      api.get<any>('/customers?limit=100'),
-      api.get<any>('/bulk-products?limit=100'),
+      api.get<{ data: import('@/lib/types').Supplier[]; meta: any }>('/suppliers?limit=100'),
+      api.get<{ data: import('@/lib/types').Customer[]; meta: any }>('/customers?limit=100'),
+      api.get<{ data: import('@/lib/types').BulkProduct[]; meta: any }>('/bulk-products?limit=100'),
     ]).then(([s, c, np]) => {
       setSuppliers(s.data.data ?? []);
       setCustomers(c.data.data ?? []);
@@ -659,8 +660,8 @@ function PurchaseTab() {
   useEffect(() => { reloadLists(); }, []);
 
   useEffect(() => {
-    api.get<any>('/employees?limit=100').then(res => setEmployees(res.data.data || []));
-    api.get<any>('/employees/me').then(res => setSelectedEmployeeId(String(res.data.id)));
+    api.get<{ data: import('@/lib/types').Employee[]; meta: any }>('/employees?limit=100').then(res => setEmployees(res.data.data || []));
+    api.get<{ id: number }>('/employees/me').then(res => setSelectedEmployeeId(String(res.data.id)));
   }, []);
 
   const handleSourceType = (t: 'supplier' | 'customer') => {
@@ -746,8 +747,9 @@ function PurchaseTab() {
       setNewBulkBrand(''); setNewBulkModel(''); setNewBulkCategory(''); setIsNewBulk(false);
       setDescription('');
       reloadLists();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? 'Alım oluşturulamadı');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message ?? 'Alım oluşturulamadı');
     } finally {
       setIsSubmitting(false);
     }
@@ -1114,8 +1116,9 @@ function TradeTab() {
       await api.post('/trades', body);
       toast.success('Takas başarıyla tamamlandı!');
       setTradeInItems([]); setSaleItems([]); setCustomerId(''); setPaidAmount(''); setDescription('');
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? 'Takas oluşturulamadı');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message ?? 'Takas oluşturulamadı');
     } finally {
       setIsSubmitting(false);
     }
@@ -1344,12 +1347,16 @@ function QuickAddSupplierModal({ onClose, onSuccess }: { onClose: () => void; on
     if (phone && !validatePhone(phone)) { toast.error('Geçersiz telefon numarası formatı'); return; }
     setIsSubmitting(true);
     try {
-      const { data } = await api.post<Supplier>('/suppliers', {
+      const { data } = await api.post<import('@/lib/types').Supplier>('/suppliers', {
         name, phone: phone || undefined,
       });
       onSuccess(data);
-    } catch (e: any) { toast.error(e?.response?.data?.message ?? 'Oluşturulamadı'); }
-    finally { setIsSubmitting(false); }
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message ?? 'Oluşturulamadı');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -1385,12 +1392,16 @@ function QuickAddCustomerModal({ onClose, onSuccess }: { onClose: () => void; on
     if (!validatePhone(phone)) { toast.error('Geçersiz telefon numarası formatı'); return; }
     setIsSubmitting(true);
     try {
-      const { data } = await api.post<Customer>('/customers', {
+      const { data } = await api.post<import('@/lib/types').Customer>('/customers', {
         name, phone, identity_no: identityNo || undefined,
       });
       onSuccess(data);
-    } catch (e: any) { toast.error(e?.response?.data?.message ?? 'Oluşturulamadı'); }
-    finally { setIsSubmitting(false); }
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message ?? 'Oluşturulamadı');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -1437,7 +1448,7 @@ function CustomerSelectModal({
   useEffect(() => {
     if (!open) return;
     setIsLoading(true);
-    api.get<any>(`/customers?limit=20${search ? `&search=${search}` : ''}`)
+    api.get<{ data: import('@/lib/types').Customer[]; meta: any }>(`/customers?limit=20${search ? `&search=${search}` : ''}`)
       .then((r) => setCustomers(r.data.data ?? []))
       .finally(() => setIsLoading(false));
   }, [open, search]);
@@ -1447,10 +1458,11 @@ function CustomerSelectModal({
     if (!validatePhone(phone)) { toast.error('Geçersiz telefon numarası formatı'); return; }
     setIsCreating(true);
     try {
-      const { data } = await api.post<Customer>('/customers', { name, phone, identity_no: identityNo || undefined });
+      const { data } = await api.post<import('@/lib/types').Customer>('/customers', { name, phone, identity_no: identityNo || undefined });
       onSelect(data);
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message ?? 'Müşteri oluşturulamadı');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message ?? 'Müşteri oluşturulamadı');
     } finally {
       setIsCreating(false);
     }

@@ -34,7 +34,10 @@ export class PurchaseController {
   @Post()
   @ApiOperation({ summary: 'Yeni alım (satın alma) oluştur' })
   @ApiResponse({ status: 201, description: 'Alım başarıyla oluşturuldu' })
-  @ApiResponse({ status: 400, description: 'Geçersiz veri veya IMEI zaten kayıtlı' })
+  @ApiResponse({
+    status: 400,
+    description: 'Geçersiz veri veya IMEI zaten kayıtlı',
+  })
   create(
     @CompanyId() companyId: number,
     @CurrentUser('id') employeeId: number,
@@ -49,10 +52,7 @@ export class PurchaseController {
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
   @ApiQuery({ name: 'supplier_id', required: false, type: Number })
   @ApiQuery({ name: 'customer_id', required: false, type: Number })
-  findAll(
-    @CompanyId() companyId: number,
-    @Query() query: PurchaseQueryDto,
-  ) {
+  findAll(@CompanyId() companyId: number, @Query() query: PurchaseQueryDto) {
     return this.purchaseService.findAll(companyId, query);
   }
 
@@ -76,7 +76,12 @@ export class PurchaseController {
     @Body('paid_amount') paidAmount: number,
     @CurrentUser('id') employeeId: number,
   ) {
-    return this.purchaseService.updatePayment(companyId, id, paidAmount, employeeId);
+    return this.purchaseService.updatePayment(
+      companyId,
+      id,
+      paidAmount,
+      employeeId,
+    );
   }
 
   @Patch(':id/cancel')

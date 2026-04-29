@@ -52,11 +52,11 @@ export interface BulkProduct {
   selling_price: string;
   created_at: string;
   updated_at: string;
-  purchaseItems?: any[];
-  saleItems?: any[];
-  returnItems?: any[];
-  supplierReturnItems?: any[];
-  stockMovements?: any[];
+  purchaseItems?: PurchaseItem[];
+  saleItems?: SaleItem[];
+  returnItems?: ReturnItem[];
+  supplierReturnItems?: SupplierReturnItem[];
+  stockMovements?: StockMovement[];
 }
 
 export type DeviceStatus = 'IN_STOCK' | 'SOLD' | 'REPAIR' | 'RETURNED';
@@ -74,11 +74,11 @@ export interface SingleDevice {
   purchase_price: string;
   created_at: string;
   updated_at: string;
-  saleItems?: any[];
-  purchaseItems?: any[];
-  returnItems?: any[];
-  supplierReturnItems?: any[];
-  stockMovements?: any[];
+  saleItems?: SaleItem[];
+  purchaseItems?: PurchaseItem[];
+  returnItems?: ReturnItem[];
+  supplierReturnItems?: SupplierReturnItem[];
+  stockMovements?: StockMovement[];
 }
 
 // ==================== CARİLER ====================
@@ -132,7 +132,7 @@ export interface Commission {
   employee_id: number;
   sale_id: number;
   rule_id: number | null;
-  rule_snapshot: Record<string, any> | null;
+  rule_snapshot: Record<string, unknown> | null;
   amount: string;
   created_at: string;
   rule?: { name: string } | null;
@@ -298,8 +298,8 @@ export interface AuditLog {
   action: AuditAction;
   entity: string;
   entity_id: number | null;
-  old_value: Record<string, any> | null;
-  new_value: Record<string, any> | null;
+  old_value: Record<string, unknown> | null;
+  new_value: Record<string, unknown> | null;
   created_at: string;
   employee?: { name: string; role: Role } | null;
 }
@@ -397,5 +397,18 @@ export interface Ledger {
   reference_id?: number;
   description?: string;
   created_at: string;
+}
+
+export type MovementType = 'IN' | 'OUT' | 'ADJUSTMENT';
+
+export interface StockMovement {
+  id: number;
+  company_id: number;
+  type: MovementType;
+  quantity: number;
+  reason: string | null;
+  created_at: string;
+  bulk_product_id: number | null;
+  single_device_id: number | null;
 }
 

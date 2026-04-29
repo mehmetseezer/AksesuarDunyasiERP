@@ -21,7 +21,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class SaleService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async create(companyId: number, employeeId: number, dto: CreateSaleDto) {
     const targetEmployeeId = dto.employee_id || employeeId;
@@ -113,7 +113,9 @@ export class SaleService {
       // 3.5 Müşteri bilgisini al
       let customerName = 'Anonim';
       if (dto.customer_id) {
-        const customer = await tx.customer.findUnique({ where: { id: dto.customer_id } });
+        const customer = await tx.customer.findUnique({
+          where: { id: dto.customer_id },
+        });
         if (customer) customerName = customer.name;
       }
 
@@ -323,10 +325,15 @@ export class SaleService {
                 employee_id: targetEmployeeId,
                 company_id: companyId,
                 created_at: { gte: startOfDay, lte: endOfDay },
-                status: { notIn: [TransactionStatus.CANCELLED, TransactionStatus.RETURNED] },
-                id: { not: sale.id }
+                status: {
+                  notIn: [
+                    TransactionStatus.CANCELLED,
+                    TransactionStatus.RETURNED,
+                  ],
+                },
+                id: { not: sale.id },
               },
-              _sum: { profit: true }
+              _sum: { profit: true },
             });
 
             const totalProfitSoFar = Number(previousSales._sum.profit || 0);
@@ -336,7 +343,9 @@ export class SaleService {
               if (totalProfit < threshold) return 0;
               let total = baseCommission;
               if (stepAmount > 0 && totalProfit > threshold) {
-                const extraSteps = Math.floor((totalProfit - threshold) / stepAmount);
+                const extraSteps = Math.floor(
+                  (totalProfit - threshold) / stepAmount,
+                );
                 total += extraSteps * stepValue;
               }
               return total;
@@ -377,7 +386,7 @@ export class SaleService {
             where: { id: recipientId },
             data: {
               commission_balance: { increment: commissionAmount },
-              balance: { increment: commissionAmount }
+              balance: { increment: commissionAmount },
             },
           });
 
@@ -415,9 +424,17 @@ export class SaleService {
     companyId: number,
     pagination: PaginationDto,
   ): Promise<PaginatedResult<any>> {
-    const { 
-      page, limit, search, imei, customerId, employeeId, 
-      startDate, endDate, minAmount, maxAmount 
+    const {
+      page,
+      limit,
+      search,
+      imei,
+      customerId,
+      employeeId,
+      startDate,
+      endDate,
+      minAmount,
+      maxAmount,
     } = pagination;
     const skip = (page - 1) * limit;
 
@@ -425,7 +442,7 @@ export class SaleService {
 
     if (customerId) where.customer_id = customerId;
     if (employeeId) where.employee_id = employeeId;
-    
+
     if (startDate || endDate) {
       where.created_at = {};
       if (startDate) where.created_at.gte = new Date(startDate);
@@ -453,9 +470,9 @@ export class SaleService {
       where.items = {
         some: {
           singleDevice: {
-            imei: { contains: imei }
-          }
-        }
+            imei: { contains: imei },
+          },
+        },
       };
     }
 
@@ -514,13 +531,21 @@ export class SaleService {
     return sale;
   }
 
-  async updatePayment(companyId: number, id: number, newAmount: number, employeeId: number) {
+  async updatePayment(
+    companyId: number,
+    id: number,
+    newAmount: number,
+    employeeId: number,
+  ) {
     const sale = await this.prisma.sale.findFirst({
       where: { id, company_id: companyId },
     });
 
     if (!sale) throw new NotFoundException('Satış bulunamadı');
-    if (sale.status === 'RETURNED') throw new BadRequestException('İade edilmiş satışın ödemesi değiştirilemez');
+    if (sale.status === 'RETURNED')
+      throw new BadRequestException(
+        'İade edilmiş satışın ödemesi değiştirilemez',
+      );
 
     const oldAmount = Number(sale.paid_amount);
     const diff = newAmount - oldAmount;
@@ -552,7 +577,11 @@ export class SaleService {
       await tx.cashTransaction.create({
         data: {
           company_id: companyId,
-          cash_register_id: (await tx.cashRegister.findUnique({ where: { company_id: companyId } })).id,
+          cash_register_id: (
+            await tx.cashRegister.findUnique({
+              where: { company_id: companyId },
+            })
+          ).id,
           type: 'OTHER_INCOME', // Veya düzeltme tipi
           amount: diff,
           description: `Satış #${id} ödeme düzeltmesi (${oldAmount} -> ${newAmount})`,
@@ -576,9 +605,12 @@ export class SaleService {
     });
 
     if (!sale) throw new NotFoundException('Satış bulunamadı');
-    if (sale.status === TransactionStatus.CANCELLED) throw new BadRequestException('Bu satış zaten iptal edilmiş');
+    if (sale.status === TransactionStatus.CANCELLED)
+      throw new BadRequestException('Bu satış zaten iptal edilmiş');
     if ((sale as any).returns.length > 0) {
-      throw new BadRequestException('Bu satışın aktif iadeleri var. Önce iadeleri iptal etmelisiniz.');
+      throw new BadRequestException(
+        'Bu satışın aktif iadeleri var. Önce iadeleri iptal etmelisiniz.',
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -645,7 +677,8 @@ export class SaleService {
           });
         }
 
-        const remainingAmount = Number(sale.total_amount) - Number(sale.paid_amount);
+        const remainingAmount =
+          Number(sale.total_amount) - Number(sale.paid_amount);
         if (remainingAmount !== 0) {
           await tx.customer.update({
             where: { id: sale.customer_id },
@@ -696,7 +729,7 @@ export class SaleService {
           where: { id: commission.employee_id },
           data: {
             commission_balance: { decrement: commission.amount },
-            balance: { decrement: commission.amount }
+            balance: { decrement: commission.amount },
           },
         });
 

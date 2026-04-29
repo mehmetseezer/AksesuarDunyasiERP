@@ -36,11 +36,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     if (!company.is_active) {
-      throw new UnauthorizedException('Şirket hesabı aktif değil. Lütfen yöneticiyle iletişime geçin.');
+      throw new UnauthorizedException(
+        'Şirket hesabı aktif değil. Lütfen yöneticiyle iletişime geçin.',
+      );
     }
 
-    if (company.subscription_ends_at && new Date() > company.subscription_ends_at) {
-      throw new UnauthorizedException('Şirket abonelik süresi dolmuştur. Lütfen aboneliğinizi yenileyin.');
+    if (
+      company.subscription_ends_at &&
+      new Date() > company.subscription_ends_at
+    ) {
+      throw new UnauthorizedException(
+        'Şirket abonelik süresi dolmuştur. Lütfen aboneliğinizi yenileyin.',
+      );
     }
 
     return {
@@ -54,4 +61,4 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       name: payload.name || user.name,
     };
   }
-}
+}

@@ -12,7 +12,7 @@ import { PaginatedResult } from '../../common/interfaces/pagination.interface';
 
 @Injectable()
 export class BulkProductService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async create(companyId: number, dto: CreateBulkProductDto) {
     let barcode = dto.barcode;
@@ -27,7 +27,7 @@ export class BulkProductService {
         deleted_at: null,
       },
     });
-    
+
     if (existing) {
       throw new ConflictException('Bu barkod zaten kayıtlı');
     }
@@ -115,34 +115,64 @@ export class BulkProductService {
     return product;
   }
 
-  async getCommercialHistory(companyId: number, id: number, pagination: PaginationDto) {
+  async getCommercialHistory(
+    companyId: number,
+    id: number,
+    pagination: PaginationDto,
+  ) {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const [purchaseItems, saleItems, returnItems, supplierReturnItems] = await Promise.all([
-      this.prisma.purchaseItem.findMany({
-        where: { bulk_product_id: id, purchase: { company_id: companyId } },
-        include: { purchase: { include: { supplier: true, customer: true, employee: true } } },
-      }),
-      this.prisma.saleItem.findMany({
-        where: { bulk_product_id: id, sale: { company_id: companyId } },
-        include: { sale: { include: { customer: true, employee: true } } },
-      }),
-      this.prisma.returnItem.findMany({
-        where: { bulk_product_id: id, return: { company_id: companyId } },
-        include: { return: { include: { customer: true, employee: true } } },
-      }),
-      this.prisma.supplierReturnItem.findMany({
-        where: { bulk_product_id: id, supplierReturn: { company_id: companyId } },
-        include: { supplierReturn: { include: { supplier: true, employee: true } } },
-      }),
-    ]);
+    const [purchaseItems, saleItems, returnItems, supplierReturnItems] =
+      await Promise.all([
+        this.prisma.purchaseItem.findMany({
+          where: { bulk_product_id: id, purchase: { company_id: companyId } },
+          include: {
+            purchase: {
+              include: { supplier: true, customer: true, employee: true },
+            },
+          },
+        }),
+        this.prisma.saleItem.findMany({
+          where: { bulk_product_id: id, sale: { company_id: companyId } },
+          include: { sale: { include: { customer: true, employee: true } } },
+        }),
+        this.prisma.returnItem.findMany({
+          where: { bulk_product_id: id, return: { company_id: companyId } },
+          include: { return: { include: { customer: true, employee: true } } },
+        }),
+        this.prisma.supplierReturnItem.findMany({
+          where: {
+            bulk_product_id: id,
+            supplierReturn: { company_id: companyId },
+          },
+          include: {
+            supplierReturn: { include: { supplier: true, employee: true } },
+          },
+        }),
+      ]);
 
     const allItems = [
-      ...purchaseItems.map(item => ({ ...item, type: 'PURCHASE', date: item.purchase.created_at })),
-      ...saleItems.map(item => ({ ...item, type: 'SALE', date: item.sale.created_at })),
-      ...returnItems.map(item => ({ ...item, type: 'RETURN', date: item.return.created_at })),
-      ...supplierReturnItems.map(item => ({ ...item, type: 'SUPPLIER_RETURN', date: item.supplierReturn.created_at })),
+      ...purchaseItems.map((item) => ({
+        ...item,
+        type: 'PURCHASE',
+        date: item.purchase.created_at,
+      })),
+      ...saleItems.map((item) => ({
+        ...item,
+        type: 'SALE',
+        date: item.sale.created_at,
+      })),
+      ...returnItems.map((item) => ({
+        ...item,
+        type: 'RETURN',
+        date: item.return.created_at,
+      })),
+      ...supplierReturnItems.map((item) => ({
+        ...item,
+        type: 'SUPPLIER_RETURN',
+        date: item.supplierReturn.created_at,
+      })),
     ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     const total = allItems.length;
@@ -159,7 +189,11 @@ export class BulkProductService {
     };
   }
 
-  async getStockMovements(companyId: number, id: number, pagination: PaginationDto) {
+  async getStockMovements(
+    companyId: number,
+    id: number,
+    pagination: PaginationDto,
+  ) {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
@@ -205,7 +239,9 @@ export class BulkProductService {
         },
       });
       if (existing) {
-        throw new ConflictException('Bu barkod zaten başka bir üründe kullanılıyor');
+        throw new ConflictException(
+          'Bu barkod zaten başka bir üründe kullanılıyor',
+        );
       }
     }
 

@@ -8,7 +8,6 @@ import {
   Search,
   Trash2,
   Calendar,
-  AlertCircle,
   Loader2,
   CheckCircle2,
 } from 'lucide-react';
@@ -46,9 +45,6 @@ import { usePagination } from '@/hooks/usePagination';
 import { useRole } from '@/hooks/useRole';
 import api from '@/lib/axios';
 
-interface CategoryScore {
-  name: string;
-}
 
 interface Expense {
   id: number;
@@ -91,8 +87,9 @@ export default function ExpensesPage() {
       toast.success('Gider kaydı başarıyla silindi');
       refetch();
       setDeleteTarget(null);
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message || 'Silme işlemi başarısız');
     } finally {
       setIsDeleting(false);
     }
@@ -255,8 +252,9 @@ function AddExpenseModal({ onClose, onSuccess }: { onClose: () => void; onSucces
       });
       toast.success('Gider başarıyla kaydedildi');
       onSuccess();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Gider eklenirken hata oluştu');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message || 'Gider eklenirken hata oluştu');
     } finally {
       setIsSubmitting(false);
     }

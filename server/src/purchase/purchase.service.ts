@@ -19,7 +19,7 @@ import {
 
 @Injectable()
 export class PurchaseService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async create(companyId: number, employeeId: number, dto: CreatePurchaseDto) {
     const targetEmployeeId = dto.employee_id || employeeId;
@@ -32,8 +32,13 @@ export class PurchaseService {
       });
       const currentRate = Number(company?.usd_rate || 0);
 
-      if ((dto.cost_currency === 'USD' || dto.payment_currency === 'USD') && currentRate <= 1) {
-        throw new BadRequestException('Dolar kuru ayarlanmamış veya geçersiz! Lütfen ayarlardan güncel kuru giriniz.');
+      if (
+        (dto.cost_currency === 'USD' || dto.payment_currency === 'USD') &&
+        currentRate <= 1
+      ) {
+        throw new BadRequestException(
+          'Dolar kuru ayarlanmamış veya geçersiz! Lütfen ayarlardan güncel kuru giriniz.',
+        );
       }
 
       // Ödeme hesaplamaları
@@ -66,10 +71,16 @@ export class PurchaseService {
       for (const item of dto.items) {
         let bulkProductId = item.bulk_product_id;
         let singleDeviceId = item.single_device_id;
-        const unitCostTl = dto.cost_currency === 'USD' ? Number(item.unit_cost) * currentRate : Number(item.unit_cost);
+        const unitCostTl =
+          dto.cost_currency === 'USD'
+            ? Number(item.unit_cost) * currentRate
+            : Number(item.unit_cost);
 
         if (item.is_new_product || (!bulkProductId && !singleDeviceId)) {
-          if (item.type === 'bulk' || (item.brand && !item.single_device_imei)) {
+          if (
+            item.type === 'bulk' ||
+            (item.brand && !item.single_device_imei)
+          ) {
             const bulk = await tx.bulkProduct.create({
               data: {
                 company_id: companyId,
@@ -87,17 +98,22 @@ export class PurchaseService {
             let device;
             if (imei) {
               const existingDevice = await tx.singleDevice.findUnique({
-                where: { company_id_imei: { company_id: companyId, imei: imei } },
+                where: {
+                  company_id_imei: { company_id: companyId, imei: imei },
+                },
               });
               if (existingDevice) {
                 if (existingDevice.status !== DeviceStatus.SOLD) {
-                  throw new BadRequestException(`Sistemde zaten bu IMEI'li (${imei}) cihaz var`);
+                  throw new BadRequestException(
+                    `Sistemde zaten bu IMEI'li (${imei}) cihaz var`,
+                  );
                 }
                 device = await tx.singleDevice.update({
                   where: { id: existingDevice.id },
                   data: {
                     name: item.name || existingDevice.name,
-                    device_condition: item.condition || item.device_condition || 'USED',
+                    device_condition:
+                      item.condition || item.device_condition || 'USED',
                     purchase_price: unitCostTl,
                     battery_health: item.battery_health,
                     condition_note: item.condition_note,
@@ -111,9 +127,13 @@ export class PurchaseService {
               device = await tx.singleDevice.create({
                 data: {
                   company_id: companyId,
-                  name: item.name || `${item.brand || ''} ${item.model || ''}`.trim() || 'Bilinmiyor',
+                  name:
+                    item.name ||
+                    `${item.brand || ''} ${item.model || ''}`.trim() ||
+                    'Bilinmiyor',
                   imei: imei || `TEMP-${Date.now()}`,
-                  device_condition: item.condition || item.device_condition || 'USED',
+                  device_condition:
+                    item.condition || item.device_condition || 'USED',
                   purchase_price: unitCostTl,
                   battery_health: item.battery_health,
                   condition_note: item.condition_note,
@@ -161,10 +181,14 @@ export class PurchaseService {
           });
           let sourceName = 'Bilinmiyor';
           if (dto.supplier_id) {
-            const supplier = await tx.supplier.findUnique({ where: { id: dto.supplier_id } });
+            const supplier = await tx.supplier.findUnique({
+              where: { id: dto.supplier_id },
+            });
             if (supplier) sourceName = supplier.name;
           } else if (dto.customer_id) {
-            const customer = await tx.customer.findUnique({ where: { id: dto.customer_id } });
+            const customer = await tx.customer.findUnique({
+              where: { id: dto.customer_id },
+            });
             if (customer) sourceName = customer.name;
           }
           await tx.stockMovement.create({
@@ -245,7 +269,10 @@ export class PurchaseService {
           action: AuditAction.PURCHASE_CREATE,
           entity: 'Purchase',
           entity_id: purchase.id,
-          new_value: { total_amount: totalAmount, paid_tl: totalPaidTlForRegister },
+          new_value: {
+            total_amount: totalAmount,
+            paid_tl: totalPaidTlForRegister,
+          },
         },
       });
 
@@ -257,9 +284,18 @@ export class PurchaseService {
     companyId: number,
     pagination: PaginationDto,
   ): Promise<PaginatedResult<any>> {
-    const { 
-      page, limit, search, imei, customerId, supplierId, employeeId, 
-      startDate, endDate, minAmount, maxAmount 
+    const {
+      page,
+      limit,
+      search,
+      imei,
+      customerId,
+      supplierId,
+      employeeId,
+      startDate,
+      endDate,
+      minAmount,
+      maxAmount,
     } = pagination;
     const skip = (page - 1) * limit;
 
@@ -268,7 +304,7 @@ export class PurchaseService {
     if (supplierId) where.supplier_id = supplierId;
     if (customerId) where.customer_id = customerId;
     if (employeeId) where.employee_id = employeeId;
-    
+
     if (startDate || endDate) {
       where.created_at = {};
       if (startDate) where.created_at.gte = new Date(startDate);
@@ -297,9 +333,9 @@ export class PurchaseService {
       where.items = {
         some: {
           singleDevice: {
-            imei: { contains: imei }
-          }
-        }
+            imei: { contains: imei },
+          },
+        },
       };
     }
 
@@ -315,8 +351,18 @@ export class PurchaseService {
           employee: { select: { name: true, id: true } },
           items: {
             include: {
-              bulkProduct: { select: { id: true, brand: true, model: true, quantity: true, barcode: true } },
-              singleDevice: { select: { id: true, name: true, imei: true, status: true } },
+              bulkProduct: {
+                select: {
+                  id: true,
+                  brand: true,
+                  model: true,
+                  quantity: true,
+                  barcode: true,
+                },
+              },
+              singleDevice: {
+                select: { id: true, name: true, imei: true, status: true },
+              },
             },
           },
         },
@@ -358,7 +404,12 @@ export class PurchaseService {
     return purchase;
   }
 
-  async updatePayment(companyId: number, id: number, newAmount: number, employeeId: number) {
+  async updatePayment(
+    companyId: number,
+    id: number,
+    newAmount: number,
+    employeeId: number,
+  ) {
     const purchase = await this.prisma.purchase.findFirst({
       where: { id, company_id: companyId },
     });
@@ -397,7 +448,9 @@ export class PurchaseService {
       }
 
       // 4. Nakit hareket kaydı oluştur
-      const register = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      const register = await tx.cashRegister.findUnique({
+        where: { company_id: companyId },
+      });
       await tx.cashTransaction.create({
         data: {
           company_id: companyId,
@@ -437,22 +490,33 @@ export class PurchaseService {
     });
 
     if (!purchase) throw new NotFoundException('Alım bulunamadı');
-    if (purchase.status === TransactionStatus.CANCELLED) throw new BadRequestException('Bu alım zaten iptal edilmiş');
+    if (purchase.status === TransactionStatus.CANCELLED)
+      throw new BadRequestException('Bu alım zaten iptal edilmiş');
     if ((purchase as any).supplierReturns.length > 0) {
-      throw new BadRequestException('Bu alımın aktif tedarikçi iadeleri var. Önce iadeleri iptal etmelisiniz.');
+      throw new BadRequestException(
+        'Bu alımın aktif tedarikçi iadeleri var. Önce iadeleri iptal etmelisiniz.',
+      );
     }
 
     // Stok kontrolü yapalım (Ürünler hala stokta mı?)
     for (const item of purchase.items) {
       if (item.bulk_product_id) {
-        const product = await this.prisma.bulkProduct.findUnique({ where: { id: item.bulk_product_id } });
+        const product = await this.prisma.bulkProduct.findUnique({
+          where: { id: item.bulk_product_id },
+        });
         if (product && product.quantity < item.quantity) {
-          throw new BadRequestException(`Ürün (${product.brand} ${product.model}) stokta yeterli değil. Satılmış olabilir.`);
+          throw new BadRequestException(
+            `Ürün (${product.brand} ${product.model}) stokta yeterli değil. Satılmış olabilir.`,
+          );
         }
       } else if (item.single_device_id) {
-        const device = await this.prisma.singleDevice.findUnique({ where: { id: item.single_device_id } });
+        const device = await this.prisma.singleDevice.findUnique({
+          where: { id: item.single_device_id },
+        });
         if (device && device.status !== DeviceStatus.IN_STOCK) {
-          throw new BadRequestException(`Cihaz (${device.name}) stokta değil (Durum: ${device.status}). Satılmış olabilir.`);
+          throw new BadRequestException(
+            `Cihaz (${device.name}) stokta değil (Durum: ${device.status}). Satılmış olabilir.`,
+          );
         }
       }
     }
@@ -501,7 +565,8 @@ export class PurchaseService {
           data: { total_debt: { decrement: debt } },
         });
       } else if (purchase.customer_id) {
-        const balanceChange = Number(purchase.total_amount) - Number(purchase.paid_amount);
+        const balanceChange =
+          Number(purchase.total_amount) - Number(purchase.paid_amount);
         if (balanceChange !== 0) {
           await tx.customer.update({
             where: { id: purchase.customer_id },

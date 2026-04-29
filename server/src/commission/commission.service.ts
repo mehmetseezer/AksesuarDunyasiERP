@@ -13,7 +13,11 @@ export class CommissionService {
       // Eğer çalışana özel bir kural ise ve aktifse, diğer aktif kurallarını pasife çek
       if (dto.employee_id && dto.is_active !== false) {
         await tx.commissionRule.updateMany({
-          where: { company_id: companyId, employee_id: dto.employee_id, is_active: true },
+          where: {
+            company_id: companyId,
+            employee_id: dto.employee_id,
+            is_active: true,
+          },
           data: { is_active: false },
         });
       }
@@ -72,17 +76,21 @@ export class CommissionService {
     return rule;
   }
 
-  async updateRule(companyId: number, id: number, dto: UpdateCommissionRuleDto) {
+  async updateRule(
+    companyId: number,
+    id: number,
+    dto: UpdateCommissionRuleDto,
+  ) {
     await this.findOneRule(companyId, id); // check existence
 
     return this.prisma.$transaction(async (tx) => {
       if (dto.employee_id && dto.is_active === true) {
         await tx.commissionRule.updateMany({
-          where: { 
-            company_id: companyId, 
-            employee_id: dto.employee_id, 
+          where: {
+            company_id: companyId,
+            employee_id: dto.employee_id,
             is_active: true,
-            id: { not: id } 
+            id: { not: id },
           },
           data: { is_active: false },
         });
@@ -112,15 +120,19 @@ export class CommissionService {
   }
 
   // Çalışana özel gerçekleştirilen tüm komisyonları getiren method (Employee detail page için)
-  async getEmployeeCommissions(companyId: number, employeeId: number, pagination: PaginationDto) {
+  async getEmployeeCommissions(
+    companyId: number,
+    employeeId: number,
+    pagination: PaginationDto,
+  ) {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
     const [data, total] = await Promise.all([
       this.prisma.commission.findMany({
-        where: { 
+        where: {
           employee_id: employeeId,
-          employee: { company_id: companyId }
+          employee: { company_id: companyId },
         },
         skip,
         take: limit,
@@ -131,15 +143,15 @@ export class CommissionService {
           },
           rule: {
             select: { name: true, type: true, value: true },
-          }
-        }
+          },
+        },
       }),
       this.prisma.commission.count({
         where: {
           employee_id: employeeId,
-          employee: { company_id: companyId }
-        }
-      })
+          employee: { company_id: companyId },
+        },
+      }),
     ]);
 
     return {

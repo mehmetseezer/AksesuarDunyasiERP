@@ -11,7 +11,12 @@ import {
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -32,7 +37,7 @@ export class AuthController {
   constructor(
     private authService: AuthService,
     private prisma: PrismaService,
-  ) { }
+  ) {}
 
   @Public()
   @Post('register')
@@ -47,7 +52,10 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Kullanıcı girişi' })
-  @ApiResponse({ status: 200, description: 'Giriş başarılı, access token döner' })
+  @ApiResponse({
+    status: 200,
+    description: 'Giriş başarılı, access token döner',
+  })
   @ApiResponse({ status: 401, description: 'Geçersiz kimlik bilgileri' })
   async login(
     @Body() loginDto: LoginDto,
@@ -82,7 +90,7 @@ export class AuthController {
   async logout(
     @Req() request: ExpressRequest,
     @Res({ passthrough: true }) response: Response,
-    @CurrentUser() currentUser: any,  // ✅ Giriş yapmış personel bilgisi
+    @CurrentUser() currentUser: any, // ✅ Giriş yapmış personel bilgisi
   ) {
     const refreshToken = request.cookies['refreshToken'];
     return this.authService.logout(
@@ -103,7 +111,7 @@ export class AuthController {
       where: { id: companyId },
       select: { usd_rate: true },
     });
-    
+
     return {
       ...user,
       companyId,
@@ -115,7 +123,9 @@ export class AuthController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @ApiBearerAuth('JWT-auth')
-  @ApiOperation({ summary: 'Sadece ADMIN yetkisi olanların erişebileceği örnek endpoint' })
+  @ApiOperation({
+    summary: 'Sadece ADMIN yetkisi olanların erişebileceği örnek endpoint',
+  })
   adminOnly(@CurrentUser() user: any) {
     return {
       message: 'Sadece adminler burayı görebilir',
@@ -144,6 +154,9 @@ export class AuthController {
       select: { usd_rate: true },
     });
 
-    return { message: 'Ayarlar güncellendi', usd_rate: company.usd_rate ? Number(company.usd_rate) : 0 };
+    return {
+      message: 'Ayarlar güncellendi',
+      usd_rate: company.usd_rate ? Number(company.usd_rate) : 0,
+    };
   }
 }

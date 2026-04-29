@@ -1,4 +1,12 @@
-import { IsNumber, IsOptional, Min, ValidateIf, IsString, IsEnum, IsBoolean } from 'class-validator';
+import {
+  IsNumber,
+  IsOptional,
+  Min,
+  ValidateIf,
+  IsString,
+  IsEnum,
+  IsBoolean,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DeviceCondition } from '@prisma/client';
 import { Type } from 'class-transformer';

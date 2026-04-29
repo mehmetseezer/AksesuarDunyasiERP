@@ -50,10 +50,7 @@ export class TradeController {
   @ApiOperation({ summary: 'Tüm takas işlemlerini listele (sayfalama)' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
-  findAll(
-    @CompanyId() companyId: number,
-    @Query() pagination: PaginationDto,
-  ) {
+  findAll(@CompanyId() companyId: number, @Query() pagination: PaginationDto) {
     return this.tradeService.findAll(companyId, pagination);
   }
 

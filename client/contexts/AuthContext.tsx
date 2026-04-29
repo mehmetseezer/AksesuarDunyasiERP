@@ -52,11 +52,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data } = await api.get('/auth/profile');
       setUser(data);
       setAuthError(null);
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Hata mesajını context'te sakla
+      const errorMsg = error as { response?: { data?: { message?: string } }; message?: string };
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
+        errorMsg?.response?.data?.message ||
+        errorMsg?.message ||
         'Sunucu ile bağlantı kurulamadı. Lütfen daha sonra tekrar deneyin.';
       setAuthError(message);
       // Token'ları temizle
@@ -90,13 +91,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Hard redirect (sayfayı yeniden yükler, middleware'in token'ı görmesi için)
       window.location.href = '/';
-    } catch (error: any) {
-      if (error.response?.status === 401) {
+    } catch (error: unknown) {
+      const errorMsg = error as { response?: { status?: number; data?: { message?: string } }; code?: string };
+      if (errorMsg.response?.status === 401) {
         throw new Error('Giriş bilgileri hatalı. Lütfen şirket kodunuzu, e-posta adresinizi ve şifrenizi kontrol edin.');
-      } else if (error.code === 'ERR_NETWORK') {
+      } else if (errorMsg.code === 'ERR_NETWORK') {
         throw new Error('İnternet bağlantınız kopuk veya sunucuya erişilemiyor.');
       } // Aksi halde sunucudan gelen hatayı göster
-      throw new Error(error.response?.data?.message || 'Giriş yapılırken bir sorun oluştu. Lütfen tekrar deneyin.');
+      throw new Error(errorMsg.response?.data?.message || 'Giriş yapılırken bir sorun oluştu. Lütfen tekrar deneyin.');
     }
   };
 

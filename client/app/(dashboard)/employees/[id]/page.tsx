@@ -8,20 +8,14 @@ import {
   ArrowLeft,
   Briefcase,
   TrendingUp,
-  ShoppingCart,
   Award,
-  Calendar,
   Loader2,
   AlertCircle,
   Clock,
-  DollarSign,
-  CheckCircle2,
   Wallet,
   Settings,
-  Plus,
   TrendingDown,
   Zap,
-  ArrowRight,
   ChevronRight,
   CreditCard,
 } from 'lucide-react';
@@ -38,7 +32,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  DialogDescription,
 } from '@/components/ui/dialog';
 import {
   Select,

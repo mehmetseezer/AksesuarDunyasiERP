@@ -56,7 +56,11 @@ describe('AuthService', () => {
       mockPrisma.company.findUnique.mockResolvedValue(mockCompany);
       mockPrisma.employee.findFirst.mockResolvedValue(mockUser);
 
-      const result = await service.validateUser('test@test.com', 'test', 'password');
+      const result = await service.validateUser(
+        'test@test.com',
+        'test',
+        'password',
+      );
       expect(result).toBeDefined();
       expect(result.email).toBe('test@test.com');
       expect(result.password_hash).toBeUndefined();
@@ -64,7 +68,11 @@ describe('AuthService', () => {
 
     it('should return null if company not found', async () => {
       mockPrisma.company.findUnique.mockResolvedValue(null);
-      const result = await service.validateUser('test@test.com', 'test', 'password');
+      const result = await service.validateUser(
+        'test@test.com',
+        'test',
+        'password',
+      );
       expect(result).toBeNull();
     });
 
@@ -80,7 +88,11 @@ describe('AuthService', () => {
       mockPrisma.company.findUnique.mockResolvedValue(mockCompany);
       mockPrisma.employee.findFirst.mockResolvedValue(mockUser);
 
-      const result = await service.validateUser('test@test.com', 'test', 'wrong');
+      const result = await service.validateUser(
+        'test@test.com',
+        'test',
+        'wrong',
+      );
       expect(result).toBeNull();
     });
   });
@@ -114,7 +126,10 @@ describe('AuthService', () => {
     it('should throw UnauthorizedException if validateUser returns null', async () => {
       jest.spyOn(service, 'validateUser').mockResolvedValue(null);
       await expect(
-        service.login({ email: 'test@test.com', subdomain: 'test', password: 'wrong' }, null),
+        service.login(
+          { email: 'test@test.com', subdomain: 'test', password: 'wrong' },
+          null,
+        ),
       ).rejects.toThrow(UnauthorizedException);
     });
   });

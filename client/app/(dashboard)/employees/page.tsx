@@ -10,11 +10,9 @@ import {
   Trash2,
   ChevronRight,
   Loader2,
-  AlertCircle,
   CheckCircle2,
   UserCheck,
   UserX,
-  Settings,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -107,8 +105,9 @@ export default function EmployeesPage() {
       toast.success('Personel başarıyla silindi');
       empRefetch();
       setDeleteEmp(null);
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message || 'Silme işlemi başarısız');
     } finally { setIsDeleting(false); }
   };
 
@@ -293,8 +292,9 @@ function CommissionFormModal({ rule, onClose, onSuccess, employeeId: targetEmpId
         await api.post('/commissions/rules', body);
       }
       onSuccess();
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'İşlem başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      setError(errorMsg?.response?.data?.message ?? 'İşlem başarısız');
     } finally { setIsSubmitting(false); }
   };
 

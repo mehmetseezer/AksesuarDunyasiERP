@@ -1,6 +1,14 @@
 // src/employee/dto/create-employee.dto.ts
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsNotEmpty, IsOptional, MinLength, IsNumber, Min } from 'class-validator';
+import {
+  IsEmail,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  MinLength,
+  IsNumber,
+  Min,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { Role, EmployeeStatus } from '@prisma/client';
 
@@ -24,7 +32,11 @@ export class CreateEmployeeDto {
   @IsNotEmpty()
   role: Role;
 
-  @ApiProperty({ enum: EmployeeStatus, required: false, default: EmployeeStatus.ACTIVE })
+  @ApiProperty({
+    enum: EmployeeStatus,
+    required: false,
+    default: EmployeeStatus.ACTIVE,
+  })
   @IsEnum(EmployeeStatus)
   @IsOptional()
   status?: EmployeeStatus;

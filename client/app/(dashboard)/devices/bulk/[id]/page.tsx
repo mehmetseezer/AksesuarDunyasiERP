@@ -10,14 +10,12 @@ import {
   Calendar,
   Loader2,
   AlertCircle,
-  Clock,
   DollarSign,
   TrendingUp,
   History,
   ShoppingCart,
   RotateCcw,
   Plus,
-  Trash2,
   Barcode,
   Edit2,
 } from 'lucide-react';
@@ -195,13 +193,13 @@ export default function BulkProductDetailPage() {
                 <InfoItem icon={<Calendar className="h-4 w-4" />} label="Eklenme Tarihi" value={dateStr(product.created_at)} />
                 <InfoItem icon={<DollarSign className="h-4 w-4" />} label="Alış Fiyatı" value={<Money amount={product.purchase_price} />} />
                 <InfoItem icon={<DollarSign className="h-4 w-4" />} label="Satış Fiyatı" value={<Money amount={product.selling_price} />} />
-                <InfoItem 
-                  icon={<TrendingUp className="h-4 w-4" />} 
-                  label="Kâr Marjı" 
-                  value={<span className={cn('font-bold', margin > 0 ? 'text-success' : 'text-destructive')}>%{margin.toFixed(1)}</span>} 
+                <InfoItem
+                  icon={<TrendingUp className="h-4 w-4" />}
+                  label="Kâr Marjı"
+                  value={<span className={cn('font-bold', margin > 0 ? 'text-success' : 'text-destructive')}>%{margin.toFixed(1)}</span>}
                 />
               </div>
-              
+
               <div className="mt-6 p-4 bg-indigo-500/5 rounded-2xl border border-indigo-500/10">
                 <p className="text-[10px] uppercase font-black text-indigo-600 tracking-widest mb-1">Güncel Stok</p>
                 <p className="text-4xl font-black text-indigo-700">{product.quantity} <span className="text-sm font-medium text-indigo-600/60 ml-1">adet</span></p>
@@ -238,10 +236,10 @@ export default function BulkProductDetailPage() {
                       </div>
                     ) : (
                       historyData.map((tr, idx) => (
-                        <TransactionItem 
-                          key={idx} 
-                          tr={tr} 
-                          onDetail={() => setSelectedTx({ id: tr.purchase?.id || tr.sale?.id || tr.return?.id || tr.supplierReturn?.id, type: tr.type })} 
+                        <TransactionItem
+                          key={idx}
+                          tr={tr}
+                          onDetail={() => setSelectedTx({ id: tr.purchase?.id || tr.sale?.id || tr.return?.id || tr.supplierReturn?.id, type: tr.type })}
                         />
                       ))
                     )}
@@ -249,12 +247,12 @@ export default function BulkProductDetailPage() {
                 </CardContent>
                 {historyMeta.totalPages > 1 && (
                   <CardFooter className="p-4 border-t border-border/40">
-                    <PaginationBar 
-                      page={historyPage} 
-                      totalPages={historyMeta.totalPages} 
-                      onPageChange={goToHistoryPage} 
-                      limit={historyLimit} 
-                      onLimitChange={changeHistoryLimit} 
+                    <PaginationBar
+                      page={historyPage}
+                      totalPages={historyMeta.totalPages}
+                      onPageChange={goToHistoryPage}
+                      limit={historyLimit}
+                      onLimitChange={changeHistoryLimit}
                       compact
                     />
                   </CardFooter>
@@ -313,12 +311,12 @@ export default function BulkProductDetailPage() {
                 </CardContent>
                 {movementsMeta.totalPages > 1 && (
                   <CardFooter className="p-4 border-t border-border/40">
-                    <PaginationBar 
-                      page={movementsPage} 
-                      totalPages={movementsMeta.totalPages} 
-                      onPageChange={goToMovementsPage} 
-                      limit={movementsLimit} 
-                      onLimitChange={changeMovementsLimit} 
+                    <PaginationBar
+                      page={movementsPage}
+                      totalPages={movementsMeta.totalPages}
+                      onPageChange={goToMovementsPage}
+                      limit={movementsLimit}
+                      onLimitChange={changeMovementsLimit}
                       compact
                     />
                   </CardFooter>
@@ -331,15 +329,15 @@ export default function BulkProductDetailPage() {
 
       {/* Bulk Product Edit Modal */}
       {showEditForm && product && (
-        <BulkProductFormModal 
-          open={showEditForm} 
-          onOpenChange={setShowEditForm} 
-          target={product} 
+        <BulkProductFormModal
+          open={showEditForm}
+          onOpenChange={setShowEditForm}
+          target={product}
           onSuccess={() => {
             fetchProduct();
             refetchMovements();
             setShowEditForm(false);
-          }} 
+          }}
         />
       )}
 
@@ -354,38 +352,38 @@ export default function BulkProductDetailPage() {
               <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
             ) : txData ? (
               <div className="flex flex-col gap-4 py-2 text-sm">
-                 <div className="grid grid-cols-2 gap-4 bg-muted/20 p-3 rounded-xl border border-border/40">
-                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(txData.created_at)}</p></div>
-                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">İşlemi Yapan</p><p className="font-medium">{txData.employee?.name || '—'}</p></div>
-                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">{selectedTx.type === 'PURCHASE' || selectedTx.type === 'SUPPLIER_RETURN' ? 'Tedarikçi' : 'Müşteri'}</p><p className="font-medium">{txData.supplier?.name || txData.customer?.name || 'Anonim'}</p></div>
-                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Durum</p><span className="badge-emerald">{txData.status || 'Tamamlandı'}</span></div>
-                 </div>
+                <div className="grid grid-cols-2 gap-4 bg-muted/20 p-3 rounded-xl border border-border/40">
+                  <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(txData.created_at)}</p></div>
+                  <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">İşlemi Yapan</p><p className="font-medium">{txData.employee?.name || '—'}</p></div>
+                  <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">{selectedTx.type === 'PURCHASE' || selectedTx.type === 'SUPPLIER_RETURN' ? 'Tedarikçi' : 'Müşteri'}</p><p className="font-medium">{txData.supplier?.name || txData.customer?.name || 'Anonim'}</p></div>
+                  <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Durum</p><span className="badge-emerald">{txData.status || 'Tamamlandı'}</span></div>
+                </div>
 
-                 <div className="space-y-2">
-                    <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
-                    <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden max-h-[300px] overflow-y-auto">
-                      {txData.items?.map((item: any, i: number) => (
-                        <div key={i} className={cn("p-3 flex justify-between items-center", (item.bulk_product_id === Number(id)) ? "bg-primary/5" : "bg-background/50")}>
-                          <div>
-                            <p className="font-semibold">{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name || '—'}</p>
-                            {item.singleDevice?.imei && <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>}
-                          </div>
-                          <div className="text-right">
-                            <p className="font-bold">{<Money amount={item.unit_price || item.unit_cost} />}</p>
-                            <p className="text-[10px] text-muted-foreground">x{item.quantity}</p>
-                          </div>
+                <div className="space-y-2">
+                  <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
+                  <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden max-h-[300px] overflow-y-auto">
+                    {txData.items?.map((item: any, i: number) => (
+                      <div key={i} className={cn("p-3 flex justify-between items-center", (item.bulk_product_id === Number(id)) ? "bg-primary/5" : "bg-background/50")}>
+                        <div>
+                          <p className="font-semibold">{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name || '—'}</p>
+                          {item.singleDevice?.imei && <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>}
                         </div>
-                      ))}
-                    </div>
-                 </div>
+                        <div className="text-right">
+                          <p className="font-bold">{<Money amount={item.unit_price || item.unit_cost} />}</p>
+                          <p className="text-[10px] text-muted-foreground">x{item.quantity}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
 
-                 <div className="bg-primary/5 p-4 rounded-xl space-y-2 border border-primary/10">
-                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{<Money amount={txData.total_amount} />}</span></div>
-                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Ödenen</span><span className="font-bold text-emerald-600">{<Money amount={txData.paid_amount} />}</span></div>
-                    {Number(txData.total_amount) > Number(txData.paid_amount) && (
-                      <div className="flex justify-between items-center pt-2 border-t border-primary/10"><span className="text-muted-foreground font-bold italic">Kalan Borç</span><span className="font-black text-rose-600">{<Money amount={Number(txData.total_amount) - Number(txData.paid_amount)} />}</span></div>
-                    )}
-                 </div>
+                <div className="bg-primary/5 p-4 rounded-xl space-y-2 border border-primary/10">
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{<Money amount={txData.total_amount} />}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Ödenen</span><span className="font-bold text-emerald-600">{<Money amount={txData.paid_amount} />}</span></div>
+                  {Number(txData.total_amount) > Number(txData.paid_amount) && (
+                    <div className="flex justify-between items-center pt-2 border-t border-primary/10"><span className="text-muted-foreground font-bold italic">Kalan Borç</span><span className="font-black text-rose-600">{<Money amount={Number(txData.total_amount) - Number(txData.paid_amount)} />}</span></div>
+                  )}
+                </div>
               </div>
             ) : <p className="text-center py-10 text-muted-foreground">Veri yüklenemedi.</p>}
           </DialogContent>
@@ -409,7 +407,7 @@ function InfoItem({ icon, label, value }: { icon: any; label: string; value: Rea
 
 function TransactionItem({ tr, onDetail }: { tr: any, onDetail: () => void }) {
   const isEntry = tr.type === 'PURCHASE' || tr.type === 'RETURN';
-  
+
   const icons: Record<string, any> = {
     PURCHASE: <Package className="h-4 w-4 text-emerald-500" />,
     SALE: <ShoppingCart className="h-4 w-4 text-primary" />,

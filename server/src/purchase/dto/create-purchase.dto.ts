@@ -65,6 +65,6 @@ export class CreatePurchaseDto {
 
   // Yardımcı metod (validasyon için)
   private hasBulkProduct(): boolean {
-    return this.items?.some(item => !!item.bulk_product_id) ?? false;
+    return this.items?.some((item) => !!item.bulk_product_id) ?? false;
   }
 }

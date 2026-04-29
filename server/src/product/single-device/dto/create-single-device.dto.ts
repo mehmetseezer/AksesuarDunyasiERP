@@ -1,4 +1,11 @@
-import { IsString, IsOptional, IsNumber, Min, Max, IsEnum } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsNumber,
+  Min,
+  Max,
+  IsEnum,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { DeviceStatus, DeviceCondition } from '@prisma/client';
@@ -12,7 +19,6 @@ export class CreateSingleDeviceDto {
   @ApiProperty({ example: 'Samsung Galaxy S23 Ultra' })
   @IsString()
   name: string;
-
 
   @ApiPropertyOptional({ example: 95, minimum: 0, maximum: 100 })
   @IsOptional()

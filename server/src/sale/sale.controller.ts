@@ -29,7 +29,7 @@ import { CurrentUser } from '../auth/decorators/user.decorator';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('sales')
 export class SaleController {
-  constructor(private readonly saleService: SaleService) { }
+  constructor(private readonly saleService: SaleService) {}
 
   @Post()
   @ApiOperation({ summary: 'Yeni satış oluştur' })
@@ -47,10 +47,7 @@ export class SaleController {
   @ApiOperation({ summary: 'Tüm satışları listele (sayfalama)' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
-  findAll(
-    @CompanyId() companyId: number,
-    @Query() pagination: PaginationDto,
-  ) {
+  findAll(@CompanyId() companyId: number, @Query() pagination: PaginationDto) {
     return this.saleService.findAll(companyId, pagination);
   }
 

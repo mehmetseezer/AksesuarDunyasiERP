@@ -38,7 +38,7 @@ export class AuthService {
       user = await this.prisma.employee.findFirst({
         where: { email },
         include: { company: true },
-        orderBy: { last_login_at: 'desc' } // Birden fazla varsa en son gireni al
+        orderBy: { last_login_at: 'desc' }, // Birden fazla varsa en son gireni al
       });
     }
 
@@ -137,7 +137,9 @@ export class AuthService {
     });
 
     if (!tokenRecord || tokenRecord.expires_at < new Date()) {
-      throw new UnauthorizedException('Geçersiz veya süresi dolmuş refresh token');
+      throw new UnauthorizedException(
+        'Geçersiz veya süresi dolmuş refresh token',
+      );
     }
 
     const user = tokenRecord.employee;
@@ -183,7 +185,12 @@ export class AuthService {
     };
   }
 
-  async logout(refreshToken: string, response?: Response, employeeId?: number, companyId?: number) {
+  async logout(
+    refreshToken: string,
+    response?: Response,
+    employeeId?: number,
+    companyId?: number,
+  ) {
     // Önce token'ı bulalım ki employee_id'yi alabilelim (eğer parametre olarak gelmediyse)
     let employeeIdForLog = employeeId;
     let companyIdForLog = companyId;
@@ -191,7 +198,10 @@ export class AuthService {
     if (!employeeIdForLog && refreshToken) {
       const tokenRecord = await this.prisma.refreshToken.findUnique({
         where: { token: refreshToken },
-        select: { employee_id: true, employee: { select: { company_id: true } } },
+        select: {
+          employee_id: true,
+          employee: { select: { company_id: true } },
+        },
       });
       if (tokenRecord) {
         employeeIdForLog = tokenRecord.employee_id;
@@ -200,7 +210,9 @@ export class AuthService {
     }
 
     if (refreshToken) {
-      await this.prisma.refreshToken.deleteMany({ where: { token: refreshToken } });
+      await this.prisma.refreshToken.deleteMany({
+        where: { token: refreshToken },
+      });
     }
 
     // LOGOUT audit log
@@ -259,10 +271,14 @@ export class AuthService {
       });
 
       if (role !== Role.ADMIN) {
-        throw new BadRequestException('Yeni şirket oluştururken rol ADMIN olmalıdır');
+        throw new BadRequestException(
+          'Yeni şirket oluştururken rol ADMIN olmalıdır',
+        );
       }
     } else {
-      throw new BadRequestException('Şirket alt alan adı veya şirket adı belirtmelisiniz');
+      throw new BadRequestException(
+        'Şirket alt alan adı veya şirket adı belirtmelisiniz',
+      );
     }
 
     const existingUser = await this.prisma.employee.findFirst({

@@ -54,11 +54,13 @@ export class ExpenseController {
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
   @ApiQuery({ name: 'category', required: false, type: String })
-  findAll(
-    @CompanyId() companyId: number,
-    @Query() query: ExpenseQueryDto,
-  ) {
-    return this.expenseService.findAll(companyId, query, query.category, query.search);
+  findAll(@CompanyId() companyId: number, @Query() query: ExpenseQueryDto) {
+    return this.expenseService.findAll(
+      companyId,
+      query,
+      query.category,
+      query.search,
+    );
   }
 
   @Get(':id')

@@ -19,18 +19,23 @@ import { Role, EmployeeStatus, AuditAction, LedgerType } from '@prisma/client';
 export class EmployeeService {
   private readonly logger = new Logger(EmployeeService.name);
 
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   private async hashPassword(password: string): Promise<string> {
     return bcrypt.hash(password, 10);
   }
 
-
-
-  async create(companyId: number, dto: CreateEmployeeDto, creatorRole: Role, creatorId: number) {
+  async create(
+    companyId: number,
+    dto: CreateEmployeeDto,
+    creatorRole: Role,
+    creatorId: number,
+  ) {
     // Sadece ADMIN ve MANAGER personel oluşturabilir
     if (creatorRole !== Role.ADMIN && creatorRole !== Role.MANAGER) {
-      throw new ForbiddenException('Personel oluşturma yetkiniz bulunmamaktadır');
+      throw new ForbiddenException(
+        'Personel oluşturma yetkiniz bulunmamaktadır',
+      );
     }
 
     // Email benzersizliği kontrolü
@@ -69,7 +74,11 @@ export class EmployeeService {
           action: AuditAction.EMPLOYEE_CREATE,
           entity: 'Employee',
           entity_id: employee.id,
-          new_value: { name: employee.name, email: employee.email, role: employee.role },
+          new_value: {
+            name: employee.name,
+            email: employee.email,
+            role: employee.role,
+          },
         },
       });
     } catch (error) {
@@ -147,13 +156,13 @@ export class EmployeeService {
           take: 5,
           orderBy: { created_at: 'desc' },
           include: {
-            rule: { select: { name: true } }
-          }
+            rule: { select: { name: true } },
+          },
         },
         ledgers: {
           take: 50,
           orderBy: { created_at: 'desc' },
-        }
+        },
       },
     });
 
@@ -187,7 +196,12 @@ export class EmployeeService {
     }
 
     // Yetki kontrolleri
-    await this.checkUpdatePermissions(employee, currentEmployeeId, currentEmployeeRole, dto);
+    await this.checkUpdatePermissions(
+      employee,
+      currentEmployeeId,
+      currentEmployeeRole,
+      dto,
+    );
 
     // Email benzersizliği kontrolü
     if (dto.email && dto.email !== employee.email) {
@@ -200,7 +214,9 @@ export class EmployeeService {
         },
       });
       if (emailExists) {
-        throw new ConflictException('Bu e-posta adresi başka bir personele ait');
+        throw new ConflictException(
+          'Bu e-posta adresi başka bir personele ait',
+        );
       }
     }
 
@@ -230,7 +246,10 @@ export class EmployeeService {
     };
 
     // Eğer status INACTIVE yapılıyorsa, refresh token'ları temizle
-    if (dto.status === EmployeeStatus.INACTIVE && employee.status !== EmployeeStatus.INACTIVE) {
+    if (
+      dto.status === EmployeeStatus.INACTIVE &&
+      employee.status !== EmployeeStatus.INACTIVE
+    ) {
       await this.prisma.refreshToken.deleteMany({
         where: { employee_id: id },
       });
@@ -283,7 +302,10 @@ export class EmployeeService {
         throw new ForbiddenException('Kendi rolünüzü değiştiremezsiniz');
       }
       // Kendi status'ünü ACTIVE'den INACTIVE yapamaz (kilitlenme riski)
-      if (dto.status === EmployeeStatus.INACTIVE && targetEmployee.status === EmployeeStatus.ACTIVE) {
+      if (
+        dto.status === EmployeeStatus.INACTIVE &&
+        targetEmployee.status === EmployeeStatus.ACTIVE
+      ) {
         throw new ForbiddenException('Kendi hesabınızı pasifleştiremezsiniz');
       }
       return;
@@ -292,11 +314,18 @@ export class EmployeeService {
     // Başkasını güncelleme yetkileri
     if (currentRole !== Role.ADMIN) {
       // Sadece ADMIN başka personeli güncelleyebilir
-      throw new ForbiddenException('Başka bir personeli güncelleme yetkiniz bulunmamaktadır');
+      throw new ForbiddenException(
+        'Başka bir personeli güncelleme yetkiniz bulunmamaktadır',
+      );
     }
   }
 
-  async remove(companyId: number, id: number, currentEmployeeId: number, currentRole: Role) {
+  async remove(
+    companyId: number,
+    id: number,
+    currentEmployeeId: number,
+    currentRole: Role,
+  ) {
     const employee = await this.prisma.employee.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
@@ -365,7 +394,10 @@ export class EmployeeService {
       throw new NotFoundException('Personel bulunamadı');
     }
 
-    const isPasswordValid = await bcrypt.compare(oldPassword, employee.password_hash);
+    const isPasswordValid = await bcrypt.compare(
+      oldPassword,
+      employee.password_hash,
+    );
     if (!isPasswordValid) {
       throw new BadRequestException('Mevcut şifre yanlış');
     }
@@ -378,7 +410,11 @@ export class EmployeeService {
     });
   }
 
-  async getEmployeeActivities(companyId: number, employeeId: number, pagination: PaginationDto) {
+  async getEmployeeActivities(
+    companyId: number,
+    employeeId: number,
+    pagination: PaginationDto,
+  ) {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
@@ -411,7 +447,11 @@ export class EmployeeService {
     };
   }
 
-  async getEmployeeSales(companyId: number, employeeId: number, pagination: PaginationDto) {
+  async getEmployeeSales(
+    companyId: number,
+    employeeId: number,
+    pagination: PaginationDto,
+  ) {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
@@ -430,9 +470,9 @@ export class EmployeeService {
             include: {
               bulkProduct: { select: { brand: true, model: true } },
               singleDevice: { select: { name: true } },
-            }
-          }
-        }
+            },
+          },
+        },
       }),
       this.prisma.sale.count({
         where: {
@@ -461,7 +501,12 @@ export class EmployeeService {
     return Number(aggregate._sum.amount || 0);
   }
 
-  async giveAdvance(companyId: number, employeeId: number, currentEmployeeId: number, dto: { amount: number; description?: string }) {
+  async giveAdvance(
+    companyId: number,
+    employeeId: number,
+    currentEmployeeId: number,
+    dto: { amount: number; description?: string },
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const employee = await tx.employee.findFirst({
         where: { id: employeeId, company_id: companyId, deleted_at: null },
@@ -485,14 +530,16 @@ export class EmployeeService {
       // 2. Bakiyeleri güncelle (Cached)
       await tx.employee.update({
         where: { id: employeeId },
-        data: { 
+        data: {
           balance: { decrement: amount },
-          advance_balance: { increment: amount } 
+          advance_balance: { increment: amount },
         },
       });
 
       // 3. Kasa çıkışı
-      const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      const cashRegister = await tx.cashRegister.findUnique({
+        where: { company_id: companyId },
+      });
       if (!cashRegister) throw new BadRequestException('Kasa bulunamadı');
 
       await tx.cashRegister.update({
@@ -526,7 +573,12 @@ export class EmployeeService {
     });
   }
 
-  async makePayment(companyId: number, employeeId: number, currentEmployeeId: number, dto: any) {
+  async makePayment(
+    companyId: number,
+    employeeId: number,
+    currentEmployeeId: number,
+    dto: any,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const employee = await tx.employee.findFirst({
         where: { id: employeeId, company_id: companyId, deleted_at: null },
@@ -541,7 +593,10 @@ export class EmployeeService {
         data: {
           company_id: companyId,
           employee_id: employeeId,
-          type: dto.category === 'MAAŞ' ? LedgerType.SALARY_PAYMENT : LedgerType.EXPENSE,
+          type:
+            dto.category === 'MAAŞ'
+              ? LedgerType.SALARY_PAYMENT
+              : LedgerType.EXPENSE,
           amount: -amount,
           description: dto.description || `${dto.category} ödemesi`,
         },
@@ -549,12 +604,14 @@ export class EmployeeService {
 
       // 2. Bakiyeleri güncelle (Cached)
       const updateData: any = {
-        balance: { decrement: amount }
+        balance: { decrement: amount },
       };
 
       if (dto.category === 'KOMİSYON') {
         if (Number(employee.commission_balance || 0) < amount) {
-          throw new BadRequestException(`Yetersiz komisyon bakiyesi. Mevcut: ${employee.commission_balance} ₺`);
+          throw new BadRequestException(
+            `Yetersiz komisyon bakiyesi. Mevcut: ${employee.commission_balance} ₺`,
+          );
         }
         updateData.commission_balance = { decrement: amount };
       }
@@ -565,7 +622,9 @@ export class EmployeeService {
       });
 
       // 3. Kasa kontrolü ve güncelleme (Nakit çıkışı)
-      const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      const cashRegister = await tx.cashRegister.findUnique({
+        where: { company_id: companyId },
+      });
       if (!cashRegister) throw new BadRequestException('Kasa bulunamadı');
 
       await tx.cashRegister.update({
@@ -600,14 +659,19 @@ export class EmployeeService {
     });
   }
 
-  async accrueSalary(companyId: number, employeeId: number, currentEmployeeId: number) {
+  async accrueSalary(
+    companyId: number,
+    employeeId: number,
+    currentEmployeeId: number,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       const employee = await tx.employee.findFirst({
         where: { id: employeeId, company_id: companyId, deleted_at: null },
       });
 
       if (!employee) throw new NotFoundException('Personel bulunamadı');
-      if (Number(employee.salary) <= 0) throw new BadRequestException('Personel maaşı tanımlanmamış');
+      if (Number(employee.salary) <= 0)
+        throw new BadRequestException('Personel maaşı tanımlanmamış');
 
       const salaryAmount = Number(employee.salary);
 
@@ -640,11 +704,18 @@ export class EmployeeService {
         },
       });
 
-      return { message: 'Maaş başarıyla tahakkuk ettirildi', amount: salaryAmount };
+      return {
+        message: 'Maaş başarıyla tahakkuk ettirildi',
+        amount: salaryAmount,
+      };
     });
   }
 
-  async getEmployeePayments(companyId: number, employeeId: number, pagination: PaginationDto) {
+  async getEmployeePayments(
+    companyId: number,
+    employeeId: number,
+    pagination: PaginationDto,
+  ) {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
@@ -685,9 +756,12 @@ export class EmployeeService {
   @Cron(CronExpression.EVERY_1ST_DAY_OF_MONTH_AT_MIDNIGHT)
   async handleMonthlySalaryAccrual() {
     this.logger.log('Aylık otomatik maaş tahakkuku başlatıldı...');
-    
+
     const now = new Date();
-    const monthName = now.toLocaleString('tr-TR', { month: 'long', year: 'numeric' });
+    const monthName = now.toLocaleString('tr-TR', {
+      month: 'long',
+      year: 'numeric',
+    });
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
     // 1. Tüm aktif ve maaşı olan personelleri getir
@@ -702,20 +776,30 @@ export class EmployeeService {
     for (const employee of employees) {
       try {
         // İşe giriş tarihini belirle
-        let employmentDate = employee.employment_date ? new Date(employee.employment_date) : null;
-        
+        let employmentDate = employee.employment_date
+          ? new Date(employee.employment_date)
+          : null;
+
         // Eğer ayarlanmamışsa, kaydolduğu ayın 1'i olarak kabul et
         if (!employmentDate) {
           const createdAt = new Date(employee.created_at);
-          employmentDate = new Date(createdAt.getFullYear(), createdAt.getMonth(), 1);
-          this.logger.warn(`${employee.name} için işe giriş tarihi ayarlanmamış, ${employmentDate.toLocaleDateString()} (kayıt ayı başı) olarak kabul ediliyor.`);
+          employmentDate = new Date(
+            createdAt.getFullYear(),
+            createdAt.getMonth(),
+            1,
+          );
+          this.logger.warn(
+            `${employee.name} için işe giriş tarihi ayarlanmamış, ${employmentDate.toLocaleDateString()} (kayıt ayı başı) olarak kabul ediliyor.`,
+          );
         }
 
         const oneMonthAfter = new Date(employmentDate);
         oneMonthAfter.setMonth(oneMonthAfter.getMonth() + 1);
 
         if (now < oneMonthAfter) {
-          this.logger.log(`${employee.name} henüz 1 ayını doldurmadı (Giriş: ${employmentDate.toLocaleDateString()}), maaş tahakkuku atlanıyor.`);
+          this.logger.log(
+            `${employee.name} henüz 1 ayını doldurmadı (Giriş: ${employmentDate.toLocaleDateString()}), maaş tahakkuku atlanıyor.`,
+          );
           continue;
         }
 
@@ -730,7 +814,9 @@ export class EmployeeService {
           });
 
           if (existing) {
-            this.logger.warn(`${employee.name} için ${monthName} maaşı zaten tahakkuk ettirilmiş, atlanıyor.`);
+            this.logger.warn(
+              `${employee.name} için ${monthName} maaşı zaten tahakkuk ettirilmiş, atlanıyor.`,
+            );
             return;
           }
 
@@ -753,10 +839,14 @@ export class EmployeeService {
             data: { balance: { increment: salaryAmount } },
           });
 
-          this.logger.log(`${employee.name} için ${salaryAmount} ₺ maaş tahakkuk ettirildi.`);
+          this.logger.log(
+            `${employee.name} için ${salaryAmount} ₺ maaş tahakkuk ettirildi.`,
+          );
         });
       } catch (error) {
-        this.logger.error(`${employee.name} için maaş tahakkuku sırasında hata: ${error.message}`);
+        this.logger.error(
+          `${employee.name} için maaş tahakkuku sırasında hata: ${error.message}`,
+        );
       }
     }
 

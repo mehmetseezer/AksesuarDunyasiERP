@@ -37,7 +37,10 @@ export class ReturnController {
   @Roles(Role.ADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Satış iadesi oluştur (komisyon otomatik iptal)' })
   @ApiResponse({ status: 201, description: 'İade başarıyla oluşturuldu' })
-  @ApiResponse({ status: 400, description: 'Geçersiz iade miktarı veya satış kalemi' })
+  @ApiResponse({
+    status: 400,
+    description: 'Geçersiz iade miktarı veya satış kalemi',
+  })
   @ApiResponse({ status: 404, description: 'Satış bulunamadı' })
   create(
     @CompanyId() companyId: number,
@@ -51,10 +54,7 @@ export class ReturnController {
   @ApiOperation({ summary: 'Tüm iadeleri listele (sayfalama)' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
-  findAll(
-    @CompanyId() companyId: number,
-    @Query() pagination: PaginationDto,
-  ) {
+  findAll(@CompanyId() companyId: number, @Query() pagination: PaginationDto) {
     return this.returnService.findAll(companyId, pagination);
   }
 

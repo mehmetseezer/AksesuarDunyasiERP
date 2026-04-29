@@ -41,10 +41,7 @@ export class SingleDeviceController {
   @ApiOperation({ summary: 'Yeni tekil cihaz ekle (Admin/Manager)' })
   @ApiResponse({ status: 201, description: 'Ürün oluşturuldu' })
   @ApiResponse({ status: 409, description: 'IMEI zaten kayıtlı' })
-  create(
-    @CompanyId() companyId: number,
-    @Body() dto: CreateSingleDeviceDto,
-  ) {
+  create(@CompanyId() companyId: number, @Body() dto: CreateSingleDeviceDto) {
     return this.singleDeviceService.create(companyId, dto);
   }
 
@@ -58,7 +55,12 @@ export class SingleDeviceController {
     @Query() query: SingleDeviceQueryDto,
   ) {
     if (query.status) {
-      return this.singleDeviceService.findByStatus(companyId, query.status, query, query.search);
+      return this.singleDeviceService.findByStatus(
+        companyId,
+        query.status,
+        query,
+        query.search,
+      );
     }
     return this.singleDeviceService.findAll(companyId, query, query.search);
   }
@@ -96,10 +98,7 @@ export class SingleDeviceController {
   @Get('imei/:imei')
   @ApiOperation({ summary: 'IMEI ile tekil cihaz getir' })
   @ApiResponse({ status: 404, description: 'Ürün bulunamadı' })
-  findByImei(
-    @CompanyId() companyId: number,
-    @Param('imei') imei: string,
-  ) {
+  findByImei(@CompanyId() companyId: number, @Param('imei') imei: string) {
     return this.singleDeviceService.findByImei(companyId, imei);
   }
 

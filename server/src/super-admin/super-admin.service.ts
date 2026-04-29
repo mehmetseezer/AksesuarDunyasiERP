@@ -1,4 +1,8 @@
-import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -24,7 +28,10 @@ export class SuperAdminService {
       throw new UnauthorizedException('Geçersiz kimlik bilgileri');
     }
 
-    const isMatch = await bcrypt.compare(loginDto.password, admin.password_hash);
+    const isMatch = await bcrypt.compare(
+      loginDto.password,
+      admin.password_hash,
+    );
     if (!isMatch) {
       throw new UnauthorizedException('Geçersiz kimlik bilgileri');
     }
@@ -76,7 +83,11 @@ export class SuperAdminService {
         include: {
           package: true,
           _count: {
-            select: { employees: true, bulkProducts: true, singleDevices: true },
+            select: {
+              employees: true,
+              bulkProducts: true,
+              singleDevices: true,
+            },
           },
         },
         orderBy: { created_at: 'desc' },
@@ -102,14 +113,15 @@ export class SuperAdminService {
       .toString()
       .toLowerCase()
       .trim()
-      .replace(/\s+/g, '-')     // Space'leri - yap
+      .replace(/\s+/g, '-') // Space'leri - yap
       .replace(/[^\w\-]+/g, '') // Alfanümerik olmayanları kaldır
-      .replace(/\-\-+/g, '-');  // Çift -'leri tek yap
+      .replace(/\-\-+/g, '-'); // Çift -'leri tek yap
   }
 
   async createCompany(data: any) {
-    const subdomain = data.subdomain || this.slugify(data.name) || `comp-${Date.now()}`;
-    
+    const subdomain =
+      data.subdomain || this.slugify(data.name) || `comp-${Date.now()}`;
+
     // Check if subdomain exists
     const existing = await this.prisma.company.findUnique({
       where: { subdomain },
@@ -126,7 +138,9 @@ export class SuperAdminService {
         name: data.name,
         subdomain: data.subdomain,
         package_id: data.package_id || null,
-        subscription_ends_at: data.subscription_ends_at ? new Date(data.subscription_ends_at) : null,
+        subscription_ends_at: data.subscription_ends_at
+          ? new Date(data.subscription_ends_at)
+          : null,
         is_active: data.is_active ?? true,
       },
     });
@@ -137,13 +151,19 @@ export class SuperAdminService {
     if (!company) throw new BadRequestException('Şirket bulunamadı');
 
     // Subdomain'i manuel olarak veya isme göre güncelle
-    let newSubdomain = data.subdomain || (data.name ? this.slugify(data.name) : company.subdomain);
+    const newSubdomain =
+      data.subdomain ||
+      (data.name ? this.slugify(data.name) : company.subdomain);
 
     // Eğer subdomain değişmişse benzersizlik kontrolü yap
     if (newSubdomain !== company.subdomain) {
-      const existing = await this.prisma.company.findUnique({ where: { subdomain: newSubdomain } });
+      const existing = await this.prisma.company.findUnique({
+        where: { subdomain: newSubdomain },
+      });
       if (existing) {
-        throw new BadRequestException('Bu subdomain zaten başka bir şirket tarafından kullanılıyor');
+        throw new BadRequestException(
+          'Bu subdomain zaten başka bir şirket tarafından kullanılıyor',
+        );
       }
     }
 
@@ -153,7 +173,9 @@ export class SuperAdminService {
         name: data.name,
         subdomain: newSubdomain,
         package_id: data.package_id,
-        subscription_ends_at: data.subscription_ends_at ? new Date(data.subscription_ends_at) : null,
+        subscription_ends_at: data.subscription_ends_at
+          ? new Date(data.subscription_ends_at)
+          : null,
         is_active: data.is_active,
       },
     });
@@ -234,9 +256,11 @@ export class SuperAdminService {
   // ==============================
   async getDashboardStats() {
     const totalCompanies = await this.prisma.company.count();
-    const activeCompanies = await this.prisma.company.count({ where: { is_active: true } });
+    const activeCompanies = await this.prisma.company.count({
+      where: { is_active: true },
+    });
     const packagesCount = await this.prisma.package.count();
-    
+
     // Monthly recurring revenue
     const activeWithPackages = await this.prisma.company.findMany({
       where: { is_active: true, package_id: { not: null } },
@@ -249,24 +273,41 @@ export class SuperAdminService {
 
     // Package distribution for chart
     const packageStats = await this.prisma.package.findMany({
-      include: { _count: { select: { companies: true } } }
+      include: { _count: { select: { companies: true } } },
     });
 
-    const packageDistribution = packageStats.map(p => ({
+    const packageDistribution = packageStats.map((p) => ({
       name: p.name,
-      value: p._count.companies
+      value: p._count.companies,
     }));
 
     // Growth data (last 6 months) - Simplified grouping
     const companies = await this.prisma.company.findMany({
-      select: { created_at: true }
+      select: { created_at: true },
     });
 
-    const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
-    const growthData = months.map((month, index) => {
-      const count = companies.filter(c => new Date(c.created_at).getMonth() === index).length;
-      return { month, count };
-    }).slice(0, new Date().getMonth() + 1);
+    const months = [
+      'Oca',
+      'Şub',
+      'Mar',
+      'Nis',
+      'May',
+      'Haz',
+      'Tem',
+      'Ağu',
+      'Eyl',
+      'Eki',
+      'Kas',
+      'Ara',
+    ];
+    const growthData = months
+      .map((month, index) => {
+        const count = companies.filter(
+          (c) => new Date(c.created_at).getMonth() === index,
+        ).length;
+        return { month, count };
+      })
+      .slice(0, new Date().getMonth() + 1);
 
     return {
       totalCompanies,
@@ -274,7 +315,7 @@ export class SuperAdminService {
       totalPackages: packagesCount,
       mrr,
       packageDistribution,
-      growthData
+      growthData,
     };
   }
 }

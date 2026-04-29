@@ -103,17 +103,17 @@ function dateStr(d: string) {
   });
 }
 
-function renderProducts(items: any[] | undefined) {
+function renderProducts(items: (import('@/lib/types').SaleItem | import('@/lib/types').PurchaseItem | import('@/lib/types').ReturnItem | import('@/lib/types').SupplierReturnItem)[] | undefined) {
   if (!items || items.length === 0) return <span className="text-muted-foreground">—</span>;
 
   const first = items[0];
-  const name = first.bulkProduct
+  const name = 'bulkProduct' in first && first.bulkProduct
     ? `${first.bulkProduct.brand} ${first.bulkProduct.model}`
-    : first.singleDevice?.name || '—';
+    : 'singleDevice' in first && first.singleDevice?.name ? first.singleDevice.name : '—';
 
-  const href = first.bulkProduct
+  const href = 'bulkProduct' in first && first.bulkProduct
     ? `/devices?search=${first.bulkProduct.barcode}`
-    : (first.singleDevice && first.singleDevice.id)
+    : ('singleDevice' in first && first.singleDevice && first.singleDevice.id)
       ? `/devices/${first.singleDevice.id}`
       : null;
 
@@ -146,14 +146,14 @@ export default function TransactionsPage() {
     const fetchOptions = async () => {
       try {
         const [empRes, custRes, supRes] = await Promise.all([
-          api.get('/employees'),
-          api.get('/customers?limit=1000'),
-          api.get('/suppliers?limit=1000'),
+          api.get<{ data: { id: number; name: string }[] }>('/employees'),
+          api.get<{ data: { id: number; name: string }[] }>('/customers?limit=1000'),
+          api.get<{ data: { id: number; name: string }[] }>('/suppliers?limit=1000'),
         ]);
         setEmployees(empRes.data.data || []);
         setCustomers(custRes.data.data || []);
         setSuppliers(supRes.data.data || []);
-      } catch (e) {
+      } catch (e: unknown) {
         console.error('Filtre seçenekleri yüklenemedi:', e);
       }
     };
@@ -201,8 +201,8 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
   const [selected, setSelected] = useState<Sale | null>(null);
   const [returnSale, setReturnSale] = useState<Sale | null>(null);
   const { isAdmin, isManager } = useRole();
-  const [filters, setFilters] = useState<any>({});
-  
+  const [filters, setFilters] = useState<Record<string, string | number | undefined>>({});
+
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Sale>('/sales', filters, { initialLimit: 15 });
 
   const activeFilterCount = Object.values(filters).filter(v => v !== undefined && v !== '' && v !== 'all').length;
@@ -295,27 +295,27 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
   return (
     <div className="flex flex-col gap-4 mt-4">
       <FilterBar
-        search={filters.search}
-        onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
+        search={filters.search as string}
+        onSearch={(v) => setFilters((p) => ({ ...p, search: v }))}
         searchPlaceholder="Müşteri veya personel ara..."
-        imei={filters.imei}
-        onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
+        imei={filters.imei as string}
+        onImei={(v) => setFilters((p) => ({ ...p, imei: v }))}
         selectLabel="Personel"
-        selectValue={filters.employeeId}
-        onSelect={(v) => setFilters((p: any) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
+        selectValue={filters.employeeId !== undefined ? String(filters.employeeId) : undefined}
+        onSelect={(v) => setFilters((p) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
         selectOptions={employees}
         select2Label="Müşteri"
-        select2Value={filters.customerId}
-        onSelect2={(v) => setFilters((p: any) => ({ ...p, customerId: v === 'all' ? undefined : v }))}
+        select2Value={filters.customerId !== undefined ? String(filters.customerId) : undefined}
+        onSelect2={(v) => setFilters((p) => ({ ...p, customerId: v === 'all' ? undefined : v }))}
         select2Options={customers}
-        startDate={filters.startDate}
-        onStartDate={(v) => setFilters((p: any) => ({ ...p, startDate: v }))}
-        endDate={filters.endDate}
-        onEndDate={(v) => setFilters((p: any) => ({ ...p, endDate: v }))}
-        minAmount={filters.minAmount}
-        onMinAmount={(v) => setFilters((p: any) => ({ ...p, minAmount: v }))}
-        maxAmount={filters.maxAmount}
-        onMaxAmount={(v) => setFilters((p: any) => ({ ...p, maxAmount: v }))}
+        startDate={filters.startDate as string}
+        onStartDate={(v) => setFilters((p) => ({ ...p, startDate: v }))}
+        endDate={filters.endDate as string}
+        onEndDate={(v) => setFilters((p) => ({ ...p, endDate: v }))}
+        minAmount={filters.minAmount as string}
+        onMinAmount={(v) => setFilters((p) => ({ ...p, minAmount: v }))}
+        maxAmount={filters.maxAmount as string}
+        onMaxAmount={(v) => setFilters((p) => ({ ...p, maxAmount: v }))}
         activeFilterCount={activeFilterCount}
         onReset={() => setFilters({})}
         actionButton={(isAdmin || isManager) && (
@@ -369,7 +369,7 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
 function PurchasesTab({ employees, customers, suppliers }: { employees: FilterBarOption[]; customers: FilterBarOption[]; suppliers: FilterBarOption[] }) {
   const [selected, setSelected] = useState<Purchase | null>(null);
   const [returnPurchase, setReturnPurchase] = useState<Purchase | null>(null);
-  const [filters, setFilters] = useState<any>({});
+  const [filters, setFilters] = useState<Record<string, string | number | undefined>>({});
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Purchase>('/purchases', filters, { initialLimit: 15 });
 
   const activeFilterCount = Object.values(filters).filter(v => v !== undefined && v !== '' && v !== 'all').length;
@@ -468,27 +468,27 @@ function PurchasesTab({ employees, customers, suppliers }: { employees: FilterBa
   return (
     <div className="flex flex-col gap-4 mt-4">
       <FilterBar
-        search={filters.search}
-        onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
+        search={filters.search as string}
+        onSearch={(v) => setFilters((p) => ({ ...p, search: v }))}
         searchPlaceholder="Tedarikçi, müşteri veya personel ara..."
-        imei={filters.imei}
-        onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
+        imei={filters.imei as string}
+        onImei={(v) => setFilters((p) => ({ ...p, imei: v }))}
         selectLabel="Tedarikçi"
-        selectValue={filters.supplierId}
-        onSelect={(v) => setFilters((p: any) => ({ ...p, supplierId: v === 'all' ? undefined : v }))}
+        selectValue={filters.supplierId !== undefined ? String(filters.supplierId) : undefined}
+        onSelect={(v) => setFilters((p) => ({ ...p, supplierId: v === 'all' ? undefined : v }))}
         selectOptions={suppliers}
         select2Label="Personel"
-        select2Value={filters.employeeId}
-        onSelect2={(v) => setFilters((p: any) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
+        select2Value={filters.employeeId !== undefined ? String(filters.employeeId) : undefined}
+        onSelect2={(v) => setFilters((p) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
         select2Options={employees}
-        startDate={filters.startDate}
-        onStartDate={(v) => setFilters((p: any) => ({ ...p, startDate: v }))}
-        endDate={filters.endDate}
-        onEndDate={(v) => setFilters((p: any) => ({ ...p, endDate: v }))}
-        minAmount={filters.minAmount}
-        onMinAmount={(v) => setFilters((p: any) => ({ ...p, minAmount: v }))}
-        maxAmount={filters.maxAmount}
-        onMaxAmount={(v) => setFilters((p: any) => ({ ...p, maxAmount: v }))}
+        startDate={filters.startDate as string}
+        onStartDate={(v) => setFilters((p) => ({ ...p, startDate: v }))}
+        endDate={filters.endDate as string}
+        onEndDate={(v) => setFilters((p) => ({ ...p, endDate: v }))}
+        minAmount={filters.minAmount as string}
+        onMinAmount={(v) => setFilters((p) => ({ ...p, minAmount: v }))}
+        maxAmount={filters.maxAmount as string}
+        onMaxAmount={(v) => setFilters((p) => ({ ...p, maxAmount: v }))}
         activeFilterCount={activeFilterCount}
         onReset={() => setFilters({})}
       />
@@ -534,7 +534,7 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
   const canCreate = isAdmin || isManager;
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selected, setSelected] = useState<Return | null>(null);
-  const [filters, setFilters] = useState<any>({});
+  const [filters, setFilters] = useState<Record<string, string | number | undefined>>({});
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Return>('/returns', filters, { initialLimit: 15 });
 
   const activeFilterCount = Object.values(filters).filter(v => v !== undefined && v !== '' && v !== 'all').length;
@@ -617,8 +617,9 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
                     await api.patch(`/returns/${row.id}/cancel`);
                     toast.success('İade başarıyla iptal edildi');
                     refetch();
-                  } catch (e: any) {
-                    toast.error(e?.response?.data?.message || 'İptal başarısız');
+                  } catch (e: unknown) {
+                    const errorMsg = e as { response?: { data?: { message?: string } } };
+                    toast.error(errorMsg?.response?.data?.message || 'İptal başarısız');
                   }
                 }
               }}
@@ -635,27 +636,27 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
   return (
     <div className="flex flex-col gap-4 mt-4">
       <FilterBar
-        search={filters.search}
-        onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
+        search={filters.search as string}
+        onSearch={(v) => setFilters((p) => ({ ...p, search: v }))}
         searchPlaceholder="Müşteri veya personel ara..."
-        imei={filters.imei}
-        onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
+        imei={filters.imei as string}
+        onImei={(v) => setFilters((p) => ({ ...p, imei: v }))}
         selectLabel="Müşteri"
-        selectValue={filters.customerId}
-        onSelect={(v) => setFilters((p: any) => ({ ...p, customerId: v === 'all' ? undefined : v }))}
+        selectValue={filters.customerId !== undefined ? String(filters.customerId) : undefined}
+        onSelect={(v) => setFilters((p) => ({ ...p, customerId: v === 'all' ? undefined : v }))}
         selectOptions={customers}
         select2Label="Personel"
-        select2Value={filters.employeeId}
-        onSelect2={(v) => setFilters((p: any) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
+        select2Value={filters.employeeId !== undefined ? String(filters.employeeId) : undefined}
+        onSelect2={(v) => setFilters((p) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
         select2Options={employees}
-        startDate={filters.startDate}
-        onStartDate={(v) => setFilters((p: any) => ({ ...p, startDate: v }))}
-        endDate={filters.endDate}
-        onEndDate={(v) => setFilters((p: any) => ({ ...p, endDate: v }))}
-        minAmount={filters.minAmount}
-        onMinAmount={(v) => setFilters((p: any) => ({ ...p, minAmount: v }))}
-        maxAmount={filters.maxAmount}
-        onMaxAmount={(v) => setFilters((p: any) => ({ ...p, maxAmount: v }))}
+        startDate={filters.startDate as string}
+        onStartDate={(v) => setFilters((p) => ({ ...p, startDate: v }))}
+        endDate={filters.endDate as string}
+        onEndDate={(v) => setFilters((p) => ({ ...p, endDate: v }))}
+        minAmount={filters.minAmount as string}
+        onMinAmount={(v) => setFilters((p) => ({ ...p, minAmount: v }))}
+        maxAmount={filters.maxAmount as string}
+        onMaxAmount={(v) => setFilters((p) => ({ ...p, maxAmount: v }))}
         activeFilterCount={activeFilterCount}
         onReset={() => setFilters({})}
         actionButton={canCreate && (
@@ -699,7 +700,7 @@ function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; cu
 function TradesTab({ employees, customers }: { employees: FilterBarOption[]; customers: FilterBarOption[] }) {
   const { isAdmin, isManager } = useRole();
   const [selected, setSelected] = useState<Trade | null>(null);
-  const [filters, setFilters] = useState<any>({});
+  const [filters, setFilters] = useState<Record<string, string | number | undefined>>({});
   const { data, meta, page, isLoading, goToPage, limit, changeLimit, refetch } = usePagination<Trade>('/trades', filters, { initialLimit: 15 });
 
   const activeFilterCount = Object.values(filters).filter(v => v !== undefined && v !== '' && v !== 'all').length;
@@ -791,8 +792,9 @@ function TradesTab({ employees, customers }: { employees: FilterBarOption[]; cus
                     await api.patch(`/trades/${row.id}/cancel`);
                     toast.success('Takas işlemi başarıyla iptal edildi');
                     refetch();
-                  } catch (e: any) {
-                    toast.error(e?.response?.data?.message || 'İptal başarısız');
+                  } catch (e: unknown) {
+                    const errorMsg = e as { response?: { data?: { message?: string } } };
+                    toast.error(errorMsg?.response?.data?.message || 'İptal başarısız');
                   }
                 }
               }}
@@ -1407,7 +1409,7 @@ function SupplierReturnsTab({ employees, suppliers }: { employees: FilterBarOpti
   const { isAdmin, isManager } = useRole();
   const [selected, setSelected] = useState<SupplierReturn | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [filters, setFilters] = useState<any>({});
+  const [filters, setFilters] = useState<Record<string, string | number | undefined>>({});
   const { data, meta, page, isLoading, goToPage, limit, changeLimit, refetch } = usePagination<SupplierReturn>('/supplier-return', filters, { initialLimit: 15 });
 
   const activeFilterCount = Object.values(filters).filter(v => v !== undefined && v !== '' && v !== 'all').length;
@@ -1501,27 +1503,27 @@ function SupplierReturnsTab({ employees, suppliers }: { employees: FilterBarOpti
   return (
     <div className="flex flex-col gap-4 mt-4">
       <FilterBar
-        search={filters.search}
-        onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
+        search={filters.search as string}
+        onSearch={(v) => setFilters((p) => ({ ...p, search: v }))}
         searchPlaceholder="Tedarikçi adı ara..."
-        imei={filters.imei}
-        onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
+        imei={filters.imei as string}
+        onImei={(v) => setFilters((p) => ({ ...p, imei: v }))}
         selectLabel="Tedarikçi"
-        selectValue={filters.supplierId}
-        onSelect={(v) => setFilters((p: any) => ({ ...p, supplierId: v === 'all' ? undefined : v }))}
+        selectValue={filters.supplierId !== undefined ? String(filters.supplierId) : undefined}
+        onSelect={(v) => setFilters((p) => ({ ...p, supplierId: v === 'all' ? undefined : v }))}
         selectOptions={suppliers}
         select2Label="Personel"
-        select2Value={filters.employeeId}
-        onSelect2={(v) => setFilters((p: any) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
+        select2Value={filters.employeeId !== undefined ? String(filters.employeeId) : undefined}
+        onSelect2={(v) => setFilters((p) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
         select2Options={employees}
-        startDate={filters.startDate}
-        onStartDate={(v) => setFilters((p: any) => ({ ...p, startDate: v }))}
-        endDate={filters.endDate}
-        onEndDate={(v) => setFilters((p: any) => ({ ...p, endDate: v }))}
-        minAmount={filters.minAmount}
-        onMinAmount={(v) => setFilters((p: any) => ({ ...p, minAmount: v }))}
-        maxAmount={filters.maxAmount}
-        onMaxAmount={(v) => setFilters((p: any) => ({ ...p, maxAmount: v }))}
+        startDate={filters.startDate as string}
+        onStartDate={(v) => setFilters((p) => ({ ...p, startDate: v }))}
+        endDate={filters.endDate as string}
+        onEndDate={(v) => setFilters((p) => ({ ...p, endDate: v }))}
+        minAmount={filters.minAmount as string}
+        onMinAmount={(v) => setFilters((p) => ({ ...p, minAmount: v }))}
+        maxAmount={filters.maxAmount as string}
+        onMaxAmount={(v) => setFilters((p) => ({ ...p, maxAmount: v }))}
         activeFilterCount={activeFilterCount}
         onReset={() => setFilters({})}
         actionButton={(isAdmin || isManager) && (
@@ -1742,7 +1744,7 @@ function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => voi
                   </div>
                 ))}
                 {(!trade.purchase?.items || trade.purchase.items.length === 0) && (
-                    <div className="p-4 text-center text-xs text-muted-foreground italic">Cihaz bilgisi girilmemiş</div>
+                  <div className="p-4 text-center text-xs text-muted-foreground italic">Cihaz bilgisi girilmemiş</div>
                 )}
               </div>
               <div className="flex justify-between items-center px-3">
@@ -1753,33 +1755,33 @@ function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => voi
           </div>
 
           <div className="bg-muted/40 rounded-2xl p-5 border border-border/60 space-y-4 shadow-sm">
-             <div className="flex justify-between items-center">
-                <span className="text-muted-foreground text-sm font-medium">Net Fark</span>
-                <div className="text-right">
-                   <p className={cn("text-2xl font-black", Number(trade.remaining_amount) >= 0 ? "text-emerald-600" : "text-rose-600")}>
-                      <Money amount={Math.abs(Number(trade.remaining_amount))} specificRate={trade.usd_rate} />
-                   </p>
-                   <p className="text-[10px] text-muted-foreground uppercase font-bold">
-                      {Number(trade.remaining_amount) >= 0 ? 'Müşteriden Alınacak' : 'Müşteriye Ödenecek'}
-                   </p>
-                </div>
-             </div>
-             
-             <div className="h-px bg-border/40" />
-             
-             <div className="flex justify-between items-center">
-                <span className="text-muted-foreground text-sm font-medium">Ödenen / Tahsil Edilen</span>
-                <span className="text-xl font-bold text-foreground"><Money amount={trade.paid_amount} specificRate={trade.usd_rate} /></span>
-             </div>
+            <div className="flex justify-between items-center">
+              <span className="text-muted-foreground text-sm font-medium">Net Fark</span>
+              <div className="text-right">
+                <p className={cn("text-2xl font-black", Number(trade.remaining_amount) >= 0 ? "text-emerald-600" : "text-rose-600")}>
+                  <Money amount={Math.abs(Number(trade.remaining_amount))} specificRate={trade.usd_rate} />
+                </p>
+                <p className="text-[10px] text-muted-foreground uppercase font-bold">
+                  {Number(trade.remaining_amount) >= 0 ? 'Müşteriden Alınacak' : 'Müşteriye Ödenecek'}
+                </p>
+              </div>
+            </div>
 
-             {Number(trade.remaining_amount) !== Number(trade.paid_amount) && (
-                <div className="flex justify-between items-center pt-1">
-                   <span className="text-muted-foreground text-xs font-medium">Kalan Bakiye (Cariye İşlenen)</span>
-                   <span className="text-sm font-bold text-muted-foreground">
-                      <Money amount={Math.abs(Number(trade.remaining_amount) - Number(trade.paid_amount))} specificRate={trade.usd_rate} />
-                   </span>
-                </div>
-             )}
+            <div className="h-px bg-border/40" />
+
+            <div className="flex justify-between items-center">
+              <span className="text-muted-foreground text-sm font-medium">Ödenen / Tahsil Edilen</span>
+              <span className="text-xl font-bold text-foreground"><Money amount={trade.paid_amount} specificRate={trade.usd_rate} /></span>
+            </div>
+
+            {Number(trade.remaining_amount) !== Number(trade.paid_amount) && (
+              <div className="flex justify-between items-center pt-1">
+                <span className="text-muted-foreground text-xs font-medium">Kalan Bakiye (Cariye İşlenen)</span>
+                <span className="text-sm font-bold text-muted-foreground">
+                  <Money amount={Math.abs(Number(trade.remaining_amount) - Number(trade.paid_amount))} specificRate={trade.usd_rate} />
+                </span>
+              </div>
+            )}
           </div>
 
 
@@ -1792,4 +1794,4 @@ function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => voi
     </Dialog>
   );
 }
-
+

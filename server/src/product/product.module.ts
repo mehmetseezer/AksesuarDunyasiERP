@@ -6,6 +6,6 @@ import { SingleDeviceService } from './single-device/single-device.service';
 
 @Module({
   controllers: [BulkProductController, SingleDeviceController],
-  providers: [BulkProductService, SingleDeviceService]
+  providers: [BulkProductService, SingleDeviceService],
 })
 export class ProductModule {}

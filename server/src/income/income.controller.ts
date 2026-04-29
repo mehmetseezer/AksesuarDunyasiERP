@@ -27,16 +27,22 @@ export class IncomeController {
   @Post()
   @Roles(Role.ADMIN, Role.MANAGER)
   create(@Request() req, @Body() createIncomeDto: CreateIncomeDto) {
-    return this.incomeService.create(req.user.companyId, req.user.id, createIncomeDto);
+    return this.incomeService.create(
+      req.user.companyId,
+      req.user.id,
+      createIncomeDto,
+    );
   }
 
   @Get()
   @Roles(Role.ADMIN, Role.MANAGER)
-  findAll(
-    @Request() req,
-    @Query() query: IncomeQueryDto,
-  ) {
-    return this.incomeService.findAll(req.user.companyId, query, query.category, query.search);
+  findAll(@Request() req, @Query() query: IncomeQueryDto) {
+    return this.incomeService.findAll(
+      req.user.companyId,
+      query,
+      query.category,
+      query.search,
+    );
   }
 
   @Get(':id')

@@ -1,4 +1,15 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Query, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  Query,
+  ParseIntPipe,
+} from '@nestjs/common';
 import { CommissionService } from './commission.service';
 import { CreateCommissionRuleDto } from './dto/create-commission-rule.dto';
 import { UpdateCommissionRuleDto } from './dto/update-commission-rule.dto';
@@ -8,7 +19,13 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CompanyId } from '../auth/decorators/company.decorator';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { Role } from '@prisma/client';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+} from '@nestjs/swagger';
 
 @ApiTags('commissions')
 @ApiBearerAuth('JWT-auth')
@@ -20,7 +37,10 @@ export class CommissionController {
   @Post('rules')
   @Roles(Role.ADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Yeni komisyon kuralı oluştur' })
-  createRule(@CompanyId() companyId: number, @Body() createDto: CreateCommissionRuleDto) {
+  createRule(
+    @CompanyId() companyId: number,
+    @Body() createDto: CreateCommissionRuleDto,
+  ) {
     return this.commissionService.createRule(companyId, createDto);
   }
 
@@ -29,14 +49,20 @@ export class CommissionController {
   @ApiOperation({ summary: 'Tüm komisyon kurallarını listele' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
-  findAllRules(@CompanyId() companyId: number, @Query() pagination: PaginationDto) {
+  findAllRules(
+    @CompanyId() companyId: number,
+    @Query() pagination: PaginationDto,
+  ) {
     return this.commissionService.findAllRules(companyId, pagination);
   }
 
   @Get('rules/:id')
   @Roles(Role.ADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'ID ile komisyon kuralı getir' })
-  findOneRule(@CompanyId() companyId: number, @Param('id', ParseIntPipe) id: number) {
+  findOneRule(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
     return this.commissionService.findOneRule(companyId, id);
   }
 
@@ -54,7 +80,10 @@ export class CommissionController {
   @Delete('rules/:id')
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Komisyon kuralını sil' })
-  removeRule(@CompanyId() companyId: number, @Param('id', ParseIntPipe) id: number) {
+  removeRule(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
     return this.commissionService.removeRule(companyId, id);
   }
 
@@ -68,6 +97,10 @@ export class CommissionController {
     @Param('employeeId', ParseIntPipe) employeeId: number,
     @Query() pagination: PaginationDto,
   ) {
-    return this.commissionService.getEmployeeCommissions(companyId, employeeId, pagination);
+    return this.commissionService.getEmployeeCommissions(
+      companyId,
+      employeeId,
+      pagination,
+    );
   }
 }

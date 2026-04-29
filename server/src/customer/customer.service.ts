@@ -13,7 +13,7 @@ import { PaginatedResult } from '../common/interfaces/pagination.interface';
 
 @Injectable()
 export class CustomerService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async create(companyId: number, dto: CreateCustomerDto) {
     const existing = await this.prisma.customer.findFirst({
@@ -25,7 +25,9 @@ export class CustomerService {
     });
 
     if (existing) {
-      throw new ConflictException('Bu telefon numarası ile kayıtlı müşteri zaten mevcut');
+      throw new ConflictException(
+        'Bu telefon numarası ile kayıtlı müşteri zaten mevcut',
+      );
     }
 
     return this.prisma.customer.create({
@@ -182,7 +184,7 @@ export class CustomerService {
         ledgers: {
           take: 50,
           orderBy: { created_at: 'desc' },
-        }
+        },
       },
     });
 
@@ -217,7 +219,9 @@ export class CustomerService {
         },
       });
       if (phoneExists) {
-        throw new ConflictException('Bu telefon numarası başka bir müşteriye ait');
+        throw new ConflictException(
+          'Bu telefon numarası başka bir müşteriye ait',
+        );
       }
     }
 
@@ -250,14 +254,28 @@ export class CustomerService {
     });
   }
 
-  async payCustomer(companyId: number, id: number, amount: number, employeeId: number, description?: string) {
-    if (amount <= 0) throw new BadRequestException('Tutar 0 dan büyük olmalıdır');
-    const customer = await this.prisma.customer.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+  async payCustomer(
+    companyId: number,
+    id: number,
+    amount: number,
+    employeeId: number,
+    description?: string,
+  ) {
+    if (amount <= 0)
+      throw new BadRequestException('Tutar 0 dan büyük olmalıdır');
+    const customer = await this.prisma.customer.findFirst({
+      where: { id, company_id: companyId, deleted_at: null },
+    });
     if (!customer) throw new NotFoundException('Müşteri bulunamadı');
 
     return this.prisma.$transaction(async (tx) => {
-      let register = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
-      if (!register) register = await tx.cashRegister.create({ data: { company_id: companyId, balance: 0 } });
+      let register = await tx.cashRegister.findUnique({
+        where: { company_id: companyId },
+      });
+      if (!register)
+        register = await tx.cashRegister.create({
+          data: { company_id: companyId, balance: 0 },
+        });
 
       // 1. Ledger kaydı oluştur (Negatif - Bakiye düştü, müşteri bize olan borcunu ödedi veya biz ona ödedik)
       // Customer Ledger'da Ödeme Yapmak (payCustomer) -> Bizim ona borcumuz vardı, ödedik -> Bakiyesi artar (borcu azalır/alacağı azalır)
@@ -288,7 +306,8 @@ export class CustomerService {
           cash_register_id: register.id,
           type: 'PURCHASE_PAYMENT',
           amount: amount,
-          description: description || `${customer.name} - Müşteriye Borç Ödemesi`,
+          description:
+            description || `${customer.name} - Müşteriye Borç Ödemesi`,
           reference_id: customer.id,
         },
       });
@@ -300,7 +319,8 @@ export class CustomerService {
           title: `Müşteri Ödemesi: ${customer.name}`,
           amount: amount,
           category: 'ALIM',
-          description: description || `${customer.name} kişisine yapılan borç ödemesi`,
+          description:
+            description || `${customer.name} kişisine yapılan borç ödemesi`,
         },
       });
 
@@ -308,14 +328,28 @@ export class CustomerService {
     });
   }
 
-  async receivePayment(companyId: number, id: number, amount: number, employeeId: number, description?: string) {
-    if (amount <= 0) throw new BadRequestException('Tutar 0 dan büyük olmalıdır');
-    const customer = await this.prisma.customer.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
+  async receivePayment(
+    companyId: number,
+    id: number,
+    amount: number,
+    employeeId: number,
+    description?: string,
+  ) {
+    if (amount <= 0)
+      throw new BadRequestException('Tutar 0 dan büyük olmalıdır');
+    const customer = await this.prisma.customer.findFirst({
+      where: { id, company_id: companyId, deleted_at: null },
+    });
     if (!customer) throw new NotFoundException('Müşteri bulunamadı');
 
     return this.prisma.$transaction(async (tx) => {
-      let register = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
-      if (!register) register = await tx.cashRegister.create({ data: { company_id: companyId, balance: 0 } });
+      let register = await tx.cashRegister.findUnique({
+        where: { company_id: companyId },
+      });
+      if (!register)
+        register = await tx.cashRegister.create({
+          data: { company_id: companyId, balance: 0 },
+        });
 
       // 1. Ledger kaydı oluştur (Negatif - Tahsilat yapıldı, müşterinin borcu azaldı)
       await tx.customerLedger.create({
@@ -356,7 +390,8 @@ export class CustomerService {
           title: `Müşteri Tahsilatı: ${customer.name}`,
           amount: amount,
           category: 'ALACAK TAHSİLATI',
-          description: description || `${customer.name} kişisinden yapılan tahsilat`,
+          description:
+            description || `${customer.name} kişisinden yapılan tahsilat`,
         },
       });
 
@@ -384,13 +419,22 @@ export class CustomerService {
           employee: { select: { name: true } },
         },
       }),
-      this.prisma.sale.count({ where: { company_id: companyId, customer_id: id } }),
+      this.prisma.sale.count({
+        where: { company_id: companyId, customer_id: id },
+      }),
     ]);
 
-    return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 
-  async findPurchases(companyId: number, id: number, pagination: PaginationDto) {
+  async findPurchases(
+    companyId: number,
+    id: number,
+    pagination: PaginationDto,
+  ) {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
@@ -410,10 +454,15 @@ export class CustomerService {
           employee: { select: { name: true } },
         },
       }),
-      this.prisma.purchase.count({ where: { company_id: companyId, customer_id: id } }),
+      this.prisma.purchase.count({
+        where: { company_id: companyId, customer_id: id },
+      }),
     ]);
 
-    return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   async findTrades(companyId: number, id: number, pagination: PaginationDto) {
@@ -450,10 +499,15 @@ export class CustomerService {
           employee: { select: { name: true } },
         },
       }),
-      this.prisma.trade.count({ where: { company_id: companyId, customer_id: id } }),
+      this.prisma.trade.count({
+        where: { company_id: companyId, customer_id: id },
+      }),
     ]);
 
-    return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   async findReturns(companyId: number, id: number, pagination: PaginationDto) {
@@ -476,10 +530,15 @@ export class CustomerService {
           employee: { select: { name: true } },
         },
       }),
-      this.prisma.return.count({ where: { company_id: companyId, customer_id: id } }),
+      this.prisma.return.count({
+        where: { company_id: companyId, customer_id: id },
+      }),
     ]);
 
-    return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   async findPayments(companyId: number, id: number, pagination: PaginationDto) {
@@ -491,7 +550,14 @@ export class CustomerService {
         where: {
           company_id: companyId,
           reference_id: id,
-          type: { in: ['CUSTOMER_PAYMENT', 'PURCHASE_PAYMENT', 'REFUND_OUT', 'SALE_INCOME'] },
+          type: {
+            in: [
+              'CUSTOMER_PAYMENT',
+              'PURCHASE_PAYMENT',
+              'REFUND_OUT',
+              'SALE_INCOME',
+            ],
+          },
         },
         orderBy: { created_at: 'desc' },
         skip,
@@ -501,11 +567,21 @@ export class CustomerService {
         where: {
           company_id: companyId,
           reference_id: id,
-          type: { in: ['CUSTOMER_PAYMENT', 'PURCHASE_PAYMENT', 'REFUND_OUT', 'SALE_INCOME'] },
+          type: {
+            in: [
+              'CUSTOMER_PAYMENT',
+              'PURCHASE_PAYMENT',
+              'REFUND_OUT',
+              'SALE_INCOME',
+            ],
+          },
         },
       }),
     ]);
 
-    return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 }

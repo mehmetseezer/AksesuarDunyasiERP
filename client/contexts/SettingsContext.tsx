@@ -31,8 +31,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Sync USD rate when user profile loads/changes
-    if (user && (user as any).usd_rate !== undefined) {
-      setUsdRate(Number((user as any).usd_rate));
+    const usdRateValue = (user as { usd_rate?: string | number })?.usd_rate;
+    if (user && usdRateValue !== undefined) {
+      setUsdRate(Number(usdRateValue));
     }
   }, [user]);
 

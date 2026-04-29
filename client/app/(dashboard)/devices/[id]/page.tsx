@@ -19,7 +19,6 @@ import {
   Package,
   Trash2,
   Edit2,
-  Barcode,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -224,10 +223,10 @@ export default function DeviceDetailPage() {
                 <InfoItem icon={<Calendar className="h-4 w-4" />} label="Eklenme Tarihi" value={device.created_at ? dateStr(device.created_at) : '—'} />
                 <InfoItem icon={<BatteryMedium className="h-4 w-4" />} label="Batarya Sağlığı" value={device.battery_health ? `%${device.battery_health}` : '—'} />
                 <InfoItem icon={<DollarSign className="h-4 w-4" />} label="Alış Fiyatı" value={<Money amount={device.purchase_price} />} />
-                <InfoItem 
-                  icon={<AlertCircle className="h-4 w-4" />} 
-                  label="Durum" 
-                  value={device.device_condition === 'NEW' ? 'Sıfır' : device.device_condition === 'USED' ? 'İkinci El' : 'Teşhir'} 
+                <InfoItem
+                  icon={<AlertCircle className="h-4 w-4" />}
+                  label="Durum"
+                  value={device.device_condition === 'NEW' ? 'Sıfır' : device.device_condition === 'USED' ? 'İkinci El' : 'Teşhir'}
                 />
               </div>
               {device.condition_note && (
@@ -268,10 +267,10 @@ export default function DeviceDetailPage() {
                       </div>
                     ) : (
                       historyData.map((tr, idx) => (
-                        <TransactionItem 
-                          key={idx} 
-                          tr={tr} 
-                          onDetail={() => setSelectedTx({ id: tr.purchase?.id || tr.sale?.id || tr.return?.id || tr.supplierReturn?.id, type: tr.type })} 
+                        <TransactionItem
+                          key={idx}
+                          tr={tr}
+                          onDetail={() => setSelectedTx({ id: tr.purchase?.id || tr.sale?.id || tr.return?.id || tr.supplierReturn?.id, type: tr.type })}
                         />
                       ))
                     )}
@@ -279,12 +278,12 @@ export default function DeviceDetailPage() {
                 </CardContent>
                 {historyMeta.totalPages > 1 && (
                   <CardFooter className="p-4 border-t border-border/40">
-                    <PaginationBar 
-                      page={historyPage} 
-                      totalPages={historyMeta.totalPages} 
-                      onPageChange={goToHistoryPage} 
-                      limit={historyLimit} 
-                      onLimitChange={changeHistoryLimit} 
+                    <PaginationBar
+                      page={historyPage}
+                      totalPages={historyMeta.totalPages}
+                      onPageChange={goToHistoryPage}
+                      limit={historyLimit}
+                      onLimitChange={changeHistoryLimit}
                       compact
                     />
                   </CardFooter>
@@ -337,12 +336,12 @@ export default function DeviceDetailPage() {
                 </CardContent>
                 {movementsMeta.totalPages > 1 && (
                   <CardFooter className="p-4 border-t border-border/40">
-                    <PaginationBar 
-                      page={movementsPage} 
-                      totalPages={movementsMeta.totalPages} 
-                      onPageChange={goToMovementsPage} 
-                      limit={movementsLimit} 
-                      onLimitChange={changeMovementsLimit} 
+                    <PaginationBar
+                      page={movementsPage}
+                      totalPages={movementsMeta.totalPages}
+                      onPageChange={goToMovementsPage}
+                      limit={movementsLimit}
+                      onLimitChange={changeMovementsLimit}
                       compact
                     />
                   </CardFooter>
@@ -355,15 +354,15 @@ export default function DeviceDetailPage() {
 
       {/* Device Edit Modal */}
       {showEditForm && device && (
-        <SingleDeviceFormModal 
-          open={showEditForm} 
-          onOpenChange={setShowEditForm} 
-          target={device} 
+        <SingleDeviceFormModal
+          open={showEditForm}
+          onOpenChange={setShowEditForm}
+          target={device}
           onSuccess={() => {
             fetchDevice();
             refetchMovements();
             setShowEditForm(false);
-          }} 
+          }}
         />
       )}
 
@@ -378,38 +377,38 @@ export default function DeviceDetailPage() {
               <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
             ) : txData ? (
               <div className="flex flex-col gap-4 py-2 text-sm">
-                 <div className="grid grid-cols-2 gap-4 bg-muted/20 p-3 rounded-xl border border-border/40">
-                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(txData.created_at)}</p></div>
-                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">İşlemi Yapan</p><p className="font-medium">{txData.employee?.name || '—'}</p></div>
-                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">{selectedTx.type === 'PURCHASE' || selectedTx.type === 'SUPPLIER_RETURN' ? 'Tedarikçi' : 'Müşteri'}</p><p className="font-medium">{txData.supplier?.name || txData.customer?.name || 'Anonim'}</p></div>
-                    <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Durum</p><span className="badge-emerald">{txData.status || 'Tamamlandı'}</span></div>
-                 </div>
+                <div className="grid grid-cols-2 gap-4 bg-muted/20 p-3 rounded-xl border border-border/40">
+                  <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(txData.created_at)}</p></div>
+                  <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">İşlemi Yapan</p><p className="font-medium">{txData.employee?.name || '—'}</p></div>
+                  <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">{selectedTx.type === 'PURCHASE' || selectedTx.type === 'SUPPLIER_RETURN' ? 'Tedarikçi' : 'Müşteri'}</p><p className="font-medium">{txData.supplier?.name || txData.customer?.name || 'Anonim'}</p></div>
+                  <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Durum</p><span className="badge-emerald">{txData.status || 'Tamamlandı'}</span></div>
+                </div>
 
-                 <div className="space-y-2">
-                    <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
-                    <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden max-h-[300px] overflow-y-auto">
-                      {txData.items?.map((item: any, i: number) => (
-                        <div key={i} className={cn("p-3 flex justify-between items-center", (item.single_device_id === Number(id)) ? "bg-primary/5" : "bg-background/50")}>
-                          <div>
-                            <p className="font-semibold">{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name || '—'}</p>
-                            {item.singleDevice?.imei && <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>}
-                          </div>
-                          <div className="text-right">
-                            <p className="font-bold">{<Money amount={item.unit_price || item.unit_cost} />}</p>
-                            <p className="text-[10px] text-muted-foreground">x{item.quantity}</p>
-                          </div>
+                <div className="space-y-2">
+                  <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
+                  <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden max-h-[300px] overflow-y-auto">
+                    {txData.items?.map((item: any, i: number) => (
+                      <div key={i} className={cn("p-3 flex justify-between items-center", (item.single_device_id === Number(id)) ? "bg-primary/5" : "bg-background/50")}>
+                        <div>
+                          <p className="font-semibold">{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name || '—'}</p>
+                          {item.singleDevice?.imei && <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>}
                         </div>
-                      ))}
-                    </div>
-                 </div>
+                        <div className="text-right">
+                          <p className="font-bold">{<Money amount={item.unit_price || item.unit_cost} />}</p>
+                          <p className="text-[10px] text-muted-foreground">x{item.quantity}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
 
-                 <div className="bg-primary/5 p-4 rounded-xl space-y-2 border border-primary/10">
-                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{<Money amount={txData.total_amount} />}</span></div>
-                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Ödenen</span><span className="font-bold text-emerald-600">{<Money amount={txData.paid_amount} />}</span></div>
-                    {Number(txData.total_amount) > Number(txData.paid_amount) && (
-                      <div className="flex justify-between items-center pt-2 border-t border-primary/10"><span className="text-muted-foreground font-bold italic">Kalan Borç</span><span className="font-black text-rose-600">{<Money amount={Number(txData.total_amount) - Number(txData.paid_amount)} />}</span></div>
-                    )}
-                 </div>
+                <div className="bg-primary/5 p-4 rounded-xl space-y-2 border border-primary/10">
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam Tutar</span><span className="text-lg font-bold">{<Money amount={txData.total_amount} />}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-muted-foreground">Ödenen</span><span className="font-bold text-emerald-600">{<Money amount={txData.paid_amount} />}</span></div>
+                  {Number(txData.total_amount) > Number(txData.paid_amount) && (
+                    <div className="flex justify-between items-center pt-2 border-t border-primary/10"><span className="text-muted-foreground font-bold italic">Kalan Borç</span><span className="font-black text-rose-600">{<Money amount={Number(txData.total_amount) - Number(txData.paid_amount)} />}</span></div>
+                  )}
+                </div>
               </div>
             ) : <p className="text-center py-10 text-muted-foreground">Veri yüklenemedi.</p>}
           </DialogContent>
@@ -422,7 +421,7 @@ export default function DeviceDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Cihazı silmek istediğinize emin misiniz?</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{device.name}</strong> (IMEI: {device.imei}) envanterden kalıcı olarak silinecek. 
+              <strong>{device.name}</strong> (IMEI: {device.imei}) envanterden kalıcı olarak silinecek.
               Bu işlem sadece stoktaki ürünler için yapılabilir ve geri alınamaz.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -472,7 +471,7 @@ function StatusBadge({ status }: { status: string }) {
 
 function TransactionItem({ tr, onDetail }: { tr: any, onDetail: () => void }) {
   const isEntry = tr.type === 'PURCHASE' || tr.type === 'RETURN';
-  
+
   const icons: Record<string, any> = {
     PURCHASE: <Package className="h-4 w-4 text-emerald-500" />,
     SALE: <ShoppingCart className="h-4 w-4 text-primary" />,

@@ -8,7 +8,9 @@ export class CreateCustomerDto {
   name: string;
 
   @ApiProperty({ example: '+905551234567' })
-  @IsPhoneNumber('TR', { message: 'Geçerli bir Türkiye telefon numarası giriniz' })
+  @IsPhoneNumber('TR', {
+    message: 'Geçerli bir Türkiye telefon numarası giriniz',
+  })
   phone: string;
 
   @ApiPropertyOptional({ example: '12345678901' })

@@ -1,9 +1,4 @@
-import {
-  Controller,
-  Get,
-  UseGuards,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, UseGuards, Query } from '@nestjs/common';
 import {
   ApiTags,
   ApiBearerAuth,
@@ -31,10 +26,12 @@ export class AuditController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'action', required: false, enum: AuditAction })
-  findAll(
-    @CompanyId() companyId: number,
-    @Query() query: AuditQueryDto,
-  ) {
-    return this.auditService.findAll(companyId, query, query.action, query.search);
+  findAll(@CompanyId() companyId: number, @Query() query: AuditQueryDto) {
+    return this.auditService.findAll(
+      companyId,
+      query,
+      query.action,
+      query.search,
+    );
   }
 }

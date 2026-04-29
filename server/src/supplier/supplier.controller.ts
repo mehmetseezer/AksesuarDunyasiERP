@@ -50,10 +50,7 @@ export class SupplierController {
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
   @ApiQuery({ name: 'search', required: false, type: String })
-  findAll(
-    @CompanyId() companyId: number,
-    @Query() query: SupplierQueryDto,
-  ) {
+  findAll(@CompanyId() companyId: number, @Query() query: SupplierQueryDto) {
     const { search, ...pagination } = query;
     return this.supplierService.findAll(companyId, pagination, search);
   }
@@ -61,7 +58,10 @@ export class SupplierController {
   @Get(':id')
   @ApiOperation({ summary: 'ID ile tedarikçi getir' })
   @ApiResponse({ status: 404, description: 'Tedarikçi bulunamadı' })
-  findOne(@CompanyId() companyId: number, @Param('id', ParseIntPipe) id: number) {
+  findOne(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
     return this.supplierService.findOne(companyId, id);
   }
 
@@ -83,16 +83,27 @@ export class SupplierController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Tedarikçiyi sil (soft delete) - Sadece Admin' })
   @ApiResponse({ status: 204, description: 'Silme başarılı' })
-  @ApiResponse({ status: 403, description: 'Bu işlem için yetkiniz bulunmamaktadır' })
+  @ApiResponse({
+    status: 403,
+    description: 'Bu işlem için yetkiniz bulunmamaktadır',
+  })
   @ApiResponse({ status: 404, description: 'Tedarikçi bulunamadı' })
-  async remove(@CompanyId() companyId: number, @Param('id', ParseIntPipe) id: number) {
+  async remove(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
     await this.supplierService.remove(companyId, id);
   }
 
   @Post(':id/pay')
-  @ApiOperation({ summary: 'Tedarikçiye ödeme yap (Borç düşür, kasadan çıkış yap)' })
+  @ApiOperation({
+    summary: 'Tedarikçiye ödeme yap (Borç düşür, kasadan çıkış yap)',
+  })
   @ApiResponse({ status: 201, description: 'Ödeme başarılı' })
-  @ApiResponse({ status: 400, description: 'Geçersiz tutar veya bakiye yetersiz' })
+  @ApiResponse({
+    status: 400,
+    description: 'Geçersiz tutar veya bakiye yetersiz',
+  })
   @ApiResponse({ status: 404, description: 'Tedarikçi bulunamadı' })
   pay(
     @CompanyId() companyId: number,
@@ -102,6 +113,13 @@ export class SupplierController {
     @Body('currency') currency: 'TL' | 'USD' = 'TL',
     @Body('description') description?: string,
   ) {
-    return this.supplierService.paySupplier(companyId, id, amount, employeeId, currency, description);
+    return this.supplierService.paySupplier(
+      companyId,
+      id,
+      amount,
+      employeeId,
+      currency,
+      description,
+    );
   }
 }

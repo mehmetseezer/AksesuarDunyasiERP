@@ -16,8 +16,6 @@ import {
   Repeat,
   RotateCcw,
   CreditCard,
-  Plus,
-  Minus,
   TrendingUp,
   TrendingDown,
   Info,
@@ -40,7 +38,6 @@ import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
 import { Customer, Sale, Purchase, Trade, Return, CashTransaction, Ledger } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
 
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
@@ -50,15 +47,15 @@ function dateStr(d: string) {
 
 function renderProducts(items: any[] | undefined) {
   if (!items || items.length === 0) return <span className="text-muted-foreground">—</span>;
-  
+
   const first = items[0];
   const name = first.singleDevice?.name || (first.bulkProduct ? `${first.bulkProduct.brand} ${first.bulkProduct.model}` : '—');
   const qty = first.quantity || 1;
 
-  const href = first.bulkProduct 
-    ? `/devices?search=${first.bulkProduct.barcode}` 
-    : (first.singleDevice && first.singleDevice.id) 
-      ? `/devices/${first.singleDevice.id}` 
+  const href = first.bulkProduct
+    ? `/devices?search=${first.bulkProduct.barcode}`
+    : (first.singleDevice && first.singleDevice.id)
+      ? `/devices/${first.singleDevice.id}`
       : null;
 
   const content = (
@@ -132,8 +129,8 @@ export default function CustomerDetailPage() {
       render: (row) => (
         <span className={cn(
           'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded',
-          row.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' : 
-          row.status === 'RETURNED' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'
+          row.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' :
+            row.status === 'RETURNED' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'
         )}>
           {row.status === 'COMPLETED' ? 'Tamamlandı' : row.status === 'RETURNED' ? 'İade Edildi' : row.status}
         </span>
@@ -321,23 +318,23 @@ export default function CustomerDetailPage() {
 
         {/* Quick Actions */}
         <Card className="border-border/60">
-           <CardHeader className="p-4 pb-0">
-             <CardTitle className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Hızlı İşlemler</CardTitle>
-           </CardHeader>
-           <CardContent className="p-4 flex flex-col gap-2">
-             <Button size="sm" className="w-full justify-start gap-2 h-9" onClick={() => router.push('/pos')}>
-               <ShoppingCart className="h-4 w-4" /> Satış Yap
-             </Button>
-             <Button size="sm" variant="outline" className="w-full justify-start gap-2 h-9 text-success hover:bg-success/10 border-success/20" onClick={() => router.push('/pos?mode=PURCHASE')}>
-               <Package className="h-4 w-4" /> Cihaz Alımı
-             </Button>
-              <Button size="sm" variant="outline" className="w-full justify-start gap-2 h-9 text-blue-600 hover:bg-blue-50 border-blue-200" onClick={() => router.push('/pos?mode=TRADE')}>
-                <Repeat className="h-4 w-4" /> Takas İşlemi
-              </Button>
-              <Button size="sm" variant="outline" className="w-full justify-start gap-2 h-9 text-emerald-600 hover:bg-emerald-50 border-emerald-200" onClick={() => setShowPaymentModal(true)}>
-                <CreditCard className="h-4 w-4" /> Tahsilat/Ödeme
-              </Button>
-           </CardContent>
+          <CardHeader className="p-4 pb-0">
+            <CardTitle className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Hızlı İşlemler</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 flex flex-col gap-2">
+            <Button size="sm" className="w-full justify-start gap-2 h-9" onClick={() => router.push('/pos')}>
+              <ShoppingCart className="h-4 w-4" /> Satış Yap
+            </Button>
+            <Button size="sm" variant="outline" className="w-full justify-start gap-2 h-9 text-success hover:bg-success/10 border-success/20" onClick={() => router.push('/pos?mode=PURCHASE')}>
+              <Package className="h-4 w-4" /> Cihaz Alımı
+            </Button>
+            <Button size="sm" variant="outline" className="w-full justify-start gap-2 h-9 text-blue-600 hover:bg-blue-50 border-blue-200" onClick={() => router.push('/pos?mode=TRADE')}>
+              <Repeat className="h-4 w-4" /> Takas İşlemi
+            </Button>
+            <Button size="sm" variant="outline" className="w-full justify-start gap-2 h-9 text-emerald-600 hover:bg-emerald-50 border-emerald-200" onClick={() => setShowPaymentModal(true)}>
+              <CreditCard className="h-4 w-4" /> Tahsilat/Ödeme
+            </Button>
+          </CardContent>
         </Card>
       </div>
 
@@ -362,10 +359,10 @@ export default function CustomerDetailPage() {
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Tüm finansal hareketlerin dökümü</p>
                   </div>
                 </div>
-                <DataTable 
-                  columns={ledgerColumns} 
-                  data={customer.ledgers || []} 
-                  isLoading={isLoading} 
+                <DataTable
+                  columns={ledgerColumns}
+                  data={customer.ledgers || []}
+                  isLoading={isLoading}
                 />
               </CardContent>
             </Card>
@@ -404,20 +401,20 @@ export default function CustomerDetailPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Durum:</span>
-                       <span className="badge-emerald py-0.5 px-2 text-[10px]">Tamamlandı</span>
+                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Durum:</span>
+                      <span className="badge-emerald py-0.5 px-2 text-[10px]">Tamamlandı</span>
                     </div>
                   </div>
-                  
+
                   <CardContent className="p-0">
                     <div className="grid md:grid-cols-7 items-stretch">
                       {/* Left: Taken from Customer */}
                       <div className="md:col-span-3 p-5 flex flex-col gap-4">
                         <div className="flex items-center justify-between">
-                           <p className="text-[10px] font-black text-success uppercase tracking-widest flex items-center gap-1">
-                             <TrendingDown className="h-3 w-3" /> Müşteriden Alınan
-                           </p>
-                           <Money amount={trade.trade_in_value} className="text-sm font-bold text-success" />
+                          <p className="text-[10px] font-black text-success uppercase tracking-widest flex items-center gap-1">
+                            <TrendingDown className="h-3 w-3" /> Müşteriden Alınan
+                          </p>
+                          <Money amount={trade.trade_in_value} className="text-sm font-bold text-success" />
                         </div>
                         <div className="space-y-2">
                           {trade.purchase?.items?.map((item, i) => (
@@ -443,10 +440,10 @@ export default function CustomerDetailPage() {
                       {/* Right: Given to Customer */}
                       <div className="md:col-span-3 p-5 flex flex-col gap-4 bg-slate-50/30">
                         <div className="flex items-center justify-between">
-                           <p className="text-[10px] font-black text-destructive uppercase tracking-widest flex items-center gap-1">
-                             Müşteriye Verilen <TrendingUp className="h-3 w-3" />
-                           </p>
-                           <Money amount={trade.sale_total} className="text-sm font-bold text-destructive" />
+                          <p className="text-[10px] font-black text-destructive uppercase tracking-widest flex items-center gap-1">
+                            Müşteriye Verilen <TrendingUp className="h-3 w-3" />
+                          </p>
+                          <Money amount={trade.sale_total} className="text-sm font-bold text-destructive" />
                         </div>
                         <div className="space-y-2">
                           {trade.sale?.items?.map((item, i) => (
@@ -482,7 +479,7 @@ export default function CustomerDetailPage() {
                       <div className="flex items-end flex-col">
                         <p className="text-[9px] uppercase font-bold text-primary tracking-widest">Kalan Tahsilat</p>
                         <div className="flex items-baseline gap-1">
-                           <span className="text-2xl font-black text-primary"><Money amount={trade.remaining_amount} /></span>
+                          <span className="text-2xl font-black text-primary"><Money amount={trade.remaining_amount} /></span>
                         </div>
                       </div>
                     </div>
@@ -496,7 +493,7 @@ export default function CustomerDetailPage() {
                   <p className="text-muted-foreground font-medium italic">Kayıtlı takas işlemi bulunamadı.</p>
                 </div>
               )}
-              
+
               <div className="mt-2">
                 <PaginationBar page={tradesP.page} totalPages={tradesP.meta.totalPages} onPageChange={tradesP.goToPage} limit={tradesP.limit} onLimitChange={tradesP.changeLimit} />
               </div>

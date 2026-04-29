@@ -10,7 +10,6 @@ import {
   Phone,
   CreditCard,
   Edit2,
-  AlertCircle,
   Loader2,
   Trash2,
 } from 'lucide-react';
@@ -63,8 +62,9 @@ export default function CustomersPage() {
       toast.success('Müşteri başarıyla silindi');
       refetch();
       setDeleteTarget(null);
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
+    } catch (e: unknown) {
+      const errorMsg = e as { response?: { data?: { message?: string } } };
+      toast.error(errorMsg?.response?.data?.message || 'Silme işlemi başarısız');
     } finally {
       setIsDeleting(false);
     }
