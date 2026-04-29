@@ -819,8 +819,8 @@ function EmployeeProductivityTab({ startDate, endDate }: { startDate?: string; e
                   paddingAngle={5}
                   dataKey="salesCount"
                   nameKey="employee_name"
-                  label={({ employee_name, percent }: { employee_name: string; percent: number }) => 
-                    employee_name ? `${employee_name} ${(percent * 100).toFixed(0)}%` : ''
+                  label={({ name, percent }: any) => 
+                    name ? `${name} ${(percent * 100).toFixed(0)}%` : ''
                   }
                 >
                   {data.map((entry, index) => (
@@ -856,7 +856,7 @@ function EmployeeProductivityTab({ startDate, endDate }: { startDate?: string; e
                     <td className="px-6 py-4 text-right">{row.salesCount}</td>
                     <td className="px-6 py-4 text-right font-medium text-primary">{<Money amount={row.totalSales} />}</td>
                     <td className="px-6 py-4 text-right font-medium text-success">{<Money amount={row.totalProfit} />}</td>
-                    <td className="px-6 py-4 text-right font-bold text-amber-500">{<Money amount={row.totalCommission} />}</td>
+                    <td className="px-6 py-4 text-right font-bold text-amber-500">{<Money amount={row.commissionEarned} />}</td>
                   </tr>
                 ))}
                 {data.length === 0 && <tr><td colSpan={5} className="py-12 text-center text-muted-foreground">Veri bulunamadı</td></tr>}

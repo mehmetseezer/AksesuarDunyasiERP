@@ -811,26 +811,26 @@ function TradesTab({ employees, customers }: { employees: FilterBarOption[]; cus
   return (
     <div className="flex flex-col gap-4 mt-4">
       <FilterBar
-        search={filters.search}
+        search={filters.search as string}
         onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
         searchPlaceholder="Müşteri veya personel ara..."
-        imei={filters.imei}
+        imei={filters.imei as string}
         onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
         selectLabel="Müşteri"
-        selectValue={filters.customerId}
+        selectValue={filters.customerId !== undefined ? String(filters.customerId) : undefined}
         onSelect={(v) => setFilters((p: any) => ({ ...p, customerId: v === 'all' ? undefined : v }))}
         selectOptions={customers}
         select2Label="Personel"
-        select2Value={filters.employeeId}
+        select2Value={filters.employeeId !== undefined ? String(filters.employeeId) : undefined}
         onSelect2={(v) => setFilters((p: any) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
         select2Options={employees}
-        startDate={filters.startDate}
+        startDate={filters.startDate as string}
         onStartDate={(v) => setFilters((p: any) => ({ ...p, startDate: v }))}
-        endDate={filters.endDate}
+        endDate={filters.endDate as string}
         onEndDate={(v) => setFilters((p: any) => ({ ...p, endDate: v }))}
-        minAmount={filters.minAmount}
+        minAmount={filters.minAmount as string}
         onMinAmount={(v) => setFilters((p: any) => ({ ...p, minAmount: v }))}
-        maxAmount={filters.maxAmount}
+        maxAmount={filters.maxAmount as string}
         onMaxAmount={(v) => setFilters((p: any) => ({ ...p, maxAmount: v }))}
         activeFilterCount={activeFilterCount}
         onReset={() => setFilters({})}

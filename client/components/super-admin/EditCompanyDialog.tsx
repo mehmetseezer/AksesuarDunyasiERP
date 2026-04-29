@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -53,7 +53,14 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
   const packageId = watch('package_id');
 
   useEffect(() => {
-    api.get('/super-admin/packages').then(res => setPackages(res.data));
+    api.get('/super-admin/packages').then(res => {
+      // API returns paginated data: { data: [...], meta: {...} }
+      const packagesData = Array.isArray(res.data) ? res.data : (res.data.data || []);
+      setPackages(packagesData);
+    }).catch(err => {
+      console.error('Packages fetch error:', err);
+      setPackages([]);
+    });
   }, []);
 
   const onSubmit = async (data: CompanyFormValues) => {
@@ -83,9 +90,9 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[440px] border-none shadow-xl rounded-[1.5rem] p-0 overflow-hidden bg-white">
-        <DialogHeader className="p-8 pb-4 bg-slate-50/50 border-b border-slate-100">
-          <DialogTitle className="text-xl font-bold text-slate-900">
+      <DialogContent className="sm:max-w-[440px] border-none shadow-xl rounded-[1.5rem] p-0 overflow-hidden bg-background">
+        <DialogHeader className="p-8 pb-4 bg-muted/30 border-b border-border/50">
+          <DialogTitle className="text-xl font-bold">
             {isEdit ? 'Şirketi Düzenle' : 'Yeni Firma'}
           </DialogTitle>
         </DialogHeader>
@@ -93,41 +100,41 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
         <form onSubmit={handleSubmit(onSubmit)} className="p-8 space-y-5">
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-500 uppercase ml-0.5">Şirket Adı</Label>
+              <Label className="text-xs font-bold text-muted-foreground uppercase ml-0.5">Şirket Adı</Label>
               <Input 
                 {...register('name')} 
-                className="bg-slate-50/50 border-slate-200 focus-visible:ring-indigo-500/10 focus-visible:border-indigo-500 h-11 rounded-xl" 
+                className="bg-muted/30 border-border/50 focus-visible:ring-primary/10 focus-visible:border-primary h-11 rounded-xl" 
                 placeholder="Örn: Nexus Tech" 
               />
-              {errors.name && <p className="text-[10px] text-rose-500 font-bold ml-1">{errors.name.message}</p>}
+              {errors.name && <p className="text-[10px] text-destructive font-bold ml-1">{errors.name.message}</p>}
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-slate-500 uppercase ml-0.5">Şirket Kodu</Label>
+              <Label className="text-xs font-bold text-muted-foreground uppercase ml-0.5">Şirket Kodu</Label>
               <div className="relative">
                 <Input 
                   {...register('subdomain')} 
-                  className="bg-slate-50/50 border-slate-200 focus-visible:ring-indigo-500/10 focus-visible:border-indigo-500 h-11 rounded-xl pr-20" 
+                  className="bg-muted/30 border-border/50 focus-visible:ring-primary/10 focus-visible:border-primary h-11 rounded-xl pr-20" 
                   placeholder="firma-kodu" 
                 />
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-400">.nexus</div>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-muted-foreground/50">.nexus</div>
               </div>
-              {errors.subdomain && <p className="text-[10px] text-rose-500 font-bold ml-1">{errors.subdomain.message}</p>}
+              {errors.subdomain && <p className="text-[10px] text-destructive font-bold ml-1">{errors.subdomain.message}</p>}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-500 uppercase ml-0.5">Abonelik Paketi</Label>
+                <Label className="text-xs font-bold text-muted-foreground uppercase ml-0.5">Abonelik Paketi</Label>
                 <Select 
                   value={packageId || 'unassigned'}
                   onValueChange={(v) => setValue('package_id', v)}
                 >
-                  <SelectTrigger className="bg-slate-50/50 border-slate-200 h-11 rounded-xl focus:ring-indigo-500/10 focus:border-indigo-500">
+                  <SelectTrigger className="bg-muted/30 border-border/50 h-11 rounded-xl focus:ring-primary/10 focus:border-primary">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl border-slate-200">
+                  <SelectContent className="rounded-xl border-border/50">
                     <SelectItem value="unassigned">Seçilmedi</SelectItem>
-                    {packages.map((pkg) => (
+                    {Array.isArray(packages) && packages.map((pkg) => (
                       <SelectItem key={pkg.id} value={pkg.id.toString()}>{pkg.name}</SelectItem>
                     ))}
                   </SelectContent>
@@ -135,19 +142,19 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-500 uppercase ml-0.5">Bitiş Tarihi</Label>
+                <Label className="text-xs font-bold text-muted-foreground uppercase ml-0.5">Bitiş Tarihi</Label>
                 <Input 
                   type="date" 
                   {...register('subscription_ends_at')} 
-                  className="bg-slate-50/50 border-slate-200 focus-visible:ring-indigo-500/10 focus-visible:border-indigo-500 h-11 rounded-xl" 
+                  className="bg-muted/30 border-border/50 focus-visible:ring-primary/10 focus-visible:border-primary h-11 rounded-xl" 
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-between p-4 bg-slate-50/50 rounded-xl border border-slate-100">
+            <div className="flex items-center justify-between p-4 bg-muted/30 rounded-xl border border-border/50">
               <div className="space-y-0.5">
-                <p className="text-xs font-bold text-slate-700 uppercase">Erişim Durumu</p>
-                <p className="text-[10px] text-slate-500">Hesabın aktifliğini yönetin.</p>
+                <p className="text-xs font-bold text-foreground uppercase">Erişim Durumu</p>
+                <p className="text-[10px] text-muted-foreground">Hesabın aktifliğini yönetin.</p>
               </div>
               <Button 
                 type="button"
@@ -155,7 +162,7 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
                 size="sm"
                 className={cn(
                   "h-8 px-4 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
-                  isActive ? "bg-emerald-500 text-white hover:bg-emerald-600" : "bg-slate-200 text-slate-600 hover:bg-slate-300"
+                  isActive ? "bg-emerald-500 text-white hover:bg-emerald-600" : "bg-muted text-muted-foreground hover:bg-muted/80"
                 )}
                 onClick={() => setValue('is_active', !isActive)}
               >
@@ -168,7 +175,7 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
             <Button 
               type="submit" 
               disabled={isLoading} 
-              className="w-full h-12 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-100 transition-all"
+              className="w-full h-12 font-bold rounded-xl shadow-lg shadow-primary/10 transition-all"
             >
               {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (isEdit ? 'Güncelle' : 'Oluştur')}
             </Button>

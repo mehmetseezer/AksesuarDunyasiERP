@@ -5,12 +5,11 @@ import { useRouter } from 'next/navigation';
 import { ShieldCheck, Loader2, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
-import { Inter } from 'next/font/google';
-
-const inter = Inter({ subsets: ['latin'] });
+import Image from 'next/image';
+import Link from 'next/link';
 
 export default function SuperAdminLoginPage() {
   const [email, setEmail] = useState('');
@@ -34,89 +33,102 @@ export default function SuperAdminLoginPage() {
   };
 
   return (
-    <div className={`min-h-screen flex flex-col items-center justify-center bg-[#f8fafc] p-4 relative overflow-hidden ${inter.className}`}>
-      {/* Background Decorative Elements */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none -z-10">
-        <div className="absolute -top-[10%] -right-[10%] w-[40%] h-[40%] rounded-full bg-indigo-50/50 blur-[120px]" />
-        <div className="absolute -bottom-[10%] -left-[10%] w-[40%] h-[40%] rounded-full bg-blue-50/50 blur-[120px]" />
-      </div>
+    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">
+      <Card className="w-full border-border/40 bg-background/95 shadow-xl backdrop-blur-sm transition-all sm:max-w-md">
+        <CardHeader className="space-y-1 pb-6 text-center">
+          <div className="flex justify-center pb-6">
+            <div className="relative h-12 w-48 transition-transform hover:scale-105">
+              <Image
+                src="/logo-full.png"
+                alt="Nexus Logo"
+                fill
+                sizes="192px"
+                className="object-contain dark:invert"
+                priority
+              />
+            </div>
+          </div>
+          <CardTitle className="text-2xl font-semibold tracking-tight">
+            Yönetim Girişi
+          </CardTitle>
+          <CardDescription className="text-sm text-muted-foreground">
+            Süper Admin Paneli - Platform genel yönetimi.
+          </CardDescription>
+        </CardHeader>
 
-      <div className="w-full max-w-md animate-in fade-in zoom-in duration-700">
-        <Card className="border-none bg-white/70 backdrop-blur-xl shadow-[0_32px_64px_-16px_rgba(0,0,0,0.1)] rounded-[2.5rem] overflow-hidden">
-          <div className="h-2 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 w-full" />
-          
-          <CardHeader className="space-y-4 pb-8 pt-10 text-center">
+        <CardContent className="pb-4">
+          <form onSubmit={handleLogin} className="space-y-5">
             <div className="space-y-2">
-              <img src="/logo-full.png" alt="Nexus Logo" className="h-10 mx-auto drop-shadow-sm" />
-              <div className="text-[10px] font-black tracking-[0.3em] uppercase text-indigo-600/50">Süper Admin Paneli</div>
+              <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">E-posta Adresi</label>
+              <Input
+                type="email"
+                required
+                className="transition-shadow focus:shadow-md h-10"
+                placeholder="admin@nexus.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
-            <div className="space-y-1">
-              <CardTitle className="text-3xl font-black tracking-tight text-slate-900">
-                Yönetim Girişi
-              </CardTitle>
-              <CardDescription className="text-slate-500 font-medium">
-                Platform genel parametreleri ve firma yönetimi.
-              </CardDescription>
-            </div>
-          </CardHeader>
 
-          <CardContent className="px-10 pb-12">
-            <form onSubmit={handleLogin} className="space-y-5">
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500 ml-1">E-posta Adresi</label>
+            <div className="space-y-2">
+              <label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Güvenlik Şifresi</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
                 <Input
-                  type="email"
+                  type="password"
                   required
-                  className="bg-slate-50/50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus-visible:ring-indigo-500/20 focus-visible:border-indigo-500 h-12 rounded-2xl transition-all"
-                  placeholder="admin@nexus.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  className="pl-10 transition-shadow focus:shadow-md h-10"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
+            </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500 ml-1">Güvenlik Şifresi</label>
-                <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    type="password"
-                    required
-                    className="pl-11 bg-slate-50/50 border-slate-200 text-slate-900 focus-visible:ring-indigo-500/20 focus-visible:border-indigo-500 h-12 rounded-2xl transition-all"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
+            <Button
+              type="submit"
+              className="w-full h-10 mt-2 transition-all hover:shadow-md"
+              disabled={isLoading}
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <span className="flex items-center gap-2">
+                  Sisteme Güvenli Giriş <ShieldCheck className="h-4 w-4" />
+                </span>
+              )}
+            </Button>
+          </form>
+        </CardContent>
+
+        <CardFooter className="flex-col gap-4 pt-2">
+          <div className="mt-2 flex w-full flex-col items-center gap-3 border-t border-border/40 pt-4">
+            <Link
+              href="https://www.sezkon.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-2 transition-opacity hover:opacity-80"
+            >
+              <span className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground/50 transition-colors group-hover:text-muted-foreground">
+                Powered by
+              </span>
+              <div className="relative h-4 w-14 opacity-40 grayscale transition-all group-hover:opacity-100 group-hover:grayscale-0">
+                <Image
+                  src="/sezkon-logo.png"
+                  alt="Sezkon"
+                  fill
+                  sizes="56px"
+                  className="object-contain"
+                />
               </div>
-
-              <Button
-                type="submit"
-                className="w-full h-14 mt-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-xl shadow-indigo-200 transition-all hover:-translate-y-0.5 active:translate-y-0"
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                ) : (
-                  <span className="flex items-center gap-2">
-                    Sisteme Güvenli Giriş <ShieldCheck className="h-4 w-4" />
-                  </span>
-                )}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        <div className="mt-12 text-center space-y-4">
-          <div className="flex items-center justify-center gap-6 opacity-40 hover:opacity-80 transition-opacity">
-            <img src="/logo-full.png" alt="Nexus" className="h-5 grayscale" />
-            <div className="h-4 w-px bg-slate-300" />
-            <img src="/sezkon-logo.png" alt="Sezkon" className="h-5 grayscale" />
+            </Link>
           </div>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">
-            Nexus Platform v2.0 <span className="mx-2 text-slate-300">•</span> Powered by Sezkon
-          </p>
-        </div>
-      </div>
+        </CardFooter>
+      </Card>
+      
+      <p className="mt-8 text-[10px] font-bold text-muted-foreground/40 uppercase tracking-[0.2em]">
+        Nexus Platform v2.0
+      </p>
     </div>
   );
 }

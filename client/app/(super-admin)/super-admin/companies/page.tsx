@@ -1,10 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
-import { Plus, Building, Calendar, Edit2, Play, Pause, Search } from 'lucide-react';
+import { Plus, Building, Edit2, Play, Pause, Search } from 'lucide-react';
 import api from '@/lib/axios';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -12,6 +11,7 @@ import { EditCompanyDialog } from '@/components/super-admin/EditCompanyDialog';
 import { usePagination } from '@/hooks/usePagination';
 import { PaginationBar } from '@/components/ui/pagination';
 import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 
 export default function CompaniesPage() {
   const [search, setSearch] = useState('');
@@ -44,12 +44,12 @@ export default function CompaniesPage() {
       header: 'Şirket', 
       render: (row) => (
         <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center font-bold text-slate-600 text-xs">
+          <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center font-bold text-muted-foreground text-xs border border-border">
             {row.name.substring(0, 2).toUpperCase()}
           </div>
           <div>
-            <p className="font-semibold text-sm text-slate-900">{row.name}</p>
-            <p className="text-[10px] text-slate-500 font-medium tracking-tight">{row.subdomain}.nexus.com</p>
+            <p className="font-semibold text-sm">{row.name}</p>
+            <p className="text-[10px] text-muted-foreground font-medium tracking-tight">{row.subdomain}.nexus.com</p>
           </div>
         </div>
       )
@@ -59,11 +59,11 @@ export default function CompaniesPage() {
       header: 'Paket', 
       render: (row) => (
         row.package ? (
-          <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-1 rounded-md border border-indigo-100/50">
+          <Badge variant="secondary" className="font-semibold text-primary bg-primary/10 border-primary/20">
             {row.package.name}
-          </span>
+          </Badge>
         ) : (
-          <span className="text-[11px] text-slate-400">Tanımsız</span>
+          <span className="text-[11px] text-muted-foreground">Tanımsız</span>
         )
       )
     },
@@ -71,7 +71,7 @@ export default function CompaniesPage() {
       key: 'stats', 
       header: 'Kullanım', 
       render: (row) => (
-        <div className="text-[11px] text-slate-600 font-medium">
+        <div className="text-[11px] text-muted-foreground font-medium">
           {row._count.employees} Pers. / {row._count.bulkProducts + row._count.singleDevices} Ürün
         </div>
       )
@@ -80,16 +80,16 @@ export default function CompaniesPage() {
       key: 'expires_at', 
       header: 'Bitiş Tarihi', 
       render: (row) => {
-        if (!row.subscription_ends_at) return <span className="text-slate-400 text-xs">—</span>;
+        if (!row.subscription_ends_at) return <span className="text-muted-foreground text-xs">—</span>;
         const date = new Date(row.subscription_ends_at);
         const isExpired = date < new Date();
         return (
-          <span className={cn(
-            "text-xs font-bold px-2 py-1 rounded-md",
-            isExpired ? "text-rose-600 bg-rose-50" : "text-emerald-600 bg-emerald-50"
+          <Badge variant={isExpired ? "destructive" : "secondary"} className={cn(
+            "font-bold",
+            !isExpired && "text-emerald-600 bg-emerald-50 border-emerald-100"
           )}>
             {date.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' })}
-          </span>
+          </Badge>
         );
       }
     },
@@ -97,12 +97,12 @@ export default function CompaniesPage() {
       key: 'status', 
       header: 'Durum', 
       render: (row) => (
-        <span className={cn(
-          "inline-flex items-center px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border",
-          row.is_active ? "bg-emerald-50 text-emerald-700 border-emerald-100" : "bg-slate-50 text-slate-500 border-slate-200"
+        <Badge variant={row.is_active ? "secondary" : "outline"} className={cn(
+          "font-bold uppercase tracking-wider",
+          row.is_active && "bg-emerald-50 text-emerald-700 border-emerald-100"
         )}>
           {row.is_active ? "Aktif" : "Pasif"}
-        </span>
+        </Badge>
       )
     },
     { 
@@ -114,7 +114,7 @@ export default function CompaniesPage() {
           <Button 
             variant="ghost" 
             size="icon" 
-            className="h-8 w-8 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
+            className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-lg"
             onClick={() => handleEdit(row)}
           >
             <Edit2 className="h-4 w-4" />
@@ -124,7 +124,7 @@ export default function CompaniesPage() {
             size="icon" 
             className={cn(
               "h-8 w-8 rounded-lg transition-all",
-              row.is_active ? "text-slate-400 hover:text-rose-600 hover:bg-rose-50" : "text-slate-400 hover:text-emerald-600 hover:bg-emerald-50"
+              row.is_active ? "text-muted-foreground hover:text-destructive hover:bg-destructive/10" : "text-muted-foreground hover:text-emerald-600 hover:bg-emerald-50"
             )}
             onClick={() => handleToggleStatus(row.id)}
           >
@@ -136,27 +136,24 @@ export default function CompaniesPage() {
   ];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 max-w-7xl mx-auto px-4 py-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-6">
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-            <Building className="h-8 w-8 text-indigo-600" />
-            Şirket Yönetimi
-          </h1>
-          <p className="text-slate-500 font-medium mt-1">Sistemdeki tüm kayıtlı firmaları yönetin</p>
+          <h1 className="text-2xl font-bold tracking-tight">Şirket Yönetimi</h1>
+          <p className="text-muted-foreground text-sm">Sistemdeki tüm kayıtlı firmaları yönetin</p>
         </div>
         <div className="flex items-center gap-3">
           <div className="relative w-64">
-             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
              <Input 
                placeholder="Şirket ara..." 
-               className="pl-9 h-11 rounded-xl bg-slate-50/50 border-slate-200 focus:bg-white transition-all" 
+               className="pl-9 h-10 rounded-xl" 
                value={search}
                onChange={(e) => setSearch(e.target.value)}
              />
           </div>
           <Button 
-            className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm rounded-xl px-5 h-11 font-semibold"
+            className="rounded-xl px-5 h-10 font-semibold"
             onClick={() => {
               setSelectedCompany(null);
               setIsEditOpen(true);
@@ -167,17 +164,17 @@ export default function CompaniesPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden flex flex-col gap-4">
+      <div className="bg-card rounded-2xl border border-border/50 shadow-sm overflow-hidden flex flex-col">
         <DataTable
           columns={columns}
           data={companies}
           isLoading={isLoading}
           emptyText="Henüz bir firma bulunamadı."
-          emptyIcon={<Building className="h-8 w-8 text-slate-300" />}
+          emptyIcon={<Building className="h-8 w-8 text-muted-foreground" />}
           rowKey={(r) => r.id}
           tableId="companies_table"
         />
-        <div className="p-4 border-t border-slate-50 bg-slate-50/30">
+        <div className="p-4 border-t border-border/50 bg-muted/30">
           <PaginationBar 
             page={page} 
             totalPages={meta.totalPages} 
