@@ -52,6 +52,11 @@ export interface BulkProduct {
   selling_price: string;
   created_at: string;
   updated_at: string;
+  purchaseItems?: any[];
+  saleItems?: any[];
+  returnItems?: any[];
+  supplierReturnItems?: any[];
+  stockMovements?: any[];
 }
 
 export type DeviceStatus = 'IN_STOCK' | 'SOLD' | 'REPAIR' | 'RETURNED';

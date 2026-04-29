@@ -63,6 +63,26 @@ export class SingleDeviceController {
     return this.singleDeviceService.findAll(companyId, query, query.search);
   }
 
+  @Get(':id/commercial-history')
+  @ApiOperation({ summary: 'Cihazın ticari işlem geçmişini getir (sayfalama)' })
+  getCommercialHistory(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: SingleDeviceQueryDto,
+  ) {
+    return this.singleDeviceService.getCommercialHistory(companyId, id, query);
+  }
+
+  @Get(':id/stock-movements')
+  @ApiOperation({ summary: 'Cihazın stok hareketlerini getir (sayfalama)' })
+  getStockMovements(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: SingleDeviceQueryDto,
+  ) {
+    return this.singleDeviceService.getStockMovements(companyId, id, query);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'ID ile tekil cihaz getir' })
   @ApiResponse({ status: 404, description: 'Ürün bulunamadı' })

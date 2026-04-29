@@ -36,18 +36,20 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
+  CardFooter,
 } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { useRole } from '@/hooks/useRole';
+import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
 import { SingleDevice } from '@/lib/types';
 import { cn } from '@/lib/utils';
-
-
+import { PaginationBar } from '@/components/ui/pagination';
+import { toast } from 'sonner';
 
 function dateStr(d: string) {
+  if (!d) return '—';
   return new Date(d).toLocaleDateString('tr-TR', {
     day: 'numeric',
     month: 'long',
@@ -72,6 +74,26 @@ export default function DeviceDetailPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const {
+    data: historyData,
+    page: historyPage,
+    meta: historyMeta,
+    isLoading: isHistoryLoading,
+    goToPage: goToHistoryPage,
+    limit: historyLimit,
+    changeLimit: changeHistoryLimit,
+  } = usePagination<any>(`/single-devices/${id}/commercial-history`, {}, { initialLimit: 10 });
+
+  const {
+    data: movementsData,
+    page: movementsPage,
+    meta: movementsMeta,
+    isLoading: isMovementsLoading,
+    goToPage: goToMovementsPage,
+    limit: movementsLimit,
+    changeLimit: changeMovementsLimit,
+  } = usePagination<any>(`/single-devices/${id}/stock-movements`, {}, { initialLimit: 10 });
+
   useEffect(() => {
     const fetchDevice = async () => {
       try {
@@ -90,9 +112,10 @@ export default function DeviceDetailPage() {
     setIsDeleting(true);
     try {
       await api.delete(`/single-devices/${id}`);
+      toast.success('Cihaz başarıyla silindi.');
       router.push('/devices');
     } catch (e: any) {
-      alert(e?.response?.data?.message || 'Silme işlemi başarısız');
+      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
     } finally {
       setIsDeleting(false);
     }
@@ -113,6 +136,7 @@ export default function DeviceDetailPage() {
         setTxData(res.data);
       } catch (err) {
         console.error('İşlem detayı yüklenemedi');
+        toast.error('İşlem detayı yüklenemedi.');
       } finally {
         setIsTxLoading(false);
       }
@@ -139,14 +163,6 @@ export default function DeviceDetailPage() {
       </div>
     );
   }
-
-  // Combine all transactions into a single list
-  const transactions = [
-    ...(device.purchaseItems || []).map(p => ({ ...p, type: 'PURCHASE', date: p.purchase?.created_at })),
-    ...(device.saleItems || []).map(s => ({ ...s, type: 'SALE', date: s.sale?.created_at })),
-    ...(device.returnItems || []).map(r => ({ ...r, type: 'RETURN', date: r.return?.created_at })),
-    ...(device.supplierReturnItems || []).map(sr => ({ ...sr, type: 'SUPPLIER_RETURN', date: sr.supplierReturn?.created_at })),
-  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return (
     <div className="page-container max-w-5xl mx-auto">
@@ -219,13 +235,16 @@ export default function DeviceDetailPage() {
                   <CardDescription>Cihazın alım, satım ve iade süreçleri</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
-                  <div className="divide-y divide-border/40">
-                    {transactions.length === 0 ? (
-                      <div className="p-8 text-center text-muted-foreground">
-                        Henüz ticari bir işlem bulunmuyor.
+                  <div className="divide-y divide-border/40 min-h-[300px]">
+                    {isHistoryLoading ? (
+                      <div className="h-[300px] flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+                    ) : historyData.length === 0 ? (
+                      <div className="p-12 text-center text-muted-foreground flex flex-col items-center gap-3">
+                        <History className="h-8 w-8 opacity-20" />
+                        <p>Henüz ticari bir işlem bulunmuyor.</p>
                       </div>
                     ) : (
-                      transactions.map((tr, idx) => (
+                      historyData.map((tr, idx) => (
                         <TransactionItem 
                           key={idx} 
                           tr={tr} 
@@ -235,6 +254,18 @@ export default function DeviceDetailPage() {
                     )}
                   </div>
                 </CardContent>
+                {historyMeta.totalPages > 1 && (
+                  <CardFooter className="p-4 border-t border-border/40">
+                    <PaginationBar 
+                      page={historyPage} 
+                      totalPages={historyMeta.totalPages} 
+                      onPageChange={goToHistoryPage} 
+                      limit={historyLimit} 
+                      onLimitChange={changeHistoryLimit} 
+                      compact
+                    />
+                  </CardFooter>
+                )}
               </Card>
             </TabsContent>
 
@@ -245,13 +276,18 @@ export default function DeviceDetailPage() {
                   <CardDescription>Sistem üzerindeki durum ve stok değişimleri</CardDescription>
                 </CardHeader>
                 <CardContent className="p-6">
-                  <div className="space-y-6">
-                    {device.stockMovements?.length === 0 ? (
-                      <div className="text-center py-8 text-muted-foreground">Hareket kaydı bulunamadı.</div>
+                  <div className="space-y-6 min-h-[300px]">
+                    {isMovementsLoading ? (
+                      <div className="h-[300px] flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+                    ) : movementsData.length === 0 ? (
+                      <div className="text-center py-12 text-muted-foreground flex flex-col items-center gap-3">
+                        <Package className="h-8 w-8 opacity-20" />
+                        <p>Hareket kaydı bulunamadı.</p>
+                      </div>
                     ) : (
-                      device.stockMovements?.map((m, idx) => (
+                      movementsData.map((m, idx) => (
                         <div key={idx} className="flex gap-4 relative">
-                          {idx !== (device.stockMovements?.length || 0) - 1 && (
+                          {idx !== movementsData.length - 1 && (
                             <div className="absolute left-[15px] top-8 bottom-0 w-[2px] bg-border/40" />
                           )}
                           <div className={cn(
@@ -276,6 +312,18 @@ export default function DeviceDetailPage() {
                     )}
                   </div>
                 </CardContent>
+                {movementsMeta.totalPages > 1 && (
+                  <CardFooter className="p-4 border-t border-border/40">
+                    <PaginationBar 
+                      page={movementsPage} 
+                      totalPages={movementsMeta.totalPages} 
+                      onPageChange={goToMovementsPage} 
+                      limit={movementsLimit} 
+                      onLimitChange={changeMovementsLimit} 
+                      compact
+                    />
+                  </CardFooter>
+                )}
               </Card>
             </TabsContent>
           </Tabs>
@@ -302,9 +350,9 @@ export default function DeviceDetailPage() {
 
                  <div className="space-y-2">
                     <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
-                    <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+                    <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden max-h-[300px] overflow-y-auto">
                       {txData.items?.map((item: any, i: number) => (
-                        <div key={i} className="p-3 flex justify-between items-center bg-background/50">
+                        <div key={i} className={cn("p-3 flex justify-between items-center", (item.single_device_id === Number(id)) ? "bg-primary/5" : "bg-background/50")}>
                           <div>
                             <p className="font-semibold">{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name || '—'}</p>
                             {item.singleDevice?.imei && <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>}

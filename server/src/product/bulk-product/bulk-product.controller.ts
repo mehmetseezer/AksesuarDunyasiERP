@@ -60,6 +60,26 @@ export class BulkProductController {
     return this.bulkProductService.findAll(companyId, pagination, search);
   }
 
+  @Get(':id/commercial-history')
+  @ApiOperation({ summary: 'Ürünün ticari işlem geçmişini getir (sayfalama)' })
+  getCommercialHistory(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() pagination: PaginationDto,
+  ) {
+    return this.bulkProductService.getCommercialHistory(companyId, id, pagination);
+  }
+
+  @Get(':id/stock-movements')
+  @ApiOperation({ summary: 'Ürünün stok hareketlerini getir (sayfalama)' })
+  getStockMovements(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() pagination: PaginationDto,
+  ) {
+    return this.bulkProductService.getStockMovements(companyId, id, pagination);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'ID ile toptan ürün getir' })
   @ApiResponse({ status: 404, description: 'Ürün bulunamadı' })

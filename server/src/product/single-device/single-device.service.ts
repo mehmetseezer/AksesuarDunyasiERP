@@ -195,53 +195,6 @@ export class SingleDeviceService {
         company_id: companyId,
         deleted_at: null,
       },
-      include: {
-        saleItems: {
-          include: {
-            sale: {
-              include: {
-                customer: { select: { name: true } },
-                employee: { select: { name: true } },
-              },
-            },
-          },
-        },
-        purchaseItems: {
-          include: {
-            purchase: {
-              include: {
-                supplier: { select: { name: true } },
-                customer: { select: { name: true } },
-                employee: { select: { name: true } },
-              },
-            },
-          },
-        },
-        returnItems: {
-          include: {
-            return: {
-              include: {
-                customer: { select: { name: true } },
-                employee: { select: { name: true } },
-              },
-            },
-          },
-        },
-        supplierReturnItems: {
-          include: {
-            supplierReturn: {
-              include: {
-                supplier: { select: { name: true } },
-                employee: { select: { name: true } },
-              },
-            },
-          },
-        },
-        stockMovements: {
-          orderBy: { created_at: 'desc' },
-          take: 20,
-        },
-      },
     });
 
     if (!product) {
@@ -258,53 +211,6 @@ export class SingleDeviceService {
         company_id: companyId,
         deleted_at: null,
       },
-      include: {
-        saleItems: {
-          include: {
-            sale: {
-              include: {
-                customer: { select: { name: true } },
-                employee: { select: { name: true } },
-              },
-            },
-          },
-        },
-        purchaseItems: {
-          include: {
-            purchase: {
-              include: {
-                supplier: { select: { name: true } },
-                customer: { select: { name: true } },
-                employee: { select: { name: true } },
-              },
-            },
-          },
-        },
-        returnItems: {
-          include: {
-            return: {
-              include: {
-                customer: { select: { name: true } },
-                employee: { select: { name: true } },
-              },
-            },
-          },
-        },
-        supplierReturnItems: {
-          include: {
-            supplierReturn: {
-              include: {
-                supplier: { select: { name: true } },
-                employee: { select: { name: true } },
-              },
-            },
-          },
-        },
-        stockMovements: {
-          orderBy: { created_at: 'desc' },
-          take: 20,
-        },
-      },
     });
 
     if (!product) {
@@ -312,6 +218,77 @@ export class SingleDeviceService {
     }
 
     return product;
+  }
+
+  async getCommercialHistory(companyId: number, id: number, pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [purchaseItems, saleItems, returnItems, supplierReturnItems] = await Promise.all([
+      this.prisma.purchaseItem.findMany({
+        where: { single_device_id: id, purchase: { company_id: companyId } },
+        include: { purchase: { include: { supplier: true, customer: true, employee: true } } },
+      }),
+      this.prisma.saleItem.findMany({
+        where: { single_device_id: id, sale: { company_id: companyId } },
+        include: { sale: { include: { customer: true, employee: true } } },
+      }),
+      this.prisma.returnItem.findMany({
+        where: { single_device_id: id, return: { company_id: companyId } },
+        include: { return: { include: { customer: true, employee: true } } },
+      }),
+      this.prisma.supplierReturnItem.findMany({
+        where: { single_device_id: id, supplierReturn: { company_id: companyId } },
+        include: { supplierReturn: { include: { supplier: true, employee: true } } },
+      }),
+    ]);
+
+    const allItems = [
+      ...purchaseItems.map(item => ({ ...item, type: 'PURCHASE', date: item.purchase.created_at })),
+      ...saleItems.map(item => ({ ...item, type: 'SALE', date: item.sale.created_at })),
+      ...returnItems.map(item => ({ ...item, type: 'RETURN', date: item.return.created_at })),
+      ...supplierReturnItems.map(item => ({ ...item, type: 'SUPPLIER_RETURN', date: item.supplierReturn.created_at })),
+    ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    const total = allItems.length;
+    const data = allItems.slice(skip, skip + limit);
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async getStockMovements(companyId: number, id: number, pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.stockMovement.findMany({
+        where: { single_device_id: id, company_id: companyId },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.stockMovement.count({
+        where: { single_device_id: id, company_id: companyId },
+      }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async update(companyId: number, id: number, dto: UpdateSingleDeviceDto) {

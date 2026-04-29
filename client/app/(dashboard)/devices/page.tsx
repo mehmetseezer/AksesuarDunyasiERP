@@ -175,6 +175,11 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
       headerClassName: 'w-20',
       render: (row) => canEdit ? (
         <div className="flex items-center gap-1 justify-end">
+          <Link href={`/devices/bulk/${row.id}`}>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 hover:text-primary" title="Geçmişi İncele">
+              <BarChart3 className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
           <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setEditTarget(row); setShowForm(true); }}>
             <Edit2 className="h-3.5 w-3.5" />
           </Button>

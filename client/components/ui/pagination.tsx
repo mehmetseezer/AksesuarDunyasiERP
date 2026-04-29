@@ -53,7 +53,9 @@ const PaginationLink = ({
         size,
       }),
       isActive && 'border-primary/30 bg-primary/5 font-semibold text-primary',
-      'h-9 w-9 rounded-lg text-sm transition-all',
+      'rounded-lg text-sm transition-all',
+      size === 'icon' && 'h-9 w-9',
+      size === 'icon-xs' && 'h-7 w-7',
       className,
     )}
     {...props}
@@ -116,6 +118,7 @@ interface PaginationBarProps {
   onLimitChange?: (limit: number) => void;
   className?: string;
   showJumpTo?: boolean;
+  compact?: boolean;
 }
 
 function getPageNumbers(current: number, total: number): (number | 'ellipsis')[] {
@@ -148,6 +151,7 @@ export function PaginationBar({
   onLimitChange,
   className,
   showJumpTo = true,
+  compact = false,
 }: PaginationBarProps) {
   const [jumpValue, setJumpValue] = React.useState('');
 
@@ -165,31 +169,37 @@ export function PaginationBar({
   };
 
   return (
-    <div className={cn('flex flex-col items-center gap-3 sm:flex-row sm:justify-between w-full px-2', className)}>
+    <div className={cn(
+      'flex flex-col items-center gap-3 sm:flex-row sm:justify-between w-full px-2',
+      compact && 'gap-2 justify-center py-1',
+      className
+    )}>
       {/* Left: limit selector */}
-      <div className="flex items-center gap-2 shrink-0">
-        {onLimitChange && limit && (
-          <select
-            value={limit}
-            onChange={(e) => onLimitChange(Number(e.target.value))}
-            className="h-8 rounded-lg border border-border bg-background px-2 text-xs focus:outline-none focus:ring-2 focus:ring-ring/50"
-          >
-            {[10, 15, 25, 50, 100].map(val => (
-              <option key={val} value={val}>{val} / Sayfa</option>
-            ))}
-          </select>
-        )}
-        {totalPages > 0 && (
-          <p className="text-xs text-muted-foreground ml-2 hidden sm:block">
-            Sayfa <span className="font-semibold text-foreground">{page}</span> / {totalPages}
-          </p>
-        )}
-      </div>
+      {!compact && (
+        <div className="flex items-center gap-2 shrink-0">
+          {onLimitChange && limit && (
+            <select
+              value={limit}
+              onChange={(e) => onLimitChange(Number(e.target.value))}
+              className="h-8 rounded-lg border border-border bg-background px-2 text-xs focus:outline-none focus:ring-2 focus:ring-ring/50"
+            >
+              {[10, 15, 25, 50, 100].map(val => (
+                <option key={val} value={val}>{val} / Sayfa</option>
+              ))}
+            </select>
+          )}
+          {totalPages > 0 && (
+            <p className="text-xs text-muted-foreground ml-2 hidden sm:block">
+              Sayfa <span className="font-semibold text-foreground">{page}</span> / {totalPages}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Center: nav buttons */}
       {totalPages > 1 && (
-        <Pagination className="w-auto mx-0 flex-1">
-          <PaginationContent>
+        <Pagination className={cn("w-auto mx-0", !compact && "flex-1")}>
+          <PaginationContent className={cn(compact && "gap-0.5")}>
             {/* First page */}
             <PaginationItem>
               <button
@@ -198,11 +208,12 @@ export function PaginationBar({
                 aria-label="İlk sayfa"
                 className={cn(
                   buttonVariants({ variant: 'ghost', size: 'icon' }),
-                  'h-9 w-9 rounded-lg',
+                  compact ? 'h-7 w-7' : 'h-9 w-9',
+                  'rounded-lg',
                   page <= 1 && 'cursor-not-allowed opacity-40',
                 )}
               >
-                <ChevronsLeft className="h-4 w-4" />
+                <ChevronsLeft className={cn(compact ? "h-3 w-3" : "h-4 w-4")} />
               </button>
             </PaginationItem>
 
@@ -211,20 +222,27 @@ export function PaginationBar({
               <PaginationPrevious
                 onClick={() => onPageChange(page - 1)}
                 disabled={page <= 1}
-                className={page <= 1 ? 'cursor-not-allowed opacity-40' : ''}
-              />
+                className={cn(
+                  compact ? 'h-7 w-7' : 'h-9 w-9',
+                  page <= 1 ? 'cursor-not-allowed opacity-40' : ''
+                )}
+              >
+                <ChevronLeft className={cn(compact ? "h-3 w-3" : "h-4 w-4")} />
+              </PaginationPrevious>
             </PaginationItem>
 
             {pageNumbers.map((num, idx) =>
               num === 'ellipsis' ? (
                 <PaginationItem key={`ellipsis-${idx}`}>
-                  <PaginationEllipsis />
+                  <PaginationEllipsis className={cn(compact && "h-7 w-7")} />
                 </PaginationItem>
               ) : (
                 <PaginationItem key={num}>
                   <PaginationLink
                     isActive={num === page}
                     onClick={() => onPageChange(num)}
+                    size={compact ? "icon-xs" : "icon"}
+                    className={cn(compact && "h-7 w-7 text-[11px]")}
                   >
                     {num}
                   </PaginationLink>
@@ -237,8 +255,13 @@ export function PaginationBar({
               <PaginationNext
                 onClick={() => onPageChange(page + 1)}
                 disabled={page >= totalPages}
-                className={page >= totalPages ? 'cursor-not-allowed opacity-40' : ''}
-              />
+                className={cn(
+                  compact ? 'h-7 w-7' : 'h-9 w-9',
+                  page >= totalPages ? 'cursor-not-allowed opacity-40' : ''
+                )}
+              >
+                <ChevronRight className={cn(compact ? "h-3 w-3" : "h-4 w-4")} />
+              </PaginationNext>
             </PaginationItem>
 
             {/* Last page */}
@@ -249,11 +272,12 @@ export function PaginationBar({
                 aria-label="Son sayfa"
                 className={cn(
                   buttonVariants({ variant: 'ghost', size: 'icon' }),
-                  'h-9 w-9 rounded-lg',
+                  compact ? 'h-7 w-7' : 'h-9 w-9',
+                  'rounded-lg',
                   page >= totalPages && 'cursor-not-allowed opacity-40',
                 )}
               >
-                <ChevronsRight className="h-4 w-4" />
+                <ChevronsRight className={cn(compact ? "h-3 w-3" : "h-4 w-4")} />
               </button>
             </PaginationItem>
           </PaginationContent>
@@ -261,7 +285,7 @@ export function PaginationBar({
       )}
 
       {/* Right: jump to page */}
-      {showJumpTo && totalPages > 5 && (
+      {!compact && showJumpTo && totalPages > 5 && (
         <form onSubmit={handleJump} className="flex items-center gap-2 shrink-0">
           <span className="text-xs text-muted-foreground">Git:</span>
           <input
