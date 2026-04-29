@@ -22,16 +22,21 @@ export interface Employee {
   role: Role;
   status: EmployeeStatus;
   last_login_at: string | null;
+  employment_date?: string | null;
   salary: string | number;
   commission_balance: string | number;
   advance_balance: string | number;
   balance: string | number;
   created_at: string;
   updated_at: string;
+  calculated_balance?: string | number;
+  ledgers?: Ledger[];
   _count?: {
     sales: number;
     purchases: number;
   };
+  commissionRules?: CommissionRule[];
+  commissions?: Commission[];
 }
 
 // ==================== PRODUCTS ====================
@@ -80,6 +85,8 @@ export interface Customer {
   phone: string;
   identity_no: string | null;
   balance: string;
+  calculated_balance?: string | number;
+  ledgers?: Ledger[];
   created_at: string;
   updated_at: string;
   sales?: Sale[];
@@ -358,3 +365,29 @@ export interface SupplierReturn {
   purchase?: { id: number } | null;
   items?: SupplierReturnItem[];
 }
+
+// ==================== LEDGER ====================
+
+export type LedgerType = 
+  | 'SALARY'
+  | 'SALARY_PAYMENT'
+  | 'COMMISSION'
+  | 'ADVANCE'
+  | 'EXPENSE'
+  | 'SALE'
+  | 'CUSTOMER_PAYMENT'
+  | 'RETURN'
+  | 'ADJUSTMENT';
+
+export interface Ledger {
+  id: number;
+  company_id: number;
+  employee_id?: number;
+  customer_id?: number;
+  type: LedgerType;
+  amount: string;
+  reference_id?: number;
+  description?: string;
+  created_at: string;
+}
+

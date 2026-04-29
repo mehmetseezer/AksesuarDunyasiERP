@@ -39,7 +39,7 @@ import { Role, EmployeeStatus } from '@prisma/client';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('employees')
 export class EmployeeController {
-  constructor(private readonly employeeService: EmployeeService) {}
+  constructor(private readonly employeeService: EmployeeService) { }
 
   @Post()
   @Roles(Role.ADMIN, Role.MANAGER)
@@ -53,8 +53,8 @@ export class EmployeeController {
     @CurrentUser() currentUser: any,  // ✅ CurrentUser kullan
   ) {
     return this.employeeService.create(
-      companyId, 
-      createEmployeeDto, 
+      companyId,
+      createEmployeeDto,
       currentUser.role,
       currentUser.id,  // ✅ currentEmployeeId eklendi
     );
@@ -211,5 +211,17 @@ export class EmployeeController {
     @CurrentUser() currentUser: any,
   ) {
     return this.employeeService.accrueSalary(companyId, id, currentUser.id);
+  }
+
+  @Post(':id/advance')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Personele avans ver' })
+  async giveAdvance(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: GiveAdvanceDto,
+    @CurrentUser() currentUser: any,
+  ) {
+    return this.employeeService.giveAdvance(companyId, id, currentUser.id, dto);
   }
 }

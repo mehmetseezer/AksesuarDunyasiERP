@@ -197,7 +197,7 @@ export default function CompaniesPage() {
             setIsEditOpen(false);
             setSelectedCompany(null);
           }}
-          onSuccess={fetchCompanies}
+          onSuccess={refetch}
         />
       )}
     </div>

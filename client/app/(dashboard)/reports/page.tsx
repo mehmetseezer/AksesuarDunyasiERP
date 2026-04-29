@@ -15,7 +15,11 @@ import {
   ArrowDownRight,
   Calendar,
   Users,
+  Download,
+  FileText,
 } from 'lucide-react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import {
   BarChart,
   Bar,
@@ -41,6 +45,7 @@ import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/contexts/AuthContext';
 import api from '@/lib/axios';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -290,6 +295,8 @@ function EndOfDayTab() {
   const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const { user } = useAuth();
+  const companyName = user?.company_name || 'Nexus İşletme';
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -323,6 +330,10 @@ function EndOfDayTab() {
           <RefreshCcw className={cn("h-4 w-4", isLoading && "animate-spin")} />
           Yenile
         </Button>
+        <Button onClick={() => exportToPDF(data, date, companyName)} disabled={isLoading || !data} variant="default" className="gap-2 bg-indigo-600 hover:bg-indigo-700 ml-auto">
+          <Download className="h-4 w-4" />
+          PDF İndir
+        </Button>
       </div>
 
       {data && (
@@ -353,6 +364,30 @@ function EndOfDayTab() {
                   <Money amount={data.summary.netProfit} layout="vertical" valueClassName={cn("text-xl sm:text-2xl font-black", data.summary.netProfit >= 0 ? "text-success" : "text-destructive")} className="mx-auto" />
               </CardContent>
             </Card>
+          </div>
+
+          {/* New detailed summary row for counts */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="flex flex-col p-4 bg-muted/30 rounded-xl border border-border/40">
+              <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satılan Ürün Adedi</span>
+              <span className="text-lg font-bold">
+                {data.details.sales.reduce((acc: number, s: any) => acc + s.items.reduce((ia: number, it: any) => ia + (it.quantity || 1), 0), 0)} Adet
+              </span>
+            </div>
+            <div className="flex flex-col p-4 bg-muted/30 rounded-xl border border-border/40">
+              <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest mb-1">Alınan Ürün Adedi</span>
+              <span className="text-lg font-bold">
+                {data.details.purchases.reduce((acc: number, s: any) => acc + s.items.reduce((ia: number, it: any) => ia + (it.quantity || 1), 0), 0)} Adet
+              </span>
+            </div>
+            <div className="flex flex-col p-4 bg-muted/30 rounded-xl border border-border/40">
+              <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satış İşlemi</span>
+              <span className="text-lg font-bold">{data.details.sales.length} İşlem</span>
+            </div>
+            <div className="flex flex-col p-4 bg-muted/30 rounded-xl border border-border/40">
+              <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest mb-1">Alım İşlemi</span>
+              <span className="text-lg font-bold">{data.details.purchases.length} İşlem</span>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-6">
@@ -467,6 +502,126 @@ function EndOfDayTab() {
     </div>
   );
 }
+
+// ─── PDF Export Logic ─────────────────────────────────────────
+const tr = (text: string) => {
+  if (!text) return '';
+  const map: any = {
+    'ğ': 'g', 'Ğ': 'G', 'ü': 'u', 'Ü': 'U', 'ş': 's', 'Ş': 'S',
+    'ı': 'i', 'İ': 'I', 'ö': 'o', 'Ö': 'O', 'ç': 'c', 'Ç': 'C'
+  };
+  return text.replace(/[ğĞüÜşŞıİöÖçÇ]/g, (m) => map[m]);
+};
+
+async function exportToPDF(data: any, date: string, companyName: string) {
+  if (!data) return;
+
+  const doc = new jsPDF();
+  const formattedDate = new Date(date).toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' });
+
+  // Header & Branding
+  doc.setFontSize(22);
+  doc.setTextColor(0); 
+  doc.text(tr('GÜN SONU RAPORU'), 14, 25);
+  
+  doc.setFontSize(14);
+  doc.setTextColor(0);
+  doc.text(tr(companyName), 14, 33);
+
+  doc.setFontSize(10);
+  doc.setTextColor(100); 
+  doc.text(`${tr('Tarih')}: ${tr(formattedDate)}`, 14, 39);
+
+  (doc as any).lastAutoTable = { finalY: 40 };
+
+  // Sales Table (Satilan Cihazlar)
+  doc.setFontSize(12);
+  doc.setTextColor(0);
+  doc.text(tr('SATILAN CIHAZLAR'), 14, (doc as any).lastAutoTable.finalY + 12);
+
+  const formatItems = (items: any[]) => {
+    return items.map((it: any) => {
+      const name = it.bulkProduct 
+        ? `${it.bulkProduct.brand} ${it.bulkProduct.model}` 
+        : (it.singleDevice?.name || 'Bilinmeyen Cihaz');
+      const imei = it.singleDevice?.imei ? ` (IMEI: ${it.singleDevice.imei})` : '';
+      return `${it.quantity}x ${name}${imei}`;
+    }).join('\n');
+  };
+
+  const salesRows = [...data.details.sales]
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    .map((s: any, index: number) => [
+      index + 1,
+      `${tr(s.customer?.name || 'Genel Musteri')}\nTC: ${s.customer?.identity_no || '—'}\nTel: ${s.customer?.phone || '—'}`,
+      tr(formatItems(s.items)),
+      tr(s.employee?.name || '—'),
+      `TL ${Number(s.total_amount).toLocaleString('tr-TR')}`
+    ]);
+
+  autoTable(doc, {
+    startY: (doc as any).lastAutoTable.finalY + 16,
+    head: [[tr('Sira No'), tr('Musteri Bilgileri'), tr('Cihaz / IMEI'), tr('Islemi Yapan'), tr('Tutar')]],
+    body: salesRows.length > 0 ? salesRows : [[tr('—'), tr('—'), tr('Satis yapilmadi'), tr('—'), tr('—')]],
+    theme: 'grid',
+    headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0], fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 3 },
+    columnStyles: { 0: { cellWidth: 15, halign: 'center' } }
+  });
+
+  // New Page for Purchases
+  doc.addPage();
+  
+  // Header on second page
+  doc.setFontSize(14);
+  doc.setTextColor(0);
+  doc.text(tr(companyName), 14, 20);
+  doc.setFontSize(10);
+  doc.setTextColor(100);
+  doc.text(`${tr('ALINAN CIHAZLAR')} - ${tr(formattedDate)}`, 14, 26);
+
+  // Purchases Table (Alinan Cihazlar)
+  const purchaseRows = [...data.details.purchases]
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    .map((p: any, index: number) => {
+      const tlAmount = Number(p.total_amount);
+      const usdRate = Number(p.usd_rate) || 0;
+      const usdAmount = usdRate > 0 ? (tlAmount / usdRate).toFixed(2) : '—';
+      
+      return [
+        index + 1,
+        p.supplier ? `${tr(p.supplier.name)}\nTel: ${p.supplier.phone || '—'}` : (p.customer ? `${tr(p.customer.name)}\nTC: ${p.customer.identity_no || '—'}` : 'Bilinmiyor'),
+        tr(formatItems(p.items)),
+        tr(p.employee?.name || '—'),
+        `TL ${tlAmount.toLocaleString('tr-TR')}${usdRate > 0 ? `\n$${usdAmount} (Kur: ${usdRate})` : ''}`
+      ];
+    });
+
+  autoTable(doc, {
+    startY: 35,
+    head: [[tr('Sira No'), tr('Tedarikci / Musteri'), tr('Cihaz / IMEI'), tr('Islemi Yapan'), tr('Tutar')]],
+    body: purchaseRows.length > 0 ? purchaseRows : [[tr('—'), tr('—'), tr('Alim yapilmadi'), tr('—'), tr('—')]],
+    theme: 'grid',
+    headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0], fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 3 },
+    columnStyles: { 0: { cellWidth: 15, halign: 'center' } }
+  });
+
+  // Footer
+  const pageCount = (doc as any).internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(150);
+    const pageHeight = doc.internal.pageSize.getHeight();
+    doc.text(`Sayfa ${i} / ${pageCount}`, 14, pageHeight - 10);
+  }
+
+  // Open in new tab for preview instead of direct download
+  const blob = doc.output('bloburl');
+  window.open(blob, '_blank');
+}
+
 
 // ─── Daily Sales (from /reports/sales) ───────────────────────
 function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {

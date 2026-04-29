@@ -229,12 +229,13 @@ export class ReportService {
       expenses,
       incomes,
       returns,
+      trades,
       cashRegister,
     ] = await Promise.all([
       this.prisma.sale.findMany({
         where,
         include: { 
-          customer: { select: { name: true } },
+          customer: { select: { name: true, identity_no: true, phone: true } },
           employee: { select: { name: true } },
           items: { include: { bulkProduct: true, singleDevice: true } }
         },
@@ -243,7 +244,8 @@ export class ReportService {
       this.prisma.purchase.findMany({
         where,
         include: { 
-          supplier: { select: { name: true } },
+          supplier: { select: { name: true, phone: true } },
+          customer: { select: { name: true, identity_no: true, phone: true } },
           employee: { select: { name: true } },
           items: { include: { bulkProduct: true, singleDevice: true } }
         },
@@ -262,10 +264,21 @@ export class ReportService {
       this.prisma.return.findMany({
         where,
         include: { 
-          customer: { select: { name: true } },
-          employee: { select: { name: true } }
+          customer: { select: { name: true, identity_no: true, phone: true } },
+          employee: { select: { name: true } },
+          items: { include: { bulkProduct: true, singleDevice: true } }
         },
         orderBy: { created_at: 'desc' },
+      }),
+      this.prisma.trade.findMany({
+        where,
+        include: {
+          customer: { select: { name: true, identity_no: true, phone: true } },
+          employee: { select: { name: true } },
+          purchase: { include: { items: { include: { bulkProduct: true, singleDevice: true } } } },
+          sale: { include: { items: { include: { bulkProduct: true, singleDevice: true } } } }
+        },
+        orderBy: { created_at: 'desc' }
       }),
       this.prisma.cashRegister.findUnique({
         where: { company_id: companyId },
@@ -298,6 +311,7 @@ export class ReportService {
         expenses,
         incomes,
         returns,
+        trades,
       },
     };
   }

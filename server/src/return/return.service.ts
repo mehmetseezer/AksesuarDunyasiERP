@@ -13,6 +13,7 @@ import {
   ItemStatus,
   TransactionStatus,
   CashTransactionType,
+  LedgerType,
 } from '@prisma/client';
 
 @Injectable()
@@ -102,31 +103,6 @@ export class ReturnService {
         });
       }
 
-      // a. Komisyon Güncelleme / İptali
-      const refundRatio = dto.refund_amount / totalReturnAmount;
-      const originalCommission = await tx.commission.findUnique({ where: { sale_id: sale.id } });
-
-      if (originalCommission) {
-        const newCommissionAmount = Number(originalCommission.amount) * (1 - refundRatio);
-        const commissionDiff = Number(originalCommission.amount) - newCommissionAmount;
-
-        if (newCommissionAmount > 0) {
-          await tx.commission.update({
-            where: { id: originalCommission.id },
-            data: { amount: newCommissionAmount },
-          });
-        } else {
-          await tx.commission.delete({ where: { id: originalCommission.id } });
-        }
-
-        if (commissionDiff !== 0) {
-          await tx.employee.update({
-            where: { id: sale.employee_id },
-            data: { commission_balance: { decrement: commissionDiff } },
-          });
-        }
-      }
-
       // b. Kâr Güncelleme
       let returnedItemsCost = 0;
       for (const data of returnItemsData) {
@@ -171,6 +147,71 @@ export class ReturnService {
           }
         },
       });
+
+      // d. Komisyon Güncelleme / İptali (Ledger Kaydı Dahil)
+      const refundRatio = dto.refund_amount / totalReturnAmount;
+      const originalCommission = await tx.commission.findUnique({ where: { sale_id: sale.id } });
+
+      if (originalCommission) {
+        const newCommissionAmount = Number(originalCommission.amount) * (1 - refundRatio);
+        const commissionDiff = Number(originalCommission.amount) - newCommissionAmount;
+
+        if (newCommissionAmount > 0) {
+          await tx.commission.update({
+            where: { id: originalCommission.id },
+            data: { amount: newCommissionAmount },
+          });
+        } else {
+          await tx.commission.delete({ where: { id: originalCommission.id } });
+        }
+
+        if (commissionDiff !== 0) {
+          await tx.employee.update({
+            where: { id: sale.employee_id },
+            data: { commission_balance: { decrement: commissionDiff } },
+          });
+
+          await tx.employeeLedger.create({
+            data: {
+              company_id: companyId,
+              employee_id: sale.employee_id,
+              type: LedgerType.ADJUSTMENT,
+              amount: -commissionDiff,
+              reference_id: returnRecord.id,
+              description: `İade #${returnRecord.id} kaynaklı komisyon düzeltmesi (Satış #${sale.id})`,
+            },
+          });
+        }
+      }
+
+      // e. Customer Ledger Kaydı
+      if (sale.customer_id) {
+        // İade Tutarı (Borç Azalır)
+        await tx.customerLedger.create({
+          data: {
+            company_id: companyId,
+            customer_id: sale.customer_id,
+            type: LedgerType.RETURN,
+            amount: -totalReturnAmount,
+            reference_id: returnRecord.id,
+            description: `İade #${returnRecord.id} (Satış #${sale.id})`,
+          },
+        });
+
+        // Nakit İade (Borç Geri Artar - Müşteri nakit aldı)
+        if (dto.refund_amount > 0) {
+          await tx.customerLedger.create({
+            data: {
+              company_id: companyId,
+              customer_id: sale.customer_id,
+              type: LedgerType.CUSTOMER_PAYMENT,
+              amount: dto.refund_amount,
+              reference_id: returnRecord.id,
+              description: `İade #${returnRecord.id} Nakit İade`,
+            },
+          });
+        }
+      }
 
       // d. Satış durumunu güncelle
       const allItems = await tx.saleItem.findMany({ where: { sale_id: sale.id } });

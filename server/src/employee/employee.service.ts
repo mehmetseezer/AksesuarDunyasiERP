@@ -5,21 +5,27 @@ import {
   ConflictException,
   ForbiddenException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import * as bcrypt from 'bcrypt';
-import { Role, EmployeeStatus, AuditAction } from '@prisma/client';
+import { Role, EmployeeStatus, AuditAction, LedgerType } from '@prisma/client';
 
 @Injectable()
 export class EmployeeService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(EmployeeService.name);
+
+  constructor(private readonly prisma: PrismaService) { }
 
   private async hashPassword(password: string): Promise<string> {
     return bcrypt.hash(password, 10);
   }
+
+
 
   async create(companyId: number, dto: CreateEmployeeDto, creatorRole: Role, creatorId: number) {
     // Sadece ADMIN ve MANAGER personel oluşturabilir
@@ -50,6 +56,7 @@ export class EmployeeService {
         password_hash,
         role: dto.role || Role.STAFF,
         salary: dto.salary || 0,
+        employment_date: dto.employment_date || new Date(),
       },
     });
 
@@ -142,6 +149,10 @@ export class EmployeeService {
           include: {
             rule: { select: { name: true } }
           }
+        },
+        ledgers: {
+          take: 50,
+          orderBy: { created_at: 'desc' },
         }
       },
     });
@@ -150,9 +161,14 @@ export class EmployeeService {
       throw new NotFoundException('Personel bulunamadı');
     }
 
+    const calculatedBalance = await this.getEmployeeBalance(id);
+
     // Hash'li password'ü gizle
     const { password_hash, ...result } = employee;
-    return result;
+    return {
+      ...result,
+      calculated_balance: calculatedBalance,
+    };
   }
 
   async update(
@@ -437,7 +453,78 @@ export class EmployeeService {
     };
   }
 
-  // addAdvance removed as per user request
+  async getEmployeeBalance(employeeId: number): Promise<number> {
+    const aggregate = await this.prisma.employeeLedger.aggregate({
+      where: { employee_id: employeeId },
+      _sum: { amount: true },
+    });
+    return Number(aggregate._sum.amount || 0);
+  }
+
+  async giveAdvance(companyId: number, employeeId: number, currentEmployeeId: number, dto: { amount: number; description?: string }) {
+    return this.prisma.$transaction(async (tx) => {
+      const employee = await tx.employee.findFirst({
+        where: { id: employeeId, company_id: companyId, deleted_at: null },
+      });
+
+      if (!employee) throw new NotFoundException('Personel bulunamadı');
+
+      const amount = Math.abs(Number(dto.amount));
+
+      // 1. Ledger kaydı oluştur (Negatif - Şirketten para çıktı, personel borçlandı)
+      await tx.employeeLedger.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          type: LedgerType.ADVANCE,
+          amount: -amount,
+          description: dto.description || 'Personel Avansı',
+        },
+      });
+
+      // 2. Bakiyeleri güncelle (Cached)
+      await tx.employee.update({
+        where: { id: employeeId },
+        data: { 
+          balance: { decrement: amount },
+          advance_balance: { increment: amount } 
+        },
+      });
+
+      // 3. Kasa çıkışı
+      const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
+      if (!cashRegister) throw new BadRequestException('Kasa bulunamadı');
+
+      await tx.cashRegister.update({
+        where: { id: cashRegister.id },
+        data: { balance: { decrement: amount } },
+      });
+
+      await tx.cashTransaction.create({
+        data: {
+          company_id: companyId,
+          cash_register_id: cashRegister.id,
+          type: 'EXPENSE_OUT',
+          amount: amount,
+          description: `Personel Avansı: ${employee.name}`,
+        },
+      });
+
+      // 4. Gider kaydı
+      await tx.expense.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          title: `Personel Avansı: ${employee.name}`,
+          amount: amount,
+          category: 'AVANS',
+          description: dto.description,
+        },
+      });
+
+      return { message: 'Avans başarıyla verildi' };
+    });
+  }
 
   async makePayment(companyId: number, employeeId: number, currentEmployeeId: number, dto: any) {
     return this.prisma.$transaction(async (tx) => {
@@ -448,14 +535,27 @@ export class EmployeeService {
       if (!employee) throw new NotFoundException('Personel bulunamadı');
 
       const amount = Number(dto.amount);
-      
-      // 1. Bakiyeleri güncelle (Ödeme her zaman genel bakiyeyi düşürür)
+
+      // 1. Ledger kaydı oluştur (Negatif - Ödeme yapıldı, personelin alacağı azaldı)
+      await tx.employeeLedger.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          type: dto.category === 'MAAŞ' ? LedgerType.SALARY_PAYMENT : LedgerType.EXPENSE,
+          amount: -amount,
+          description: dto.description || `${dto.category} ödemesi`,
+        },
+      });
+
+      // 2. Bakiyeleri güncelle (Cached)
       const updateData: any = {
         balance: { decrement: amount }
       };
 
-      // Eğer komisyon ödeniyorsa, komisyon bakiyesinden de düş
       if (dto.category === 'KOMİSYON') {
+        if (Number(employee.commission_balance || 0) < amount) {
+          throw new BadRequestException(`Yetersiz komisyon bakiyesi. Mevcut: ${employee.commission_balance} ₺`);
+        }
         updateData.commission_balance = { decrement: amount };
       }
 
@@ -464,7 +564,7 @@ export class EmployeeService {
         data: updateData,
       });
 
-      // 2. Kasa kontrolü ve güncelleme (Nakit çıkışı)
+      // 3. Kasa kontrolü ve güncelleme (Nakit çıkışı)
       const cashRegister = await tx.cashRegister.findUnique({ where: { company_id: companyId } });
       if (!cashRegister) throw new BadRequestException('Kasa bulunamadı');
 
@@ -473,19 +573,19 @@ export class EmployeeService {
         data: { balance: { decrement: amount } },
       });
 
-      // 3. Gider kaydı oluştur (Giderler sayfasında görünmesi için)
+      // 4. Gider kaydı oluştur
       await tx.expense.create({
         data: {
           company_id: companyId,
           employee_id: employeeId,
           title: `${dto.category} Ödemesi: ${employee.name}`,
           amount: amount,
-          category: dto.category, // MAAŞ, KOMİSYON, BONUS
+          category: dto.category,
           description: dto.description || `${dto.category} ödemesi`,
         },
       });
 
-      // 4. Kasa hareketi (Kasa geçmişinde görünmesi için)
+      // 5. Kasa hareketi
       await tx.cashTransaction.create({
         data: {
           company_id: companyId,
@@ -493,18 +593,6 @@ export class EmployeeService {
           type: 'EXPENSE_OUT',
           amount: amount,
           description: `${dto.category} Ödemesi: ${employee.name}`,
-        },
-      });
-
-      // 5. Audit Log
-      await tx.auditLog.create({
-        data: {
-          company_id: companyId,
-          employee_id: currentEmployeeId,
-          action: 'EMPLOYEE_UPDATE',
-          entity: 'Employee',
-          entity_id: employeeId,
-          new_value: { action: 'PAYMENT', category: dto.category, amount: amount },
         },
       });
 
@@ -523,7 +611,18 @@ export class EmployeeService {
 
       const salaryAmount = Number(employee.salary);
 
-      // Bakiyeyi artır (Maaş hak edildi)
+      // 1. Ledger kaydı oluştur (Pozitif - Maaş hak edildi, şirketin personele borcu arttı)
+      await tx.employeeLedger.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          type: LedgerType.SALARY,
+          amount: salaryAmount,
+          description: `${new Date().toLocaleString('tr-TR', { month: 'long', year: 'numeric' })} Maaş Tahakkuku`,
+        },
+      });
+
+      // 2. Bakiyeyi artır (Maaş hak edildi)
       await tx.employee.update({
         where: { id: employeeId },
         data: { balance: { increment: salaryAmount } },
@@ -576,5 +675,91 @@ export class EmployeeService {
         totalPages: Math.ceil(total / limit),
       },
     };
+  }
+
+  // ==================== AUTOMATION ====================
+
+  /**
+   * Her ayın 1'inde gece yarısı tüm personellerin maaşlarını otomatik olarak tahakkuk ettirir.
+   */
+  @Cron(CronExpression.EVERY_1ST_DAY_OF_MONTH_AT_MIDNIGHT)
+  async handleMonthlySalaryAccrual() {
+    this.logger.log('Aylık otomatik maaş tahakkuku başlatıldı...');
+    
+    const now = new Date();
+    const monthName = now.toLocaleString('tr-TR', { month: 'long', year: 'numeric' });
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    // 1. Tüm aktif ve maaşı olan personelleri getir
+    const employees = await this.prisma.employee.findMany({
+      where: {
+        status: 'ACTIVE',
+        deleted_at: null,
+        salary: { gt: 0 },
+      },
+    });
+
+    for (const employee of employees) {
+      try {
+        // İşe giriş tarihini belirle
+        let employmentDate = employee.employment_date ? new Date(employee.employment_date) : null;
+        
+        // Eğer ayarlanmamışsa, kaydolduğu ayın 1'i olarak kabul et
+        if (!employmentDate) {
+          const createdAt = new Date(employee.created_at);
+          employmentDate = new Date(createdAt.getFullYear(), createdAt.getMonth(), 1);
+          this.logger.warn(`${employee.name} için işe giriş tarihi ayarlanmamış, ${employmentDate.toLocaleDateString()} (kayıt ayı başı) olarak kabul ediliyor.`);
+        }
+
+        const oneMonthAfter = new Date(employmentDate);
+        oneMonthAfter.setMonth(oneMonthAfter.getMonth() + 1);
+
+        if (now < oneMonthAfter) {
+          this.logger.log(`${employee.name} henüz 1 ayını doldurmadı (Giriş: ${employmentDate.toLocaleDateString()}), maaş tahakkuku atlanıyor.`);
+          continue;
+        }
+
+        await this.prisma.$transaction(async (tx) => {
+          // Bu ay için zaten tahakkuk yapılmış mı kontrol et
+          const existing = await tx.employeeLedger.findFirst({
+            where: {
+              employee_id: employee.id,
+              type: LedgerType.SALARY,
+              created_at: { gte: startOfMonth },
+            },
+          });
+
+          if (existing) {
+            this.logger.warn(`${employee.name} için ${monthName} maaşı zaten tahakkuk ettirilmiş, atlanıyor.`);
+            return;
+          }
+
+          const salaryAmount = Number(employee.salary);
+
+          // 1. Ledger kaydı (Alacak artışı)
+          await tx.employeeLedger.create({
+            data: {
+              company_id: employee.company_id,
+              employee_id: employee.id,
+              type: LedgerType.SALARY,
+              amount: salaryAmount,
+              description: `${monthName} Maaş Tahakkuku (Otomatik)`,
+            },
+          });
+
+          // 2. Bakiyeyi güncelle
+          await tx.employee.update({
+            where: { id: employee.id },
+            data: { balance: { increment: salaryAmount } },
+          });
+
+          this.logger.log(`${employee.name} için ${salaryAmount} ₺ maaş tahakkuk ettirildi.`);
+        });
+      } catch (error) {
+        this.logger.error(`${employee.name} için maaş tahakkuku sırasında hata: ${error.message}`);
+      }
+    }
+
+    this.logger.log('Aylık otomatik maaş tahakkuku tamamlandı.');
   }
 }

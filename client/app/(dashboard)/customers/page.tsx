@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Money } from '@/components/ui/money';
-import { validatePhone } from '@/lib/validation';
 import Link from 'next/link';
 import {
   Users,
@@ -12,7 +11,6 @@ import {
   CreditCard,
   Edit2,
   AlertCircle,
-  CheckCircle2,
   Loader2,
   Trash2,
 } from 'lucide-react';
@@ -29,15 +27,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
 import { PaginationBar } from '@/components/ui/pagination';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
@@ -46,6 +36,7 @@ import api from '@/lib/axios';
 import { Customer } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { CustomerFormModal } from '@/components/customer-form-modal';
+import { CustomerPaymentModal } from '@/components/customer-payment-modal';
 
 export default function CustomersPage() {
   const { isAdmin } = useRole();
@@ -58,12 +49,11 @@ export default function CustomersPage() {
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data: customers, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<Customer>(
+  const { data: customers, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Customer>(
     '/customers',
-    { search: search || undefined },
+    { search: search.trim() || undefined },
     { initialLimit: 15 }
   );
-
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -179,83 +169,72 @@ export default function CustomersPage() {
         </Button>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-        <Card className="border-border/60">
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Toplam Müşteri</p>
-            <p className="text-3xl font-bold mt-1">{meta.total}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-border/60">
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Borçlu Müşteri</p>
-            <p className="text-3xl font-bold mt-1 text-destructive">
-              {stats?.debtorCount ?? '...'}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="border-border/60 hidden sm:block">
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Toplam Alacak</p>
-            <p className="text-3xl font-bold mt-1 text-destructive">
-              {stats ? <Money amount={stats.totalDebt} /> : '...'}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Search */}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="İsim, telefon veya TC ara..."
-          className="pl-9"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
-      {/* Table */}
-      <DataTable
-        columns={columns}
-        data={customers}
-        isLoading={isLoading}
-        emptyText="Müşteri bulunamadı"
-        emptyIcon={<Users className="h-8 w-8 text-muted-foreground/40" />}
-        rowKey={(r) => r.id}
-        tableId="customers"
-      />
-
-      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
+      <Card className="border-border/60">
+        <CardContent className="p-0">
+          <div className="p-4 border-b border-border/60 flex items-center gap-4">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Müşteri adı veya telefon..."
+                className="pl-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
+          
+          <DataTable
+            columns={columns}
+            data={customers}
+            isLoading={isLoading}
+          />
+          
+          <div className="p-4 border-t border-border/60">
+            <PaginationBar
+              page={page}
+              totalPages={meta.totalPages}
+              onPageChange={goToPage}
+              limit={limit}
+              onLimitChange={changeLimit}
+            />
+          </div>
+        </CardContent>
+      </Card>
 
       {showForm && (
         <CustomerFormModal
           customer={editTarget}
-          onClose={() => { setShowForm(false); setEditTarget(null); }}
-          onSuccess={() => { refetch(); setShowForm(false); setEditTarget(null); }}
+          onClose={() => setShowForm(false)}
+          onSuccess={() => {
+            setShowForm(false);
+            refetch();
+          }}
         />
       )}
 
-      {showPayment && (
+      {showPayment && paymentTarget && (
         <CustomerPaymentModal
-          customer={paymentTarget!}
-          mode={paymentMode}
-          onClose={() => { setShowPayment(false); setPaymentTarget(null); }}
-          onSuccess={() => { refetch(); setShowPayment(false); setPaymentTarget(null); }}
+          customerId={paymentTarget.id}
+          customerName={paymentTarget.name}
+          initialMode={paymentMode}
+          onClose={() => setShowPayment(false)}
+          onSuccess={() => {
+            setShowPayment(false);
+            refetch();
+          }}
         />
       )}
 
       <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Müşteriyi silmek istediğinize emin misiniz?</AlertDialogTitle>
+            <AlertDialogTitle>Emin misiniz?</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{deleteTarget?.name}</strong> isimli müşteri sistemden silinecek. 
-              {Number(deleteTarget?.balance) > 0 && (
-                <div className="mt-2 p-2 bg-destructive/10 text-destructive rounded-lg text-xs font-bold">
-                  DİKKAT: Bu müşterinin {<Money amount={deleteTarget!.balance} />} borcu bulunmaktadır!
-                </div>
+              {deleteTarget?.name} isimli müşteriyi silmek istediğinize emin misiniz? 
+              {Number(deleteTarget?.balance) !== 0 && (
+                <span className="block mt-2 font-bold text-destructive">
+                  Dikkat: Müşterinin bakiyesi sıfır değildir!
+                </span>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -268,95 +247,5 @@ export default function CustomersPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  );
-}
-
-// ─── Payment Modal ──────────────────────────────────────────────
-function CustomerPaymentModal({
-  customer,
-  mode,
-  onClose,
-  onSuccess,
-}: {
-  customer: Customer;
-  mode: 'PAY' | 'RECEIVE';
-  onClose: () => void;
-  onSuccess: () => void;
-}) {
-  const [amount, setAmount] = useState('');
-  const [description, setDescription] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = async () => {
-    if (!amount || Number(amount) <= 0) { toast.error('Geçerli bir tutar girin'); return; }
-    setIsSubmitting(true);
-    try {
-      const endpoint = mode === 'PAY' ? `/customers/${customer.id}/pay` : `/customers/${customer.id}/receive`;
-      await api.post(endpoint, {
-        amount: Number(amount),
-        description: description || undefined,
-      });
-      onSuccess();
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? 'İşlem başarısız');
-    } finally { setIsSubmitting(false); }
-  };
-
-  return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{mode === 'PAY' ? 'Müşteriye Ödeme Yap' : 'Müşteriden Tahsilat Yap'}</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4 py-2">
-          <div className="rounded-xl bg-muted/40 p-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Müşteri:</span>
-              <span className="font-semibold">{customer.name}</span>
-            </div>
-            <div className="flex justify-between mt-1">
-              <span className="text-muted-foreground">Mevcut Bakiye:</span>
-              <span className={cn('font-bold', Number(customer.balance) > 0 ? 'text-destructive' : 'text-success')}>
-                {<Money amount={customer.balance} />}
-              </span>
-            </div>
-          </div>
-
-          <div className="form-field">
-            <Label>Tutar (₺)</Label>
-            <Input
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0.00"
-              autoFocus
-            />
-          </div>
-
-          <div className="form-field">
-            <Label>Açıklama (Opsiyonel)</Label>
-            <Input
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Örn: Borç kapama, Tahsilat..."
-            />
-          </div>
-
-          {error && (
-            <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{error}
-            </div>
-          )}
-        </div>
-        <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose}>İptal</Button>
-          <Button onClick={handleSubmit} disabled={isSubmitting} className="gap-2" variant={mode === 'PAY' ? 'destructive' : 'default'}>
-            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
-            {mode === 'PAY' ? 'Ödemeyi Onayla' : 'Tahsilatı Onayla'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

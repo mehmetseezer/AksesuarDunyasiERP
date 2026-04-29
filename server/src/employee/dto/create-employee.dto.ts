@@ -35,4 +35,9 @@ export class CreateEmployeeDto {
   @Min(0)
   @Type(() => Number)
   salary?: number;
+
+  @ApiProperty({ example: '2024-03-01', required: false })
+  @IsOptional()
+  @Type(() => Date)
+  employment_date?: Date;
 }

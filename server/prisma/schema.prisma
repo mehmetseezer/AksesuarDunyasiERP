@@ -24,6 +24,8 @@ model Company {
   commissionRules      CommissionRule[]
   package              Package?          @relation(fields: [package_id], references: [id])
   customers            Customer[]
+  employeeLedgers      EmployeeLedger[]
+  customerLedgers      CustomerLedger[]
   employees            Employee[]
   expenses             Expense[]
   incomes              Income[]
@@ -51,11 +53,12 @@ model Employee {
   last_login_at      DateTime?
   created_at         DateTime         @default(now())
   updated_at         DateTime         @updatedAt
-  deleted_at         DateTime?
+  employment_date    DateTime?
   advance_balance    Decimal          @default(0.00) @db.Decimal(12, 2)
   commission_balance Decimal          @default(0.00) @db.Decimal(12, 2)
-  balance            Decimal          @default(0.00) @db.Decimal(12, 2)
   salary             Decimal          @default(0.00) @db.Decimal(12, 2)
+  balance            Decimal          @default(0.00) @db.Decimal(12, 2)
+  deleted_at         DateTime?
   auditLogs          AuditLog[]
   commissionRules    CommissionRule[]
   commissions        Commission[]
@@ -68,6 +71,7 @@ model Employee {
   sales              Sale[]
   supplierReturns    SupplierReturn[]
   trades             Trade[]
+  ledgers            EmployeeLedger[]
 
   @@unique([company_id, email])
   @@index([company_id, role])
@@ -156,7 +160,7 @@ model Sale {
   supplier_amount Decimal?          @db.Decimal(12, 2)
   supplier_id     Int?
   usd_rate        Decimal           @default(0.0000) @db.Decimal(10, 4)
-  commission      Commission?
+  commissions     Commission[]
   returns         Return[]
   items           SaleItem[]
   company         Company           @relation(fields: [company_id], references: [id])
@@ -187,7 +191,7 @@ model Purchase {
   usd_rate        Decimal           @default(0.0000) @db.Decimal(10, 4)
   items           PurchaseItem[]
   company         Company           @relation(fields: [company_id], references: [id])
-  customer        Customer?         @relation(fields: [customer_id], references: [id])
+  customer        Customer?         @relation(fields: [customer_id], references: [id], map: "purchases_cust_rel_fkey")
   employee        Employee          @relation(fields: [employee_id], references: [id])
   supplier        Supplier?         @relation(fields: [supplier_id], references: [id])
   supplierReturns SupplierReturn[]
@@ -340,7 +344,7 @@ model CommissionRule {
 model Commission {
   id            Int             @id @default(autoincrement())
   employee_id   Int
-  sale_id       Int             @unique
+  sale_id       Int
   rule_id       Int?
   rule_snapshot Json?
   amount        Decimal         @db.Decimal(12, 2)
@@ -350,6 +354,7 @@ model Commission {
   sale          Sale            @relation(fields: [sale_id], references: [id])
 
   @@index([employee_id])
+  @@index([sale_id])
   @@index([rule_id], map: "commissions_rule_id_fkey")
   @@map("commissions")
 }
@@ -438,6 +443,7 @@ model Customer {
   returns     Return[]
   sales       Sale[]
   trades      Trade[]
+  ledgers     CustomerLedger[]
 
   @@unique([company_id, phone])
   @@index([company_id, name])
@@ -500,24 +506,24 @@ model StockMovement {
 }
 
 model SupplierReturn {
-  id              Int                  @id @default(autoincrement())
-  company_id      Int
-  supplier_id     Int
-  employee_id     Int
-  purchase_id     Int?
-  total_amount    Decimal              @db.Decimal(12, 2)
-  received_amount Decimal              @db.Decimal(12, 2)
-  reason          String?
-  created_at      DateTime             @default(now())
-  updated_at      DateTime             @updatedAt
-  status          TransactionStatus    @default(COMPLETED)
-  usd_rate        Decimal              @default(0.0000) @db.Decimal(10, 4)
-  received_currency String             @default("TL")
-  items           SupplierReturnItem[]
-  company         Company              @relation(fields: [company_id], references: [id])
-  employee        Employee             @relation(fields: [employee_id], references: [id])
-  purchase        Purchase?            @relation(fields: [purchase_id], references: [id])
-  supplier        Supplier             @relation(fields: [supplier_id], references: [id])
+  id                Int                  @id @default(autoincrement())
+  company_id        Int
+  supplier_id       Int
+  employee_id       Int
+  purchase_id       Int?
+  total_amount      Decimal              @db.Decimal(12, 2)
+  received_amount   Decimal              @db.Decimal(12, 2)
+  reason            String?
+  created_at        DateTime             @default(now())
+  updated_at        DateTime             @updatedAt
+  status            TransactionStatus    @default(COMPLETED)
+  usd_rate          Decimal              @default(0.0000) @db.Decimal(10, 4)
+  received_currency String               @default("TL")
+  items             SupplierReturnItem[]
+  company           Company              @relation(fields: [company_id], references: [id])
+  employee          Employee             @relation(fields: [employee_id], references: [id])
+  purchase          Purchase?            @relation(fields: [purchase_id], references: [id])
+  supplier          Supplier             @relation(fields: [supplier_id], references: [id])
 
   @@index([company_id])
   @@index([supplier_id])
@@ -570,6 +576,41 @@ model Package {
   companies     Company[]
 
   @@map("packages")
+}
+
+model EmployeeLedger {
+  id           Int        @id @default(autoincrement())
+  employee_id  Int
+  company_id   Int
+  type         LedgerType
+  amount       Decimal    @db.Decimal(12, 2)
+  reference_id Int?
+  description  String?    @db.Text
+  created_at   DateTime   @default(now())
+  company      Company    @relation(fields: [company_id], references: [id])
+  employee     Employee   @relation(fields: [employee_id], references: [id])
+
+  @@index([company_id, created_at])
+  @@index([employee_id])
+  @@index([company_id])
+  @@map("employee_ledgers")
+}
+
+model CustomerLedger {
+  id           Int        @id @default(autoincrement())
+  company_id   Int
+  customer_id  Int
+  type         LedgerType
+  amount       Decimal    @db.Decimal(12, 2)
+  reference_id Int?
+  description  String?    @db.Text
+  created_at   DateTime   @default(now())
+  company      Company    @relation(fields: [company_id], references: [id])
+  customer     Customer   @relation(fields: [customer_id], references: [id])
+
+  @@index([company_id, created_at])
+  @@index([customer_id])
+  @@map("customer_ledgers")
 }
 
 enum Role {
@@ -650,4 +691,16 @@ enum AuditAction {
   INCOME_DELETE
   PRICE_UPDATE
   STOCK_ADJUSTMENT
+}
+
+enum LedgerType {
+  SALARY
+  SALARY_PAYMENT
+  COMMISSION
+  ADVANCE
+  EXPENSE
+  SALE
+  CUSTOMER_PAYMENT
+  RETURN
+  ADJUSTMENT
 }

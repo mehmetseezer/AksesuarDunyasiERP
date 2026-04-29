@@ -25,6 +25,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { CustomerFormModal } from '@/components/customer-form-modal';
+import { CustomerPaymentModal } from '@/components/customer-payment-modal';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -37,7 +38,7 @@ import { PaginationBar } from '@/components/ui/pagination';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
-import { Customer, Sale, Purchase, Trade, Return, CashTransaction } from '@/lib/types';
+import { Customer, Sale, Purchase, Trade, Return, CashTransaction, Ledger } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -89,6 +90,7 @@ export default function CustomerDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
 
   const fetchCustomer = () => {
     if (!id) return;
@@ -136,6 +138,24 @@ export default function CustomerDetailPage() {
           {row.status === 'COMPLETED' ? 'Tamamlandı' : row.status === 'RETURNED' ? 'İade Edildi' : row.status}
         </span>
       ),
+    },
+  ];
+
+  const returnColumns: ColumnDef<Return>[] = [
+    {
+      key: 'created_at',
+      header: 'Tarih',
+      render: (row) => <span className="text-sm text-muted-foreground">{dateStr(row.created_at)}</span>,
+    },
+    {
+      key: 'products',
+      header: 'Ürünler',
+      render: (row) => renderProducts(row.items),
+    },
+    {
+      key: 'total_amount',
+      header: 'İade Tutarı',
+      render: (row) => <span className="font-bold text-rose-600"><Money amount={row.total_amount} /></span>,
     },
   ];
 
@@ -193,6 +213,45 @@ export default function CustomerDetailPage() {
     },
   ];
 
+  const ledgerColumns: ColumnDef<Ledger>[] = [
+    {
+      key: 'created_at',
+      header: 'Tarih',
+      render: (row) => <span className="text-sm text-muted-foreground">{dateStr(row.created_at)}</span>,
+    },
+    {
+      key: 'type',
+      header: 'İşlem',
+      render: (row) => {
+        const labels: Record<string, string> = {
+          SALE: 'Satış',
+          CUSTOMER_PAYMENT: 'Tahsilat/Ödeme',
+          RETURN: 'İade',
+          ADJUSTMENT: 'Düzeltme',
+        };
+        return <span className="text-xs font-bold uppercase tracking-tight">{labels[row.type] || row.type}</span>;
+      },
+    },
+    {
+      key: 'amount',
+      header: 'Tutar',
+      render: (row) => {
+        const amount = Number(row.amount);
+        return (
+          <div className={cn("flex items-center gap-1.5 font-bold", amount > 0 ? "text-destructive" : "text-success")}>
+            {amount > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+            <Money amount={Math.abs(amount)} />
+          </div>
+        );
+      },
+    },
+    {
+      key: 'description',
+      header: 'Açıklama',
+      render: (row) => <span className="text-xs text-muted-foreground italic">{row.description || '—'}</span>,
+    },
+  ];
+
   if (isLoading) return <div className="flex items-center justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
 
   if (error || !customer) return (
@@ -203,7 +262,7 @@ export default function CustomerDetailPage() {
     </div>
   );
 
-  const balance = Number(customer.balance);
+  const balance = Number(customer.calculated_balance ?? customer.balance);
 
   return (
     <div className="page-container">
@@ -250,7 +309,7 @@ export default function CustomerDetailPage() {
                   'text-3xl font-black',
                   balance > 0 ? 'text-destructive' : balance < 0 ? 'text-success' : 'text-muted-foreground'
                 )}>
-                  <Money amount={customer.balance} />
+                  <Money amount={balance} />
                 </p>
                 <p className="text-[10px] font-medium text-muted-foreground">
                   {balance > 0 ? 'Müşteri size borçlu' : balance < 0 ? 'Sizin müşteriye borcunuz var' : 'Bakiye kapalı'}
@@ -272,24 +331,45 @@ export default function CustomerDetailPage() {
              <Button size="sm" variant="outline" className="w-full justify-start gap-2 h-9 text-success hover:bg-success/10 border-success/20" onClick={() => router.push('/pos?mode=PURCHASE')}>
                <Package className="h-4 w-4" /> Cihaz Alımı
              </Button>
-             <Button size="sm" variant="outline" className="w-full justify-start gap-2 h-9 text-blue-600 hover:bg-blue-50 border-blue-200" onClick={() => router.push('/pos?mode=TRADE')}>
-               <Repeat className="h-4 w-4" /> Takas İşlemi
-             </Button>
+              <Button size="sm" variant="outline" className="w-full justify-start gap-2 h-9 text-blue-600 hover:bg-blue-50 border-blue-200" onClick={() => router.push('/pos?mode=TRADE')}>
+                <Repeat className="h-4 w-4" /> Takas İşlemi
+              </Button>
+              <Button size="sm" variant="outline" className="w-full justify-start gap-2 h-9 text-emerald-600 hover:bg-emerald-50 border-emerald-200" onClick={() => setShowPaymentModal(true)}>
+                <CreditCard className="h-4 w-4" /> Tahsilat/Ödeme
+              </Button>
            </CardContent>
         </Card>
       </div>
 
       <div className="grid gap-6">
-        <Tabs defaultValue="sales" className="w-full">
+        <Tabs defaultValue="ledger" className="w-full">
           <div className="flex items-center justify-between border-b border-border/60 mb-4">
             <TabsList className="bg-transparent h-auto p-0 gap-6">
               <TabsTrigger value="sales" className="tab-trigger"><ShoppingCart className="h-4 w-4" /> Satışlar</TabsTrigger>
               <TabsTrigger value="purchases" className="tab-trigger"><Package className="h-4 w-4" /> Alımlar</TabsTrigger>
               <TabsTrigger value="trades" className="tab-trigger"><Repeat className="h-4 w-4" /> Takaslar</TabsTrigger>
-              <TabsTrigger value="payments" className="tab-trigger"><CreditCard className="h-4 w-4" /> Ödeme/Tahsilat</TabsTrigger>
+              <TabsTrigger value="ledger" className="tab-trigger font-bold text-primary"><CreditCard className="h-4 w-4" /> Defter</TabsTrigger>
               <TabsTrigger value="returns" className="tab-trigger"><RotateCcw className="h-4 w-4" /> İadeler</TabsTrigger>
             </TabsList>
           </div>
+
+          <TabsContent value="ledger">
+            <Card className="border-none shadow-none bg-transparent">
+              <CardContent className="p-0">
+                <div className="flex items-center justify-between mb-4 px-1">
+                  <div className="flex flex-col">
+                    <h3 className="text-sm font-bold tracking-tight">Cari Hesap Defteri</h3>
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Tüm finansal hareketlerin dökümü</p>
+                  </div>
+                </div>
+                <DataTable 
+                  columns={ledgerColumns} 
+                  data={customer.ledgers || []} 
+                  isLoading={isLoading} 
+                />
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           <TabsContent value="sales">
             <Card className="border-none shadow-none bg-transparent">
@@ -423,17 +503,13 @@ export default function CustomerDetailPage() {
             </div>
           </TabsContent>
 
-          <TabsContent value="payments">
+          <TabsContent value="returns">
             <Card className="border-none shadow-none bg-transparent">
               <CardContent className="p-0">
-                <DataTable columns={paymentColumns} data={paymentsP.data} isLoading={paymentsP.isLoading} />
-                <PaginationBar page={paymentsP.page} totalPages={paymentsP.meta.totalPages} onPageChange={paymentsP.goToPage} limit={paymentsP.limit} onLimitChange={paymentsP.changeLimit} />
+                <DataTable columns={returnColumns} data={returnsP.data} isLoading={returnsP.isLoading} />
+                <PaginationBar page={returnsP.page} totalPages={returnsP.meta.totalPages} onPageChange={returnsP.goToPage} limit={returnsP.limit} onLimitChange={returnsP.changeLimit} />
               </CardContent>
             </Card>
-          </TabsContent>
-
-          <TabsContent value="returns">
-            <div className="py-20 text-center text-muted-foreground italic">İade geçmişi yakında burada görüntülenecek.</div>
           </TabsContent>
         </Tabs>
       </div>
@@ -456,6 +532,17 @@ export default function CustomerDetailPage() {
           onClose={() => setShowEditModal(false)}
           onSuccess={() => {
             setShowEditModal(false);
+            fetchCustomer();
+          }}
+        />
+      )}
+      {showPaymentModal && (
+        <CustomerPaymentModal
+          customerId={Number(id)}
+          customerName={customer.name}
+          onClose={() => setShowPaymentModal(false)}
+          onSuccess={() => {
+            setShowPaymentModal(false);
             fetchCustomer();
           }}
         />

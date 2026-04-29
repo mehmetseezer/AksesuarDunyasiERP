@@ -15,6 +15,7 @@ import {
   AuditAction,
   TransactionStatus,
   CommissionType,
+  LedgerType,
 } from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -151,13 +152,41 @@ export class SaleService {
         });
       }
 
-      // 5. Müşteri Bakiyesi
-      const remaining = totalAmount - dto.paid_amount;
-      if (dto.customer_id && remaining !== 0) {
-        await tx.customer.update({
-          where: { id: dto.customer_id },
-          data: { balance: { increment: remaining } },
+      // 5. Müşteri Bakiyesi ve Ledger
+      if (dto.customer_id) {
+        // 5.1 Satış Kaydı (Müşterinin borcu arttı)
+        await tx.customerLedger.create({
+          data: {
+            company_id: companyId,
+            customer_id: dto.customer_id,
+            type: LedgerType.SALE,
+            amount: totalAmount,
+            reference_id: sale.id,
+            description: `Satış #${sale.id}`,
+          },
         });
+
+        // 5.2 Tahsilat Kaydı (Eğer peşinat varsa, müşterinin borcu azaldı)
+        if (dto.paid_amount > 0) {
+          await tx.customerLedger.create({
+            data: {
+              company_id: companyId,
+              customer_id: dto.customer_id,
+              type: LedgerType.CUSTOMER_PAYMENT,
+              amount: -dto.paid_amount,
+              reference_id: sale.id,
+              description: `Satış #${sale.id} Peşinat`,
+            },
+          });
+        }
+
+        const remaining = totalAmount - dto.paid_amount;
+        if (remaining !== 0) {
+          await tx.customer.update({
+            where: { id: dto.customer_id },
+            data: { balance: { increment: remaining } },
+          });
+        }
       }
 
       // 6. Kasa İşlemleri
@@ -351,6 +380,18 @@ export class SaleService {
               balance: { increment: commissionAmount }
             },
           });
+
+          // 8.1 Employee Ledger Kaydı
+          await tx.employeeLedger.create({
+            data: {
+              company_id: companyId,
+              employee_id: recipientId,
+              type: LedgerType.COMMISSION,
+              amount: commissionAmount,
+              reference_id: sale.id,
+              description: `Satış #${sale.id} Komisyonu`,
+            },
+          });
         }
       }
 
@@ -536,13 +577,41 @@ export class SaleService {
         }
       }
 
-      // 2. Müşteri Bakiyesini Geri Al
-      const remainingAmount = Number(sale.total_amount) - Number(sale.paid_amount);
-      if (sale.customer_id && remainingAmount !== 0) {
-        await tx.customer.update({
-          where: { id: sale.customer_id },
-          data: { balance: { decrement: remainingAmount } },
+      // 2. Müşteri Bakiyesini ve Ledger'ı Geri Al
+      if (sale.customer_id) {
+        // Satış kaydını tersle
+        await tx.customerLedger.create({
+          data: {
+            company_id: companyId,
+            customer_id: sale.customer_id,
+            type: LedgerType.ADJUSTMENT,
+            amount: -Number(sale.total_amount),
+            reference_id: sale.id,
+            description: `Satış İptali #${sale.id} (Satış İadesi)`,
+          },
         });
+
+        // Tahsilat kaydını tersle (Eğer iade ediliyorsa, borcu geri artar)
+        if (Number(sale.paid_amount) > 0) {
+          await tx.customerLedger.create({
+            data: {
+              company_id: companyId,
+              customer_id: sale.customer_id,
+              type: LedgerType.ADJUSTMENT,
+              amount: Number(sale.paid_amount),
+              reference_id: sale.id,
+              description: `Satış İptali #${sale.id} (Tahsilat İadesi)`,
+            },
+          });
+        }
+
+        const remainingAmount = Number(sale.total_amount) - Number(sale.paid_amount);
+        if (remainingAmount !== 0) {
+          await tx.customer.update({
+            where: { id: sale.customer_id },
+            data: { balance: { decrement: remainingAmount } },
+          });
+        }
       }
 
       // 3. Kasa ve Nakit İşlemlerini Geri Al
@@ -588,6 +657,18 @@ export class SaleService {
           data: {
             commission_balance: { decrement: commission.amount },
             balance: { decrement: commission.amount }
+          },
+        });
+
+        // Ledger kaydını tersle
+        await tx.employeeLedger.create({
+          data: {
+            company_id: companyId,
+            employee_id: commission.employee_id,
+            type: LedgerType.ADJUSTMENT,
+            amount: -Number(commission.amount),
+            reference_id: sale.id,
+            description: `Satış İptali #${sale.id} Komisyon İadesi`,
           },
         });
 

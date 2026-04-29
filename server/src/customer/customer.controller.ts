@@ -37,7 +37,7 @@ import { Role, Employee } from '@prisma/client';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('customers')
 export class CustomerController {
-  constructor(private readonly customerService: CustomerService) {}
+  constructor(private readonly customerService: CustomerService) { }
 
   @Post()
   @ApiOperation({ summary: 'Yeni müşteri oluştur' })
@@ -54,11 +54,13 @@ export class CustomerController {
   @ApiOperation({ summary: 'Tüm müşterileri listele (sayfalama)' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({ name: 'search', required: false, type: String })
   findAll(
     @CompanyId() companyId: number,
     @Query() query: CustomerQueryDto,
   ) {
-    return this.customerService.findAll(companyId, query, query.search);
+    const { search, ...pagination } = query;
+    return this.customerService.findAll(companyId, pagination, search);
   }
 
   @Get(':id')
@@ -98,7 +100,7 @@ export class CustomerController {
     await this.customerService.remove(companyId, id);
   }
 
-  @Post(':id/pay')
+  @Post(':id/pay-customer')
   @ApiOperation({ summary: 'Müşteriye ödeme yap (Borç ödeme)' })
   pay(
     @CompanyId() companyId: number,
@@ -110,7 +112,7 @@ export class CustomerController {
     return this.customerService.payCustomer(companyId, id, amount, employee.id, description);
   }
 
-  @Post(':id/receive')
+  @Post(':id/receive-payment')
   @ApiOperation({ summary: 'Müşteriden tahsilat yap' })
   receive(
     @CompanyId() companyId: number,
