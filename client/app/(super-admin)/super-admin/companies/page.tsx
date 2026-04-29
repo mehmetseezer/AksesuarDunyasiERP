@@ -41,12 +41,8 @@ export default function CompaniesPage() {
   const handleImpersonate = async (id: number) => {
     try {
       const { data } = await api.get(`/super-admin/companies/${id}/impersonate`);
-      const protocol = window.location.protocol;
-      const host = window.location.host; // e.g. localhost:3000
-      
-      // Construct the URL: http://subdomain.localhost:3000/impersonate?token=...
-      // We assume the host is the root (e.g. localhost:3000)
-      const impersonateUrl = `${protocol}//${data.subdomain}.${host}/impersonate?token=${data.access_token}`;
+      // We stay on the same host (localhost:3000) and just go to /impersonate
+      const impersonateUrl = `/impersonate?token=${data.access_token}`;
       
       window.open(impersonateUrl, '_blank');
       toast.success('Yönlendiriliyor...');

@@ -16,8 +16,8 @@ function ImpersonateHandler() {
       localStorage.setItem('accessToken', token);
       Cookies.set('accessToken', token, { expires: 7, path: '/' });
       
-      // Redirect to dashboard
-      window.location.href = '/dashboard';
+      // Redirect to root
+      window.location.href = '/';
     } else {
       router.push('/login');
     }
