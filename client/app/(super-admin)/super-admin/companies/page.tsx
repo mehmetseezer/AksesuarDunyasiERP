@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
-import { Plus, Building, Edit2, Play, Pause, Search } from 'lucide-react';
+import { Plus, Building, Edit2, Play, Pause, Search, ExternalLink } from 'lucide-react';
 import api from '@/lib/axios';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -35,6 +35,23 @@ export default function CompaniesPage() {
       refetch();
     } catch (error) {
       toast.error('İşlem başarısız');
+    }
+  };
+
+  const handleImpersonate = async (id: number) => {
+    try {
+      const { data } = await api.get(`/super-admin/companies/${id}/impersonate`);
+      const protocol = window.location.protocol;
+      const host = window.location.host; // e.g. localhost:3000
+      
+      // Construct the URL: http://subdomain.localhost:3000/impersonate?token=...
+      // We assume the host is the root (e.g. localhost:3000)
+      const impersonateUrl = `${protocol}//${data.subdomain}.${host}/impersonate?token=${data.access_token}`;
+      
+      window.open(impersonateUrl, '_blank');
+      toast.success('Yönlendiriliyor...');
+    } catch (error) {
+      toast.error('Giriş başarısız');
     }
   };
 
@@ -111,6 +128,15 @@ export default function CompaniesPage() {
       headerClassName: 'w-24', 
       render: (row) => (
         <div className="flex items-center justify-end gap-1">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className="h-8 w-8 text-muted-foreground hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
+            onClick={() => handleImpersonate(row.id)}
+            title="Şirket Olarak Giriş Yap"
+          >
+            <ExternalLink className="h-4 w-4" />
+          </Button>
           <Button 
             variant="ghost" 
             size="icon" 

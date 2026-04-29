@@ -72,4 +72,9 @@ export class PaginationDto {
   @IsOptional()
   @Type(() => Number)
   maxAmount?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  type?: string;
 }

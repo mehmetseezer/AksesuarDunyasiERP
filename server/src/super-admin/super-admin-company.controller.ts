@@ -39,6 +39,11 @@ export class SuperAdminCompanyController {
     return this.superAdminService.toggleCompanyStatus(+id);
   }
 
+  @Get(':id/impersonate')
+  impersonate(@Param('id') id: string) {
+    return this.superAdminService.impersonateCompany(+id);
+  }
+
   @Get('dashboard-stats')
   getStats() {
     return this.superAdminService.getDashboardStats();

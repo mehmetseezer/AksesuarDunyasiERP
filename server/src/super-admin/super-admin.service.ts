@@ -2,6 +2,7 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
+  NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
@@ -443,5 +444,91 @@ export class SuperAdminService {
       data,
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     };
+  }
+
+  async impersonateCompany(id: number) {
+    const company = await this.prisma.company.findUnique({
+      where: { id },
+      include: {
+        employees: {
+          where: { role: 'ADMIN', deleted_at: null },
+          take: 1,
+        }
+      }
+    });
+
+    if (!company) throw new NotFoundException('Şirket bulunamadı');
+    
+    // Use the first active admin, or any employee if no admin found
+    let targetEmployee = company.employees[0];
+    if (!targetEmployee) {
+      targetEmployee = await this.prisma.employee.findFirst({
+        where: { company_id: id, deleted_at: null }
+      });
+    }
+
+    if (!targetEmployee) throw new NotFoundException('Şirkette aktif personel bulunamadı');
+
+    const payload = {
+      sub: targetEmployee.id,
+      email: targetEmployee.email,
+      company_id: company.id,
+      subdomain: company.subdomain,
+      company_name: company.name,
+      role: targetEmployee.role,
+      name: targetEmployee.name,
+      is_impersonated: true, // Mark this token as impersonated
+    };
+
+    const accessToken = this.jwtService.sign(payload);
+
+    return {
+      access_token: accessToken,
+      subdomain: company.subdomain,
+      redirect_url: `${process.env.NODE_ENV === 'production' ? 'https' : 'http'}://${company.subdomain}.localhost:3000/impersonate?token=${accessToken}`,
+    };
+  }
+
+  // ==============================
+  // ANNOUNCEMENTS
+  // ==============================
+  async getAnnouncements() {
+    return this.prisma.systemAnnouncement.findMany({
+      orderBy: { created_at: 'desc' },
+    });
+  }
+
+  async getActiveAnnouncements() {
+    return this.prisma.systemAnnouncement.findMany({
+      where: { is_active: true },
+      orderBy: { created_at: 'desc' },
+    });
+  }
+
+  async createAnnouncement(data: any) {
+    return this.prisma.systemAnnouncement.create({
+      data: {
+        title: data.title,
+        content: data.content,
+        is_active: data.is_active ?? true,
+      },
+    });
+  }
+
+  async updateAnnouncement(id: number, data: any) {
+    return this.prisma.systemAnnouncement.update({
+      where: { id },
+      data: {
+        title: data.title,
+        content: data.content,
+        is_active: data.is_active,
+      },
+    });
+  }
+
+  async deleteAnnouncement(id: number) {
+    return this.prisma.systemAnnouncement.delete({
+      where: { id },
+    });
   }
 }

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { PublicController } from './public.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { CustomerModule } from './customer/customer.module';
@@ -41,7 +42,7 @@ import { SuperAdminModule } from './super-admin/super-admin.module';
     IncomeModule,
     SuperAdminModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, PublicController],
   providers: [AppService],
 })
 export class AppModule {}

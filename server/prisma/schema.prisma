@@ -581,6 +581,17 @@ model Package {
   @@map("packages")
 }
 
+model SystemAnnouncement {
+  id         Int      @id @default(autoincrement())
+  title      String
+  content    String   @db.Text
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("system_announcements")
+}
+
 model EmployeeLedger {
   id           Int        @id @default(autoincrement())
   employee_id  Int

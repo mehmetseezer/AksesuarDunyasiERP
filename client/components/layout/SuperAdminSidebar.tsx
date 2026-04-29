@@ -11,7 +11,8 @@ import {
   ChevronLeft, 
   ChevronRight,
   ShieldCheck,
-  User2
+  User2,
+  Bell
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -43,6 +44,7 @@ const navGroups = [
       { href: '/super-admin/all-transactions', label: 'Tüm İşlemler', icon: User2 },
       { href: '/super-admin/all-products', label: 'Tüm Ürünler', icon: Building },
       { href: '/super-admin/all-logs', label: 'Tüm Loglar', icon: ShieldCheck },
+      { href: '/super-admin/announcements', label: 'Duyurular', icon: Bell },
     ]
   }
 ];
