@@ -89,10 +89,20 @@ export class IncomeService {
     };
 
     if (search) {
-      where.OR = [
-        { title: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
+      where.AND = [
+        { company_id: companyId },
+        { deleted_at: null },
+        ...(category ? [{ category }] : []),
+        {
+          OR: [
+            { title: { contains: search } },
+            { description: { contains: search } },
+          ],
+        },
       ];
+      delete where.company_id;
+      delete where.deleted_at;
+      if (category) delete where.category;
     }
 
     const [data, total] = await Promise.all([
