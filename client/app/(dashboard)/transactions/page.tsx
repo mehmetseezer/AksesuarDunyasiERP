@@ -1782,12 +1782,7 @@ function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => voi
              )}
           </div>
 
-          {trade.description && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-bold text-muted-foreground uppercase">Açıklama</p>
-              <p className="text-sm bg-muted/30 p-3 rounded-xl border border-border/40 italic">{trade.description}</p>
-            </div>
-          )}
+
         </div>
 
         <div className="flex justify-end pt-2">
