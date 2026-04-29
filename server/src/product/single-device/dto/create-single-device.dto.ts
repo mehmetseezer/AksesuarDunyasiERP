@@ -13,10 +13,6 @@ export class CreateSingleDeviceDto {
   @IsString()
   name: string;
 
-  @ApiPropertyOptional({ example: '12GB RAM, 512GB SSD' })
-  @IsOptional()
-  @IsString()
-  specs?: string;
 
   @ApiPropertyOptional({ example: 95, minimum: 0, maximum: 100 })
   @IsOptional()

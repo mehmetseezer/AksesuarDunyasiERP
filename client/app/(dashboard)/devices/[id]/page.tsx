@@ -18,6 +18,8 @@ import {
   RotateCcw,
   Package,
   Trash2,
+  Edit2,
+  Barcode,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -39,7 +41,16 @@ import {
   CardFooter,
 } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useRole } from '@/hooks/useRole';
 import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
@@ -62,7 +73,7 @@ function dateStr(d: string) {
 export default function DeviceDetailPage() {
   const { id } = useParams();
   const router = useRouter();
-  const { isAdmin } = useRole();
+  const { isAdmin, isManager } = useRole();
   const [device, setDevice] = useState<SingleDevice | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +84,7 @@ export default function DeviceDetailPage() {
   const [isTxLoading, setIsTxLoading] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showEditForm, setShowEditForm] = useState(false);
 
   const {
     data: historyData,
@@ -82,6 +94,7 @@ export default function DeviceDetailPage() {
     goToPage: goToHistoryPage,
     limit: historyLimit,
     changeLimit: changeHistoryLimit,
+    refetch: refetchHistory
   } = usePagination<any>(`/single-devices/${id}/commercial-history`, {}, { initialLimit: 10 });
 
   const {
@@ -92,19 +105,21 @@ export default function DeviceDetailPage() {
     goToPage: goToMovementsPage,
     limit: movementsLimit,
     changeLimit: changeMovementsLimit,
+    refetch: refetchMovements
   } = usePagination<any>(`/single-devices/${id}/stock-movements`, {}, { initialLimit: 10 });
 
+  const fetchDevice = async () => {
+    try {
+      const res = await api.get(`/single-devices/${id}`);
+      setDevice(res.data);
+    } catch (err) {
+      setError('Cihaz bilgileri yüklenemedi.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchDevice = async () => {
-      try {
-        const res = await api.get(`/single-devices/${id}`);
-        setDevice(res.data);
-      } catch (err) {
-        setError('Cihaz bilgileri yüklenemedi.');
-      } finally {
-        setIsLoading(false);
-      }
-    };
     fetchDevice();
   }, [id]);
 
@@ -173,12 +188,20 @@ export default function DeviceDetailPage() {
             Cihaz Listesine Dön
           </Button>
         </Link>
-        {isAdmin && device.status === 'IN_STOCK' && (
-          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10 gap-1.5" onClick={() => setShowDeleteConfirm(true)}>
-            <Trash2 className="h-4 w-4" />
-            Cihazı Sil
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {(isAdmin || isManager) && (
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setShowEditForm(true)}>
+              <Edit2 className="h-4 w-4" />
+              Düzenle
+            </Button>
+          )}
+          {isAdmin && device.status === 'IN_STOCK' && (
+            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive hover:bg-destructive/10 gap-1.5" onClick={() => setShowDeleteConfirm(true)}>
+              <Trash2 className="h-4 w-4" />
+              Cihazı Sil
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -329,6 +352,20 @@ export default function DeviceDetailPage() {
           </Tabs>
         </div>
       </div>
+
+      {/* Device Edit Modal */}
+      {showEditForm && device && (
+        <SingleDeviceFormModal 
+          open={showEditForm} 
+          onOpenChange={setShowEditForm} 
+          target={device} 
+          onSuccess={() => {
+            fetchDevice();
+            refetchMovements();
+            setShowEditForm(false);
+          }} 
+        />
+      )}
 
       {/* Transaction Detail Modal */}
       {selectedTx && (
@@ -492,5 +529,90 @@ function TransactionItem({ tr, onDetail }: { tr: any, onDetail: () => void }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function SingleDeviceFormModal({ open, onOpenChange, target, onSuccess }: { open: boolean; onOpenChange: (open: boolean) => void; target: SingleDevice; onSuccess: () => void }) {
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    name: target.name || '',
+    imei: target.imei || '',
+    battery_health: target.battery_health || '',
+    device_condition: target.device_condition || 'USED',
+    condition_note: target.condition_note || '',
+    purchase_price: target.purchase_price || '',
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await api.patch(`/single-devices/${target.id}`, {
+        ...formData,
+        battery_health: formData.battery_health ? Number(formData.battery_health) : null,
+        purchase_price: Number(formData.purchase_price),
+      });
+      toast.success('Cihaz başarıyla güncellendi.');
+      onSuccess();
+      onOpenChange(false);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Bir hata oluştu.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Cihazı Düzenle</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="name">Cihaz Adı</Label>
+            <Input id="name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="imei">IMEI</Label>
+            <Input id="imei" value={formData.imei} onChange={(e) => setFormData({ ...formData, imei: e.target.value })} />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="battery_health">Pil Sağlığı (%)</Label>
+              <Input id="battery_health" type="number" min="0" max="100" value={formData.battery_health} onChange={(e) => setFormData({ ...formData, battery_health: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="device_condition">Durum</Label>
+              <Select value={formData.device_condition} onValueChange={(v) => setFormData({ ...formData, device_condition: v as any })}>
+                <SelectTrigger id="device_condition">
+                  <SelectValue placeholder="Seçiniz" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NEW">Sıfır</SelectItem>
+                  <SelectItem value="USED">İkinci El</SelectItem>
+                  <SelectItem value="DISPLAY">Teşhir</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="condition_note">Durum Notu</Label>
+            <Input id="condition_note" value={formData.condition_note} onChange={(e) => setFormData({ ...formData, condition_note: e.target.value })} placeholder="örn: Ekranda hafif çizik" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="purchase_price">Alış Fiyatı (TL)</Label>
+            <Input id="purchase_price" type="number" step="0.01" value={formData.purchase_price} onChange={(e) => setFormData({ ...formData, purchase_price: e.target.value })} required />
+          </div>
+          <DialogFooter className="pt-4">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>İptal</Button>
+            <Button type="submit" disabled={loading}>
+              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Güncelle
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
