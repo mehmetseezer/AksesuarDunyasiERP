@@ -184,7 +184,11 @@ function SalesTab() {
     {
       key: 'customer',
       header: 'Müşteri',
-      render: (row) => <span className="text-sm">{row.customer?.name ?? <span className="text-muted-foreground">Anonim</span>}</span>,
+      render: (row) => row.customer ? (
+        <Link href={`/customers/${row.customer_id}`} className="text-sm font-medium hover:text-primary transition-colors">
+          {row.customer.name}
+        </Link>
+      ) : <span className="text-muted-foreground text-sm">Anonim</span>,
     },
     {
       key: 'products',
@@ -194,7 +198,11 @@ function SalesTab() {
     {
       key: 'employee',
       header: 'Personel',
-      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+      render: (row) => row.employee ? (
+        <Link href={`/employees/${row.employee_id}`} className="text-sm text-muted-foreground hover:text-primary transition-colors">
+          {row.employee.name}
+        </Link>
+      ) : <span className="text-sm text-muted-foreground">—</span>,
     },
     {
       key: 'total_amount',
@@ -305,9 +313,15 @@ function PurchasesTab() {
       header: 'Kaynak',
       render: (row) => (
         <span className="text-sm">
-          {row.supplier ? <span className="badge-indigo">{row.supplier.name}</span>
-            : row.customer ? <span className="badge-amber">{row.customer.name}</span>
-              : <span className="text-muted-foreground">—</span>}
+          {row.supplier ? (
+            <Link href={`/suppliers/${row.supplier_id}`} className="badge-indigo hover:bg-primary hover:text-primary-foreground transition-all">
+              {row.supplier.name}
+            </Link>
+          ) : row.customer ? (
+            <Link href={`/customers/${row.customer_id}`} className="badge-amber hover:bg-warning hover:text-warning-foreground transition-all">
+              {row.customer.name}
+            </Link>
+          ) : <span className="text-muted-foreground">—</span>}
         </span>
       ),
     },
@@ -347,7 +361,11 @@ function PurchasesTab() {
     {
       key: 'employee',
       header: 'Personel',
-      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+      render: (row) => row.employee ? (
+        <Link href={`/employees/${row.employee_id}`} className="text-sm text-muted-foreground hover:text-primary transition-colors">
+          {row.employee.name}
+        </Link>
+      ) : <span className="text-sm text-muted-foreground">—</span>,
     },
     {
       key: 'view',
@@ -432,7 +450,11 @@ function ReturnsTab() {
     {
       key: 'customer',
       header: 'Müşteri',
-      render: (row) => <span className="text-sm">{row.customer?.name ?? '—'}</span>,
+      render: (row) => row.customer ? (
+        <Link href={`/customers/${row.customer_id}`} className="text-sm font-medium hover:text-primary transition-colors">
+          {row.customer.name}
+        </Link>
+      ) : <span className="text-sm text-muted-foreground">—</span>,
     },
     {
       key: 'products',
@@ -464,7 +486,11 @@ function ReturnsTab() {
     {
       key: 'employee',
       header: 'Personel',
-      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+      render: (row) => row.employee ? (
+        <Link href={`/employees/${row.employee_id}`} className="text-sm text-muted-foreground hover:text-primary transition-colors">
+          {row.employee.name}
+        </Link>
+      ) : <span className="text-sm text-muted-foreground">—</span>,
     },
     {
       key: 'status',
@@ -546,7 +572,11 @@ function TradesTab() {
     {
       key: 'customer',
       header: 'Müşteri',
-      render: (row) => <span className="text-sm font-medium">{row.customer?.name ?? '—'}</span>,
+      render: (row) => row.customer ? (
+        <Link href={`/customers/${row.customer_id}`} className="text-sm font-medium hover:text-primary transition-colors">
+          {row.customer.name}
+        </Link>
+      ) : <span className="text-sm text-muted-foreground">—</span>,
     },
     {
       key: 'products',
@@ -588,7 +618,11 @@ function TradesTab() {
     {
       key: 'employee',
       header: 'Personel',
-      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+      render: (row) => row.employee ? (
+        <Link href={`/employees/${row.employee_id}`} className="text-sm text-muted-foreground hover:text-primary transition-colors">
+          {row.employee.name}
+        </Link>
+      ) : <span className="text-sm text-muted-foreground">—</span>,
     },
     {
       key: 'status',
@@ -1090,14 +1124,11 @@ function SupplierReturnsTab() {
     {
       key: 'supplier',
       header: 'Tedarikçi',
-      render: (row) => (
-        <div className="flex items-center gap-2">
-          <div className="h-7 w-7 rounded-lg bg-indigo-500/10 flex items-center justify-center">
-            <Truck className="h-3.5 w-3.5 text-indigo-500" />
-          </div>
-          <span className="text-sm font-semibold">{row.supplier?.name ?? '—'}</span>
-        </div>
-      ),
+      render: (row) => row.supplier ? (
+        <Link href={`/suppliers/${row.supplier_id}`} className="text-sm font-semibold hover:text-primary transition-colors">
+          {row.supplier.name}
+        </Link>
+      ) : <span className="text-sm text-muted-foreground">—</span>,
     },
     {
       key: 'products',
@@ -1201,7 +1232,13 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div className="space-y-1">
               <p className="text-muted-foreground">Tedarikçi</p>
-              <p className="font-semibold">{data.supplier?.name}</p>
+              <p className="font-semibold">
+                {data.supplier ? (
+                  <Link href={`/suppliers/${data.supplier_id}`} className="hover:text-primary transition-colors">
+                    {data.supplier.name}
+                  </Link>
+                ) : '—'}
+              </p>
             </div>
             <div className="space-y-1">
               <p className="text-muted-foreground">Tarih</p>
