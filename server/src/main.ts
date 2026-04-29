@@ -15,7 +15,14 @@ async function bootstrap() {
 
   app.use(cookieParser());
   app.enableCors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      // Eğer origin yoksa (örneğin mobil uygulama veya doğrudan istek) veya listedeyse izin ver
+      if (!origin || allowedOrigins.includes(origin) || origin.includes('192.168.') || origin.includes('localhost') || origin.includes('127.0.0.1')) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
     credentials: true,
   });
 
@@ -56,8 +63,10 @@ async function bootstrap() {
     },
   });
 
-  await app.listen(process.env.PORT ?? 3000);
-  console.log(`Uygulama: http://localhost:${process.env.PORT ?? 3000}`);
-  console.log(`Swagger: http://localhost:${process.env.PORT ?? 3000}/api-docs`);
+  await app.listen(process.env.PORT ?? 5000, '0.0.0.0');
+  const port = process.env.PORT ?? 5000;
+  console.log(`Uygulama: http://localhost:${port}`);
+  console.log(`Swagger: http://localhost:${port}/api-docs`);
+  console.log(`Network access: http://192.168.1.4:${port}`);
 }
 bootstrap();

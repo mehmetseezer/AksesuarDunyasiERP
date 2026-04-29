@@ -8,6 +8,7 @@ import {
   UseGuards,
   Put,
   Query,
+  Delete,
 } from '@nestjs/common';
 import { SuperAdminService } from './super-admin.service';
 import { SuperAdminJwtAuthGuard } from './guards/super-admin-jwt.guard';
@@ -22,6 +23,11 @@ export class SuperAdminCompanyController {
   getCompanies(@Query() pagination: PaginationDto) {
     const { search, ...p } = pagination;
     return this.superAdminService.getCompanies(p, search);
+  }
+
+  @Get('dashboard-stats')
+  getStats() {
+    return this.superAdminService.getDashboardStats();
   }
 
   @Post()
@@ -44,8 +50,8 @@ export class SuperAdminCompanyController {
     return this.superAdminService.impersonateCompany(+id);
   }
 
-  @Get('dashboard-stats')
-  getStats() {
-    return this.superAdminService.getDashboardStats();
+  @Delete(':id')
+  deleteCompany(@Param('id') id: string) {
+    return this.superAdminService.deleteCompany(+id);
   }
 }

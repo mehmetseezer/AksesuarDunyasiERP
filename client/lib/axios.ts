@@ -1,7 +1,20 @@
 import axios from 'axios';
 
+const getBaseURL = () => {
+  const envUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    // Eğer tarayıcıda bir IP (192.168.x.x gibi) kullanılıyorsa, env'deki localhost'u görmezden gel
+    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      return `http://${hostname}:5000`;
+    }
+  }
+  if (envUrl) return envUrl;
+  return 'http://localhost:5000';
+};
+
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000',
+  baseURL: getBaseURL(),
   withCredentials: true, // refresh token cookie'sini otomatik gönder
   headers: { 'Content-Type': 'application/json' },
 });
@@ -39,7 +52,7 @@ api.interceptors.response.use(
 
       try {
         const { data } = await axios.post(
-          `${process.env.NEXT_PUBLIC_API_URL}/auth/refresh`,
+          `${getBaseURL()}/auth/refresh`,
           {},
           { withCredentials: true } // refresh token cookie'den gidecek
         );

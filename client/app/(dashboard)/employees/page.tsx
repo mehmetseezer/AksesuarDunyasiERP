@@ -51,6 +51,7 @@ import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { useRole } from '@/hooks/useRole';
 import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
+import { useAuth } from '@/contexts/AuthContext';
 import { Employee, CommissionRule } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -73,6 +74,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function EmployeesPage() {
+  const { user } = useAuth();
   const { isAdmin, isManager } = useRole();
   const canEdit = isAdmin || isManager;
 
@@ -153,7 +155,7 @@ export default function EmployeesPage() {
           <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setEditEmp(row); setShowEmpForm(true); }}>
             <Edit2 className="h-3.5 w-3.5" />
           </Button>
-          {isAdmin && (
+          {isAdmin && row.id !== user?.id && (
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0 hover:text-destructive" onClick={() => setDeleteEmp(row)}>
               <Trash2 className="h-3.5 w-3.5" />
             </Button>

@@ -59,6 +59,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       company_name: company.name,
       role: payload.role,
       name: payload.name || user.name,
+      is_impersonated: !!payload.is_impersonated,
     };
   }
 }

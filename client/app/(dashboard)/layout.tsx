@@ -4,6 +4,7 @@ import { AppSidebar } from '@/components/layout/AppSidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Loader2, AlertCircle, Menu } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -11,6 +12,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
 import Image from 'next/image';
 import { SystemAnnouncementBanner } from '@/components/layout/SystemAnnouncementBanner';
+import { ImpersonationBanner } from '@/components/layout/ImpersonationBanner';
 
 export default function DashboardLayout({
   children,
@@ -76,9 +78,13 @@ export default function DashboardLayout({
 
   return (
     <TooltipProvider>
-      <div className="flex h-screen overflow-hidden bg-background">
+      <div className={cn(
+        "flex h-screen overflow-hidden bg-background transition-all duration-500",
+        user?.is_impersonated && "ring-4 ring-destructive/30 ring-inset shadow-[0_0_50px_-12px_rgba(239,68,68,0.5)]"
+      )}>
         {!isMobile && <AppSidebar />}
         <div className="flex flex-1 flex-col overflow-hidden min-w-0">
+          <ImpersonationBanner />
           {/* Mobile Header */}
           {isMobile && (
             <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4">

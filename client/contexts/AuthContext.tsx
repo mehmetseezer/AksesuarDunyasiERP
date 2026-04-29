@@ -13,6 +13,7 @@ interface User {
   company_id: number;
   subdomain: string;
   company_name: string;
+  is_impersonated?: boolean;
 }
 
 interface AuthContextType {

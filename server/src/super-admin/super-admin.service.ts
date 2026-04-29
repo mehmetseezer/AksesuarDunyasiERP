@@ -3,12 +3,14 @@ import {
   UnauthorizedException,
   BadRequestException,
   NotFoundException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { Response } from 'express';
 import { PaginationDto } from '../common/dto/pagination.dto';
+import { Role, EmployeeStatus } from '@prisma/client';
 
 @Injectable()
 export class SuperAdminService {
@@ -70,7 +72,7 @@ export class SuperAdminService {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = { deleted_at: null };
     if (search) {
       where.OR = [
         { name: { contains: search } },
@@ -134,7 +136,7 @@ export class SuperAdminService {
       data.subdomain = subdomain;
     }
 
-    return this.prisma.company.create({
+    const company = await this.prisma.company.create({
       data: {
         name: data.name,
         subdomain: data.subdomain,
@@ -145,6 +147,26 @@ export class SuperAdminService {
         is_active: data.is_active ?? true,
       },
     });
+
+    // Create default admin if email/password provided, or just create a placeholder
+    const adminEmail = data.admin_email || `admin@${data.subdomain}.com`;
+    const adminPassword = data.admin_password || '123456'; // Default password if not provided
+    const adminName = data.admin_name || 'Şirket Yöneticisi';
+
+    const hashedPassword = await bcrypt.hash(adminPassword, 10);
+
+    await this.prisma.employee.create({
+      data: {
+        email: adminEmail,
+        password_hash: hashedPassword,
+        name: adminName,
+        role: Role.ADMIN,
+        status: EmployeeStatus.ACTIVE,
+        company_id: company.id,
+      },
+    });
+
+    return company;
   }
 
   async updateCompany(id: number, data: any) {
@@ -189,6 +211,16 @@ export class SuperAdminService {
     return this.prisma.company.update({
       where: { id },
       data: { is_active: !company.is_active },
+    });
+  }
+
+  async deleteCompany(id: number) {
+    const company = await this.prisma.company.findUnique({ where: { id } });
+    if (!company) throw new BadRequestException('Şirket bulunamadı');
+
+    return this.prisma.company.update({
+      where: { id },
+      data: { deleted_at: new Date(), is_active: false },
     });
   }
 
@@ -256,15 +288,17 @@ export class SuperAdminService {
   // DASHBOARD STATS
   // ==============================
   async getDashboardStats() {
-    const totalCompanies = await this.prisma.company.count();
+    const totalCompanies = await this.prisma.company.count({
+      where: { deleted_at: null },
+    });
     const activeCompanies = await this.prisma.company.count({
-      where: { is_active: true },
+      where: { is_active: true, deleted_at: null },
     });
     const packagesCount = await this.prisma.package.count();
 
     // Monthly recurring revenue
     const activeWithPackages = await this.prisma.company.findMany({
-      where: { is_active: true, package_id: { not: null } },
+      where: { is_active: true, package_id: { not: null }, deleted_at: null },
       include: { package: true },
     });
 
@@ -274,7 +308,13 @@ export class SuperAdminService {
 
     // Package distribution for chart
     const packageStats = await this.prisma.package.findMany({
-      include: { _count: { select: { companies: true } } },
+      include: { 
+        _count: { 
+          select: { 
+            companies: { where: { deleted_at: null } } 
+          } 
+        } 
+      },
     });
 
     const packageDistribution = packageStats.map((p) => ({
@@ -284,6 +324,7 @@ export class SuperAdminService {
 
     // Growth data (last 6 months) - Simplified grouping
     const companies = await this.prisma.company.findMany({
+      where: { deleted_at: null },
       select: { created_at: true },
     });
 

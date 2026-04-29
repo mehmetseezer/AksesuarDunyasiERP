@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
-import { Plus, Building, Edit2, Play, Pause, Search, ExternalLink } from 'lucide-react';
+import { Plus, Building, Edit2, Play, Pause, Search, ExternalLink, Trash2 } from 'lucide-react';
 import api from '@/lib/axios';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -35,6 +35,18 @@ export default function CompaniesPage() {
       refetch();
     } catch (error) {
       toast.error('İşlem başarısız');
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm('Bu şirketi silmek istediğinize emin misiniz?')) return;
+    
+    try {
+      await api.delete(`/super-admin/companies/${id}`);
+      toast.success('Şirket silindi');
+      refetch();
+    } catch (error) {
+      toast.error('Silme işlemi başarısız');
     }
   };
 
@@ -151,6 +163,15 @@ export default function CompaniesPage() {
             onClick={() => handleToggleStatus(row.id)}
           >
             {row.is_active ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          </Button>
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg"
+            onClick={() => handleDelete(row.id)}
+            title="Şirketi Sil"
+          >
+            <Trash2 className="h-4 w-4" />
           </Button>
         </div>
       )

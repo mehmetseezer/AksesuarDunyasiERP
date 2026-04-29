@@ -20,6 +20,8 @@ const companySchema = z.object({
   package_id: z.string().optional().nullable(),
   subscription_ends_at: z.string().optional().nullable(),
   is_active: z.boolean(),
+  admin_email: z.string().email('Geçersiz email').optional().or(z.literal('')),
+  admin_password: z.string().min(6, 'En az 6 karakter olmalıdır').optional().or(z.literal('')),
 });
 
 type CompanyFormValues = z.infer<typeof companySchema>;
@@ -46,6 +48,8 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
         ? new Date(company.subscription_ends_at).toISOString().split('T')[0] 
         : '',
       is_active: company?.is_active ?? true,
+      admin_email: '',
+      admin_password: '',
     },
   });
 
@@ -169,6 +173,34 @@ export function EditCompanyDialog({ company, isOpen, onClose, onSuccess }: EditC
                 {isActive ? "Aktif" : "Pasif"}
               </Button>
             </div>
+
+            {!isEdit && (
+              <div className="space-y-4 pt-2 border-t border-border/50">
+                <p className="text-[10px] font-black text-primary uppercase tracking-widest ml-1">Admin Hesabı Oluştur</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-muted-foreground uppercase ml-0.5">Admin E-posta</Label>
+                    <Input 
+                      {...register('admin_email')} 
+                      className="bg-muted/30 border-border/50 focus-visible:ring-primary/10 focus-visible:border-primary h-11 rounded-xl text-xs" 
+                      placeholder="admin@firma.com" 
+                    />
+                    {errors.admin_email && <p className="text-[10px] text-destructive font-bold ml-1">{errors.admin_email.message}</p>}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold text-muted-foreground uppercase ml-0.5">Admin Şifre</Label>
+                    <Input 
+                      type="password"
+                      {...register('admin_password')} 
+                      className="bg-muted/30 border-border/50 focus-visible:ring-primary/10 focus-visible:border-primary h-11 rounded-xl text-xs" 
+                      placeholder="******" 
+                    />
+                    {errors.admin_password && <p className="text-[10px] text-destructive font-bold ml-1">{errors.admin_password.message}</p>}
+                  </div>
+                </div>
+                <p className="text-[9px] text-muted-foreground italic ml-1">* Boş bırakılırsa otomatik (admin@subdomain.com / 123456) oluşturulur.</p>
+              </div>
+            )}
           </div>
 
           <DialogFooter className="pt-2">
