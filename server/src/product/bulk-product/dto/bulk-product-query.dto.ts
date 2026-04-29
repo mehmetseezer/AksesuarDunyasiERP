@@ -6,10 +6,6 @@ import { Type } from 'class-transformer';
 export class BulkProductQueryDto extends PaginationDto {
   @IsOptional()
   @IsString()
-  search?: string;
-
-  @IsOptional()
-  @IsString()
   category?: string;
 
   @IsOptional()

@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
 import { PurchaseQueryDto } from './dto/purchase-query.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResult } from '../common/interfaces/pagination.interface';
 import {
   DeviceStatus,
@@ -253,14 +254,53 @@ export class PurchaseService {
 
   async findAll(
     companyId: number,
-    query: PurchaseQueryDto,
+    pagination: PaginationDto,
   ): Promise<PaginatedResult<any>> {
-    const { page, limit, supplier_id, customer_id } = query;
+    const { 
+      page, limit, search, imei, customerId, supplierId, employeeId, 
+      startDate, endDate, minAmount, maxAmount 
+    } = pagination;
     const skip = (page - 1) * limit;
 
     const where: any = { company_id: companyId };
-    if (supplier_id) where.supplier_id = supplier_id;
-    if (customer_id) where.customer_id = customer_id;
+
+    if (supplierId) where.supplier_id = supplierId;
+    if (customerId) where.customer_id = customerId;
+    if (employeeId) where.employee_id = employeeId;
+    
+    if (startDate || endDate) {
+      where.created_at = {};
+      if (startDate) where.created_at.gte = new Date(startDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        where.created_at.lte = end;
+      }
+    }
+
+    if (minAmount !== undefined || maxAmount !== undefined) {
+      where.total_amount = {};
+      if (minAmount !== undefined) where.total_amount.gte = minAmount;
+      if (maxAmount !== undefined) where.total_amount.lte = maxAmount;
+    }
+
+    if (search) {
+      where.OR = [
+        { supplier: { name: { contains: search } } },
+        { customer: { name: { contains: search } } },
+        { employee: { name: { contains: search } } },
+      ];
+    }
+
+    if (imei) {
+      where.items = {
+        some: {
+          singleDevice: {
+            imei: { contains: imei }
+          }
+        }
+      };
+    }
 
     const [data, total] = await Promise.all([
       this.prisma.purchase.findMany({
@@ -280,9 +320,7 @@ export class PurchaseService {
           },
         },
       }),
-      this.prisma.purchase.count({
-        where,
-      }),
+      this.prisma.purchase.count({ where }),
     ]);
 
     return {

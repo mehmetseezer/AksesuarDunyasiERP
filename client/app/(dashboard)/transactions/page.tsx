@@ -138,6 +138,32 @@ function renderProducts(items: any[] | undefined) {
 }
 
 export default function TransactionsPage() {
+  const [employees, setEmployees] = useState<{ id: number; name: string }[]>([]);
+  const [customers, setCustomers] = useState<{ id: number; name: string }[]>([]);
+  const [suppliers, setSuppliers] = useState<{ id: number; name: string }[]>([]);
+
+  useEffect(() => {
+    const fetchOptions = async () => {
+      try {
+        const [empRes, custRes, supRes] = await Promise.all([
+          api.get('/employees'),
+          api.get('/customers?limit=1000'),
+          api.get('/suppliers?limit=1000'),
+        ]);
+        setEmployees(empRes.data.data || []);
+        setCustomers(custRes.data.data || []);
+        setSuppliers(supRes.data.data || []);
+      } catch (e) {
+        console.error('Filtre seçenekleri yüklenemedi:', e);
+      }
+    };
+    fetchOptions();
+  }, []);
+
+  const employeeOptions = employees.map((e) => ({ value: String(e.id), label: e.name }));
+  const customerOptions = customers.map((c) => ({ value: String(c.id), label: c.name }));
+  const supplierOptions = suppliers.map((s) => ({ value: String(s.id), label: s.name }));
+
   return (
     <div className="page-container">
       <div className="page-header">
@@ -157,23 +183,29 @@ export default function TransactionsPage() {
           <TabsTrigger value="imei-search" className="gap-1.5 whitespace-nowrap min-w-[140px] md:min-w-0"><Search className="h-3.5 w-3.5" />IMEI Sorgu</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="sales"><SalesTab /></TabsContent>
-        <TabsContent value="purchases"><PurchasesTab /></TabsContent>
-        <TabsContent value="returns"><ReturnsTab /></TabsContent>
-        <TabsContent value="supplier-returns"><SupplierReturnsTab /></TabsContent>
-        <TabsContent value="trades"><TradesTab /></TabsContent>
+        <TabsContent value="sales"><SalesTab employees={employeeOptions} customers={customerOptions} /></TabsContent>
+        <TabsContent value="purchases"><PurchasesTab employees={employeeOptions} customers={customerOptions} suppliers={supplierOptions} /></TabsContent>
+        <TabsContent value="returns"><ReturnsTab employees={employeeOptions} customers={customerOptions} /></TabsContent>
+        <TabsContent value="supplier-returns"><SupplierReturnsTab employees={employeeOptions} suppliers={supplierOptions} /></TabsContent>
+        <TabsContent value="trades"><TradesTab employees={employeeOptions} customers={customerOptions} /></TabsContent>
         <TabsContent value="imei-search"><IMEISearchTab /></TabsContent>
       </Tabs>
     </div>
   );
 }
 
+import { FilterBar, FilterBarOption } from '@/components/ui/filter-bar';
+
 // ═══ SALES ════════════════════════════════════════════════════
-function SalesTab() {
+function SalesTab({ employees, customers }: { employees: FilterBarOption[]; customers: FilterBarOption[] }) {
   const [selected, setSelected] = useState<Sale | null>(null);
   const [returnSale, setReturnSale] = useState<Sale | null>(null);
   const { isAdmin, isManager } = useRole();
-  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Sale>('/sales', {}, { initialLimit: 15 });
+  const [filters, setFilters] = useState<any>({});
+  
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Sale>('/sales', filters, { initialLimit: 15 });
+
+  const activeFilterCount = Object.values(filters).filter(v => v !== undefined && v !== '' && v !== 'all').length;
 
   const columns: ColumnDef<Sale>[] = [
     {
@@ -259,12 +291,44 @@ function SalesTab() {
 
   return (
     <div className="flex flex-col gap-4 mt-4">
+      <FilterBar
+        search={filters.search}
+        onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
+        searchPlaceholder="Müşteri, personel veya açıklama ara..."
+        imei={filters.imei}
+        onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
+        selectLabel="Personel"
+        selectValue={filters.employeeId}
+        onSelect={(v) => setFilters((p: any) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
+        selectOptions={employees}
+        select2Label="Müşteri"
+        select2Value={filters.customerId}
+        onSelect2={(v) => setFilters((p: any) => ({ ...p, customerId: v === 'all' ? undefined : v }))}
+        select2Options={customers}
+        startDate={filters.startDate}
+        onStartDate={(v) => setFilters((p: any) => ({ ...p, startDate: v }))}
+        endDate={filters.endDate}
+        onEndDate={(v) => setFilters((p: any) => ({ ...p, endDate: v }))}
+        minAmount={filters.minAmount}
+        onMinAmount={(v) => setFilters((p: any) => ({ ...p, minAmount: v }))}
+        maxAmount={filters.maxAmount}
+        onMaxAmount={(v) => setFilters((p: any) => ({ ...p, maxAmount: v }))}
+        activeFilterCount={activeFilterCount}
+        onReset={() => setFilters({})}
+        actionButton={(isAdmin || isManager) && (
+          <Button onClick={() => setReturnSale({} as any)} className="h-9 gap-2 rounded-xl bg-destructive hover:bg-destructive/90 text-white shadow-sm">
+            <RotateCcw className="h-3.5 w-3.5" />
+            İade Oluştur
+          </Button>
+        )}
+      />
+
       <DataTable
         columns={columns}
         data={data}
         isLoading={isLoading}
-        emptyText="Satış kaydı bulunamadı"
-        emptyIcon={<ShoppingCart className="h-8 w-8 text-muted-foreground/40" />}
+        emptyText="Satış bulunamadı"
+        emptyIcon={<ShoppingCart className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
         tableId="transactions_sales"
       />
@@ -297,10 +361,13 @@ function SalesTab() {
 }
 
 // ═══ PURCHASES ════════════════════════════════════════════════
-function PurchasesTab() {
+function PurchasesTab({ employees, customers, suppliers }: { employees: FilterBarOption[]; customers: FilterBarOption[]; suppliers: FilterBarOption[] }) {
   const [selected, setSelected] = useState<Purchase | null>(null);
   const [returnPurchase, setReturnPurchase] = useState<Purchase | null>(null);
-  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Purchase>('/purchases', {}, { initialLimit: 15 });
+  const [filters, setFilters] = useState<any>({});
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Purchase>('/purchases', filters, { initialLimit: 15 });
+
+  const activeFilterCount = Object.values(filters).filter(v => v !== undefined && v !== '' && v !== 'all').length;
 
   const columns: ColumnDef<Purchase>[] = [
     {
@@ -395,12 +462,38 @@ function PurchasesTab() {
 
   return (
     <div className="flex flex-col gap-4 mt-4">
+      <FilterBar
+        search={filters.search}
+        onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
+        searchPlaceholder="Tedarikçi, müşteri veya personel ara..."
+        imei={filters.imei}
+        onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
+        selectLabel="Tedarikçi"
+        selectValue={filters.supplierId}
+        onSelect={(v) => setFilters((p: any) => ({ ...p, supplierId: v === 'all' ? undefined : v }))}
+        selectOptions={suppliers}
+        select2Label="Personel"
+        select2Value={filters.employeeId}
+        onSelect2={(v) => setFilters((p: any) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
+        select2Options={employees}
+        startDate={filters.startDate}
+        onStartDate={(v) => setFilters((p: any) => ({ ...p, startDate: v }))}
+        endDate={filters.endDate}
+        onEndDate={(v) => setFilters((p: any) => ({ ...p, endDate: v }))}
+        minAmount={filters.minAmount}
+        onMinAmount={(v) => setFilters((p: any) => ({ ...p, minAmount: v }))}
+        maxAmount={filters.maxAmount}
+        onMaxAmount={(v) => setFilters((p: any) => ({ ...p, maxAmount: v }))}
+        activeFilterCount={activeFilterCount}
+        onReset={() => setFilters({})}
+      />
+
       <DataTable
         columns={columns}
         data={data}
         isLoading={isLoading}
-        emptyText="Alım kaydı bulunamadı"
-        emptyIcon={<ShoppingBag className="h-8 w-8 text-muted-foreground/40" />}
+        emptyText="Alım bulunamadı"
+        emptyIcon={<ShoppingBag className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
         tableId="transactions_purchases"
       />
@@ -429,12 +522,15 @@ function PurchasesTab() {
 }
 
 // ═══ RETURNS ══════════════════════════════════════════════════
-function ReturnsTab() {
+function ReturnsTab({ employees, customers }: { employees: FilterBarOption[]; customers: FilterBarOption[] }) {
   const { isAdmin, isManager } = useRole();
   const canCreate = isAdmin || isManager;
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selected, setSelected] = useState<Return | null>(null);
-  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Return>('/returns', {}, { initialLimit: 15 });
+  const [filters, setFilters] = useState<any>({});
+  const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<Return>('/returns', filters, { initialLimit: 15 });
+
+  const activeFilterCount = Object.values(filters).filter(v => v !== undefined && v !== '' && v !== 'all').length;
 
   const columns: ColumnDef<Return>[] = [
     {
@@ -530,19 +626,43 @@ function ReturnsTab() {
 
   return (
     <div className="flex flex-col gap-4 mt-4">
-      {canCreate && (
-        <div className="flex justify-end">
-          <Button className="gap-2" onClick={() => setShowCreateModal(true)}>
-            <RotateCcw className="h-4 w-4" />İade Oluştur
+      <FilterBar
+        search={filters.search}
+        onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
+        searchPlaceholder="Müşteri, personel veya sebep ara..."
+        imei={filters.imei}
+        onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
+        selectLabel="Müşteri"
+        selectValue={filters.customerId}
+        onSelect={(v) => setFilters((p: any) => ({ ...p, customerId: v === 'all' ? undefined : v }))}
+        selectOptions={customers}
+        select2Label="Personel"
+        select2Value={filters.employeeId}
+        onSelect2={(v) => setFilters((p: any) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
+        select2Options={employees}
+        startDate={filters.startDate}
+        onStartDate={(v) => setFilters((p: any) => ({ ...p, startDate: v }))}
+        endDate={filters.endDate}
+        onEndDate={(v) => setFilters((p: any) => ({ ...p, endDate: v }))}
+        minAmount={filters.minAmount}
+        onMinAmount={(v) => setFilters((p: any) => ({ ...p, minAmount: v }))}
+        maxAmount={filters.maxAmount}
+        onMaxAmount={(v) => setFilters((p: any) => ({ ...p, maxAmount: v }))}
+        activeFilterCount={activeFilterCount}
+        onReset={() => setFilters({})}
+        actionButton={canCreate && (
+          <Button className="h-9 gap-2 rounded-xl bg-primary text-primary-foreground shadow-sm" onClick={() => setShowCreateModal(true)}>
+            <RotateCcw className="h-3.5 w-3.5" />
+            İade Oluştur
           </Button>
-        </div>
-      )}
+        )}
+      />
       <DataTable
         columns={columns}
         data={data}
         isLoading={isLoading}
-        emptyText="İade kaydı bulunamadı"
-        emptyIcon={<RotateCcw className="h-8 w-8 text-muted-foreground/40" />}
+        emptyText="İade bulunamadı"
+        emptyIcon={<RotateCcw className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
         tableId="transactions_returns"
       />
@@ -559,9 +679,13 @@ function ReturnsTab() {
 }
 
 // ═══ TRADES ═══════════════════════════════════════════════════
-function TradesTab() {
+function TradesTab({ employees, customers }: { employees: FilterBarOption[]; customers: FilterBarOption[] }) {
   const { isAdmin, isManager } = useRole();
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit, refetch } = usePagination<Trade>('/trades', {}, { initialLimit: 15 });
+  const [selected, setSelected] = useState<Trade | null>(null);
+  const [filters, setFilters] = useState<any>({});
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit, refetch } = usePagination<Trade>('/trades', filters, { initialLimit: 15 });
+
+  const activeFilterCount = Object.values(filters).filter(v => v !== undefined && v !== '' && v !== 'all').length;
 
   const columns: ColumnDef<Trade>[] = [
     {
@@ -585,7 +709,7 @@ function TradesTab() {
     },
     {
       key: 'trade_in_value',
-      header: 'Trade-In Değeri',
+      header: 'Takas Bedeli',
       render: (row) => <span className="font-semibold text-warning"><Money amount={row.trade_in_value} specificRate={row.usd_rate} /></span>,
     },
     {
@@ -634,27 +758,32 @@ function TradesTab() {
       header: '',
       headerClassName: 'w-10',
       render: (row) => (
-        (isAdmin || isManager) && row.status !== 'CANCELLED' && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 w-7 p-0 text-destructive"
-            title="İptal Et"
-            onClick={async () => {
-              if (confirm('Bu takası iptal etmek istediğinize emin misiniz?')) {
-                try {
-                  await api.patch(`/trades/${row.id}/cancel`);
-                  toast.success('Takas başarıyla iptal edildi');
-                  refetch();
-                } catch (e: any) {
-                  toast.error(e?.response?.data?.message || 'İptal başarısız');
-                }
-              }
-            }}
-          >
-            <X className="h-3.5 w-3.5" />
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="İncele" onClick={() => setSelected(row)}>
+            <Eye className="h-3.5 w-3.5" />
           </Button>
-        )
+          {(isAdmin || isManager) && row.status !== 'CANCELLED' && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 w-7 p-0 text-destructive"
+              title="İptal Et"
+              onClick={async () => {
+                if (confirm('Bu takas işlemini iptal etmek istediğinize emin misiniz?')) {
+                  try {
+                    await api.patch(`/trades/${row.id}/cancel`);
+                    toast.success('Takas işlemi başarıyla iptal edildi');
+                    refetch();
+                  } catch (e: any) {
+                    toast.error(e?.response?.data?.message || 'İptal başarısız');
+                  }
+                }
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
       ),
     },
   ];
@@ -662,16 +791,49 @@ function TradesTab() {
 
   return (
     <div className="flex flex-col gap-4 mt-4">
+      <FilterBar
+        search={filters.search}
+        onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
+        searchPlaceholder="Müşteri, personel veya açıklama ara..."
+        imei={filters.imei}
+        onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
+        selectLabel="Müşteri"
+        selectValue={filters.customerId}
+        onSelect={(v) => setFilters((p: any) => ({ ...p, customerId: v === 'all' ? undefined : v }))}
+        selectOptions={customers}
+        select2Label="Personel"
+        select2Value={filters.employeeId}
+        onSelect2={(v) => setFilters((p: any) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
+        select2Options={employees}
+        startDate={filters.startDate}
+        onStartDate={(v) => setFilters((p: any) => ({ ...p, startDate: v }))}
+        endDate={filters.endDate}
+        onEndDate={(v) => setFilters((p: any) => ({ ...p, endDate: v }))}
+        minAmount={filters.minAmount}
+        onMinAmount={(v) => setFilters((p: any) => ({ ...p, minAmount: v }))}
+        maxAmount={filters.maxAmount}
+        onMaxAmount={(v) => setFilters((p: any) => ({ ...p, maxAmount: v }))}
+        activeFilterCount={activeFilterCount}
+        onReset={() => setFilters({})}
+      />
+
       <DataTable
         columns={columns}
         data={data}
         isLoading={isLoading}
-        emptyText="Takas kaydı bulunamadı"
-        emptyIcon={<ArrowRightLeft className="h-8 w-8 text-muted-foreground/40" />}
+        emptyText="Takas bulunamadı"
+        emptyIcon={<ArrowRightLeft className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
         tableId="transactions_trades"
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
+
+      {selected && (
+        <TradeDetailModal
+          trade={selected}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   );
 }
@@ -1110,10 +1272,14 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
 }
 
 // ═══ SUPPLIER RETURNS ══════════════════════════════════════════
-function SupplierReturnsTab() {
+function SupplierReturnsTab({ employees, suppliers }: { employees: FilterBarOption[]; suppliers: FilterBarOption[] }) {
   const { isAdmin, isManager } = useRole();
   const [selected, setSelected] = useState<SupplierReturn | null>(null);
-  const { data, meta, page, isLoading, goToPage, limit, changeLimit, refetch } = usePagination<SupplierReturn>('/supplier-return', {}, { initialLimit: 15 });
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [filters, setFilters] = useState<any>({});
+  const { data, meta, page, isLoading, goToPage, limit, changeLimit, refetch } = usePagination<SupplierReturn>('/supplier-return', filters, { initialLimit: 15 });
+
+  const activeFilterCount = Object.values(filters).filter(v => v !== undefined && v !== '' && v !== 'all').length;
 
   const columns: ColumnDef<SupplierReturn>[] = [
     {
@@ -1199,11 +1365,43 @@ function SupplierReturnsTab() {
 
   return (
     <div className="flex flex-col gap-4 mt-4">
+      <FilterBar
+        search={filters.search}
+        onSearch={(v) => setFilters((p: any) => ({ ...p, search: v }))}
+        searchPlaceholder="Tedarikçi, personel veya sebep ara..."
+        imei={filters.imei}
+        onImei={(v) => setFilters((p: any) => ({ ...p, imei: v }))}
+        selectLabel="Tedarikçi"
+        selectValue={filters.supplierId}
+        onSelect={(v) => setFilters((p: any) => ({ ...p, supplierId: v === 'all' ? undefined : v }))}
+        selectOptions={suppliers}
+        select2Label="Personel"
+        select2Value={filters.employeeId}
+        onSelect2={(v) => setFilters((p: any) => ({ ...p, employeeId: v === 'all' ? undefined : v }))}
+        select2Options={employees}
+        startDate={filters.startDate}
+        onStartDate={(v) => setFilters((p: any) => ({ ...p, startDate: v }))}
+        endDate={filters.endDate}
+        onEndDate={(v) => setFilters((p: any) => ({ ...p, endDate: v }))}
+        minAmount={filters.minAmount}
+        onMinAmount={(v) => setFilters((p: any) => ({ ...p, minAmount: v }))}
+        maxAmount={filters.maxAmount}
+        onMaxAmount={(v) => setFilters((p: any) => ({ ...p, maxAmount: v }))}
+        activeFilterCount={activeFilterCount}
+        onReset={() => setFilters({})}
+        actionButton={(isAdmin || isManager) && (
+          <Button className="h-9 gap-2 rounded-xl bg-primary text-primary-foreground shadow-sm" onClick={() => setIsCreateOpen(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            İade Oluştur
+          </Button>
+        )}
+      />
+
       <DataTable
         columns={columns}
         data={data}
         isLoading={isLoading}
-        emptyText="Henüz bir tedarikçi iadesi bulunmuyor"
+        emptyText="İade bulunamadı"
         emptyIcon={<RotateCcw className="h-12 w-12 text-muted-foreground/30" />}
         rowKey={(r) => r.id}
         tableId="transactions_supplier_returns"
@@ -1214,6 +1412,16 @@ function SupplierReturnsTab() {
         <SupplierReturnDetailModal
           data={selected as any}
           onClose={() => setSelected(null)}
+        />
+      )}
+
+      {isCreateOpen && (
+        <CreateSupplierReturnModal
+          onClose={() => setIsCreateOpen(false)}
+          onSuccess={() => {
+            setIsCreateOpen(false);
+            refetch();
+          }}
         />
       )}
     </div>
@@ -1306,6 +1514,133 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
 
         <div className="flex justify-end">
           <Button variant="outline" onClick={onClose}>Kapat</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => void }) {
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ArrowRightLeft className="h-5 w-5 text-warning" />
+            Takas İşlemi Detayı #{trade.id}
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-6 py-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+            <div className="space-y-1">
+              <p className="text-muted-foreground uppercase font-bold">Müşteri</p>
+              <p className="font-semibold">{trade.customer?.name ?? '—'}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground uppercase font-bold">Tarih</p>
+              <p className="font-semibold">{dateStr(trade.created_at)}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground uppercase font-bold">Personel</p>
+              <p className="font-semibold">{trade.employee?.name ?? '—'}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground uppercase font-bold">Durum</p>
+              <TransactionStatusBadge status={trade.status} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Verilen Ürünler (Satış) */}
+            <div className="space-y-3">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-emerald-600 flex items-center gap-2">
+                <ShoppingCart className="h-4 w-4" /> Verilen Ürünler
+              </h3>
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/10 divide-y divide-emerald-100/50">
+                {trade.sale?.items?.map((item, i) => (
+                  <div key={i} className="p-3 text-sm">
+                    <div className="flex justify-between font-medium">
+                      <span>{item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}</span>
+                      <span><Money amount={Number(item.unit_price) * item.quantity} specificRate={trade.usd_rate} /></span>
+                    </div>
+                    {item.singleDevice?.imei && <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>}
+                    <p className="text-[10px] text-muted-foreground">{item.quantity} Adet × <Money amount={item.unit_price} specificRate={trade.usd_rate} /></p>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-between items-center px-3">
+                <span className="text-xs font-bold text-muted-foreground uppercase">Satış Toplamı</span>
+                <span className="text-lg font-black text-emerald-700"><Money amount={trade.sale_total} specificRate={trade.usd_rate} /></span>
+              </div>
+            </div>
+
+            {/* Alınan Ürünler (Alım) */}
+            <div className="space-y-3">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-amber-600 flex items-center gap-2">
+                <ShoppingBag className="h-4 w-4" /> Alınan Ürünler
+              </h3>
+              <div className="rounded-xl border border-amber-100 bg-amber-50/10 divide-y divide-amber-100/50">
+                {trade.purchase?.items?.map((item, i) => (
+                  <div key={i} className="p-3 text-sm">
+                    <div className="flex justify-between font-medium">
+                      <span>{item.singleDevice?.name ?? 'Takas Ürünü'}</span>
+                      <span><Money amount={trade.trade_in_value} specificRate={trade.usd_rate} /></span>
+                    </div>
+                    {item.singleDevice?.imei && <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>}
+                  </div>
+                ))}
+                {(!trade.purchase?.items || trade.purchase.items.length === 0) && (
+                    <div className="p-4 text-center text-xs text-muted-foreground italic">Cihaz bilgisi girilmemiş</div>
+                )}
+              </div>
+              <div className="flex justify-between items-center px-3">
+                <span className="text-xs font-bold text-muted-foreground uppercase">Takas Bedeli</span>
+                <span className="text-lg font-black text-amber-700"><Money amount={trade.trade_in_value} specificRate={trade.usd_rate} /></span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-slate-900 rounded-2xl p-5 text-white space-y-4 shadow-xl">
+             <div className="flex justify-between items-center">
+                <span className="text-slate-400 text-sm font-medium">Net Fark</span>
+                <div className="text-right">
+                   <p className={cn("text-2xl font-black", Number(trade.remaining_amount) >= 0 ? "text-emerald-400" : "text-rose-400")}>
+                      <Money amount={Math.abs(Number(trade.remaining_amount))} specificRate={trade.usd_rate} />
+                   </p>
+                   <p className="text-[10px] text-slate-500 uppercase font-bold">
+                      {Number(trade.remaining_amount) >= 0 ? 'Müşteriden Alınacak' : 'Müşteriye Ödenecek'}
+                   </p>
+                </div>
+             </div>
+             
+             <div className="h-px bg-slate-800" />
+             
+             <div className="flex justify-between items-center">
+                <span className="text-slate-400 text-sm font-medium">Ödenen / Tahsil Edilen</span>
+                <span className="text-xl font-bold text-white"><Money amount={trade.paid_amount} specificRate={trade.usd_rate} /></span>
+             </div>
+
+             {Number(trade.remaining_amount) !== Number(trade.paid_amount) && (
+                <div className="flex justify-between items-center pt-1">
+                   <span className="text-slate-500 text-xs font-medium">Kalan Bakiye (Cariye İşlenen)</span>
+                   <span className="text-sm font-bold text-slate-300">
+                      <Money amount={Math.abs(Number(trade.remaining_amount) - Number(trade.paid_amount))} specificRate={trade.usd_rate} />
+                   </span>
+                </div>
+             )}
+          </div>
+
+          {trade.description && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-muted-foreground uppercase">Açıklama</p>
+              <p className="text-sm bg-muted/30 p-3 rounded-xl border border-border/40 italic">{trade.description}</p>
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-end pt-2">
+          <Button variant="outline" className="rounded-xl px-8" onClick={onClose}>Kapat</Button>
         </div>
       </DialogContent>
     </Dialog>

@@ -22,7 +22,7 @@ import {
 import { SupplierService } from './supplier.service';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { SupplierQueryDto } from './dto/supplier-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -49,11 +49,12 @@ export class SupplierController {
   @ApiOperation({ summary: 'Tüm tedarikçileri listele (sayfalama)' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({ name: 'search', required: false, type: String })
   findAll(
     @CompanyId() companyId: number,
-    @Query() pagination: PaginationDto,
-    @Query('search') search?: string,
+    @Query() query: SupplierQueryDto,
   ) {
+    const { search, ...pagination } = query;
     return this.supplierService.findAll(companyId, pagination, search);
   }
 
@@ -95,7 +96,7 @@ export class SupplierController {
   @ApiResponse({ status: 404, description: 'Tedarikçi bulunamadı' })
   pay(
     @CompanyId() companyId: number,
-    @CurrentUser('userId') employeeId: number,
+    @CurrentUser('id') employeeId: number,
     @Param('id', ParseIntPipe) id: number,
     @Body('amount') amount: number,
     @Body('currency') currency: 'TL' | 'USD' = 'TL',

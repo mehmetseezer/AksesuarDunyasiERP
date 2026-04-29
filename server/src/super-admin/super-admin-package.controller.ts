@@ -9,8 +9,9 @@ export class SuperAdminPackageController {
   constructor(private readonly superAdminService: SuperAdminService) {}
 
   @Get()
-  getPackages(@Query() pagination: PaginationDto, @Query('search') search?: string) {
-    return this.superAdminService.getPackages(pagination, search);
+  getPackages(@Query() pagination: PaginationDto) {
+    const { search, ...p } = pagination;
+    return this.superAdminService.getPackages(p, search);
   }
 
   @Post()

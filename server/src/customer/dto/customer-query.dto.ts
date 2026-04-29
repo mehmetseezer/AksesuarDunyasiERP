@@ -4,10 +4,6 @@ import { Type } from 'class-transformer';
 
 export class CustomerQueryDto extends PaginationDto {
   @IsOptional()
-  @IsString()
-  search?: string;
-
-  @IsOptional()
   @Type(() => Number)
   @IsNumber()
   minBalance?: number;

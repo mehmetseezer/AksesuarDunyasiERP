@@ -9,8 +9,9 @@ export class SuperAdminCompanyController {
   constructor(private readonly superAdminService: SuperAdminService) {}
 
   @Get()
-  getCompanies(@Query() pagination: PaginationDto, @Query('search') search?: string) {
-    return this.superAdminService.getCompanies(pagination, search);
+  getCompanies(@Query() pagination: PaginationDto) {
+    const { search, ...p } = pagination;
+    return this.superAdminService.getCompanies(p, search);
   }
 
   @Post()

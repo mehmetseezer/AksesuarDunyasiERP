@@ -2,6 +2,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSupplierReturnDto } from './dto/create-supplier-return.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
 import { MovementType, DeviceStatus, CashTransactionType, TransactionStatus } from '@prisma/client';
 
 @Injectable()
@@ -187,20 +188,61 @@ export class SupplierReturnService {
     });
   }
 
-  async findAll(companyId: number, pagination: { page?: number; limit?: number }) {
-    const page = Number(pagination.page) || 1;
-    const limit = Number(pagination.limit) || 10;
+  async findAll(companyId: number, pagination: PaginationDto) {
+    const { 
+      page, limit, search, imei, supplierId, employeeId, 
+      startDate, endDate, minAmount, maxAmount 
+    } = pagination;
     const skip = (page - 1) * limit;
+
+    const where: any = { company_id: companyId };
+
+    if (supplierId) where.supplier_id = supplierId;
+    if (employeeId) where.employee_id = employeeId;
+    
+    if (startDate || endDate) {
+      where.created_at = {};
+      if (startDate) where.created_at.gte = new Date(startDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        where.created_at.lte = end;
+      }
+    }
+
+    if (minAmount !== undefined || maxAmount !== undefined) {
+      where.total_amount = {};
+      if (minAmount !== undefined) where.total_amount.gte = minAmount;
+      if (maxAmount !== undefined) where.total_amount.lte = maxAmount;
+    }
+
+    if (search) {
+      where.OR = [
+        { reason: { contains: search } },
+        { supplier: { name: { contains: search } } },
+        { employee: { name: { contains: search } } },
+      ];
+    }
+
+    if (imei) {
+      where.items = {
+        some: {
+          singleDevice: {
+            imei: { contains: imei }
+          }
+        }
+      };
+    }
 
     const [data, total] = await Promise.all([
       this.prisma.supplierReturn.findMany({
-        where: { company_id: companyId },
+        where,
         orderBy: { created_at: 'desc' },
         skip,
         take: limit,
         include: {
-          supplier: { select: { name: true } },
-          employee: { select: { name: true } },
+          supplier: { select: { name: true, id: true } },
+          employee: { select: { name: true, id: true } },
           items: {
             include: {
               bulkProduct: { select: { id: true, brand: true, model: true, barcode: true } },
@@ -210,7 +252,7 @@ export class SupplierReturnService {
           },
         },
       }),
-      this.prisma.supplierReturn.count({ where: { company_id: companyId } }),
+      this.prisma.supplierReturn.count({ where }),
     ]);
 
     return {

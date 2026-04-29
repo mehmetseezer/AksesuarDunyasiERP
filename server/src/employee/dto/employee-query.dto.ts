@@ -4,10 +4,6 @@ import { Role, EmployeeStatus } from '@prisma/client';
 
 export class EmployeeQueryDto extends PaginationDto {
   @IsOptional()
-  @IsString()
-  search?: string;
-
-  @IsOptional()
   @IsEnum(Role)
   role?: Role;
 

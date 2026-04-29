@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTradeDto } from './dto/create-trade.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
 import {
   MovementType,
   DeviceStatus,
@@ -416,21 +417,58 @@ export class TradeService {
     });
   }
 
-  // ==================== LİSTELEME ====================
-  async findAll(companyId: number, pagination: { page?: number; limit?: number }) {
-    const page = pagination.page ?? 1;
-    const limit = pagination.limit ?? 10;
+  async findAll(companyId: number, pagination: PaginationDto) {
+    const { 
+      page, limit, search, imei, customerId, employeeId, 
+      startDate, endDate, minAmount, maxAmount 
+    } = pagination;
     const skip = (page - 1) * limit;
+
+    const where: any = { company_id: companyId };
+
+    if (customerId) where.customer_id = customerId;
+    if (employeeId) where.employee_id = employeeId;
+    
+    if (startDate || endDate) {
+      where.created_at = {};
+      if (startDate) where.created_at.gte = new Date(startDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        where.created_at.lte = end;
+      }
+    }
+
+    if (minAmount !== undefined || maxAmount !== undefined) {
+      where.sale_total = {}; // Takaslarda sale_total üzerinden filtreleyelim
+      if (minAmount !== undefined) where.sale_total.gte = minAmount;
+      if (maxAmount !== undefined) where.sale_total.lte = maxAmount;
+    }
+
+    if (search) {
+      where.OR = [
+        { description: { contains: search } },
+        { customer: { name: { contains: search } } },
+        { employee: { name: { contains: search } } },
+      ];
+    }
+
+    if (imei) {
+      where.OR = [
+        { sale: { items: { some: { singleDevice: { imei: { contains: imei } } } } } },
+        { purchase: { items: { some: { singleDevice: { imei: { contains: imei } } } } } },
+      ];
+    }
 
     const [data, total] = await Promise.all([
       this.prisma.trade.findMany({
-        where: { company_id: companyId },
+        where,
         orderBy: { created_at: 'desc' },
         skip,
         take: limit,
         include: {
-          customer: { select: { name: true, phone: true } },
-          employee: { select: { name: true } },
+          customer: { select: { name: true, phone: true, id: true } },
+          employee: { select: { name: true, id: true } },
           sale: {
             select: {
               id: true,
@@ -456,7 +494,7 @@ export class TradeService {
           },
         },
       }),
-      this.prisma.trade.count({ where: { company_id: companyId } }),
+      this.prisma.trade.count({ where }),
     ]);
 
     return {

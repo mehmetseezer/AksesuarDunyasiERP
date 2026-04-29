@@ -415,18 +415,61 @@ export class SaleService {
     companyId: number,
     pagination: PaginationDto,
   ): Promise<PaginatedResult<any>> {
-    const { page, limit } = pagination;
+    const { 
+      page, limit, search, imei, customerId, employeeId, 
+      startDate, endDate, minAmount, maxAmount 
+    } = pagination;
     const skip = (page - 1) * limit;
+
+    const where: any = { company_id: companyId };
+
+    if (customerId) where.customer_id = customerId;
+    if (employeeId) where.employee_id = employeeId;
+    
+    if (startDate || endDate) {
+      where.created_at = {};
+      if (startDate) where.created_at.gte = new Date(startDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        where.created_at.lte = end;
+      }
+    }
+
+    if (minAmount !== undefined || maxAmount !== undefined) {
+      where.total_amount = {};
+      if (minAmount !== undefined) where.total_amount.gte = minAmount;
+      if (maxAmount !== undefined) where.total_amount.lte = maxAmount;
+    }
+
+    if (search) {
+      where.OR = [
+        { description: { contains: search } },
+        { customer: { name: { contains: search } } },
+        { employee: { name: { contains: search } } },
+      ];
+    }
+
+    if (imei) {
+      where.items = {
+        some: {
+          singleDevice: {
+            imei: { contains: imei }
+          }
+        }
+      };
+    }
 
     const [data, total] = await Promise.all([
       this.prisma.sale.findMany({
-        where: { company_id: companyId },
+        where,
         orderBy: { created_at: 'desc' },
         skip,
         take: limit,
         include: {
           customer: { select: { name: true, id: true } },
           employee: { select: { name: true, id: true } },
+          commission: { select: { amount: true } },
           items: {
             include: {
               bulkProduct: true,
@@ -435,9 +478,7 @@ export class SaleService {
           },
         },
       }),
-      this.prisma.sale.count({
-        where: { company_id: companyId },
-      }),
+      this.prisma.sale.count({ where }),
     ]);
 
     return {

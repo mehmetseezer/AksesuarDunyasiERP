@@ -12,7 +12,6 @@ import {
   HttpCode,
   HttpStatus,
   Query,
-  Request,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -25,13 +24,14 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 import { EmployeeService } from './employee.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
+import { EmployeeQueryDto } from './dto/employee-query.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { GiveAdvanceDto, MakePaymentDto } from './dto/financial-actions.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CompanyId } from '../auth/decorators/company.decorator';
-import { CurrentUser } from '../auth/decorators/user.decorator';  // ✅ CurrentEmployee yerine CurrentUser
+import { CurrentUser } from '../auth/decorators/user.decorator';
 import { Role, EmployeeStatus } from '@prisma/client';
 
 @ApiTags('employees')
@@ -50,13 +50,13 @@ export class EmployeeController {
   create(
     @CompanyId() companyId: number,
     @Body() createEmployeeDto: CreateEmployeeDto,
-    @CurrentUser() currentUser: any,  // ✅ CurrentUser kullan
+    @CurrentUser() currentUser: any,
   ) {
     return this.employeeService.create(
       companyId,
       createEmployeeDto,
       currentUser.role,
-      currentUser.id,  // ✅ currentEmployeeId eklendi
+      currentUser.id,
     );
   }
 
@@ -70,18 +70,16 @@ export class EmployeeController {
   @ApiQuery({ name: 'search', required: false, type: String })
   findAll(
     @CompanyId() companyId: number,
-    @Query() pagination: PaginationDto,
-    @Query('role') role?: Role,
-    @Query('status') status?: EmployeeStatus,
-    @Query('search') search?: string,
+    @Query() query: EmployeeQueryDto,
   ) {
+    const { role, status, search, ...pagination } = query;
     return this.employeeService.findAll(companyId, pagination, { role, status, search });
   }
 
   @Get('me')
   @ApiOperation({ summary: 'Kendi profil bilgilerimi getir' })
   @ApiResponse({ status: 200, description: 'Profil bilgileri başarıyla getirildi' })
-  async getMyProfile(@CurrentUser() currentUser: any) {  // ✅ CurrentUser kullan
+  async getMyProfile(@CurrentUser() currentUser: any) {
     return currentUser;
   }
 
@@ -107,7 +105,7 @@ export class EmployeeController {
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
     @Body() updateEmployeeDto: UpdateEmployeeDto,
-    @CurrentUser() currentUser: any,  // ✅ CurrentUser kullan
+    @CurrentUser() currentUser: any,
   ) {
     return this.employeeService.update(
       companyId,
@@ -124,7 +122,7 @@ export class EmployeeController {
   @ApiResponse({ status: 400, description: 'Mevcut şifre yanlış' })
   changeMyPassword(
     @CompanyId() companyId: number,
-    @CurrentUser() currentUser: any,  // ✅ CurrentUser kullan
+    @CurrentUser() currentUser: any,
     @Body() changePasswordDto: ChangePasswordDto,
   ) {
     return this.employeeService.changePassword(
@@ -145,7 +143,7 @@ export class EmployeeController {
   async remove(
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() currentUser: any,  // ✅ CurrentUser kullan
+    @CurrentUser() currentUser: any,
   ) {
     await this.employeeService.remove(companyId, id, currentUser.id, currentUser.role);
   }
@@ -188,7 +186,6 @@ export class EmployeeController {
   ) {
     return this.employeeService.getEmployeePayments(companyId, id, pagination);
   }
-
 
   @Post(':id/payment')
   @Roles(Role.ADMIN, Role.MANAGER)
