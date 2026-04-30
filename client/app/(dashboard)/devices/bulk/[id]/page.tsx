@@ -18,8 +18,10 @@ import {
   Plus,
   Barcode,
   Edit2,
+  Printer,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { BarcodePrintModal } from '@/components/barcode-print-modal';
 import {
   Card,
   CardContent,
@@ -87,6 +89,7 @@ export default function BulkProductDetailPage() {
   } = usePagination<any>(`/bulk-products/${id}/stock-movements`, {}, { initialLimit: 10 });
 
   const [showEditForm, setShowEditForm] = useState(false);
+  const [printModalOpen, setPrintModalOpen] = useState(false);
 
   const fetchProduct = async () => {
     try {
@@ -185,7 +188,7 @@ export default function BulkProductDetailPage() {
               </div>
               <CardTitle className="text-2xl mt-4">{product.brand} {product.model}</CardTitle>
               <CardDescription className="font-mono text-xs flex items-center gap-1.5">
-                <Barcode className="h-3 w-3" /> {product.barcode || 'Barkodsuz'}
+                <Barcode className="h-3 w-3" /> {product.barcode || `ID: ${product.id}`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -204,6 +207,35 @@ export default function BulkProductDetailPage() {
                 <p className="text-[10px] uppercase font-black text-indigo-600 tracking-widest mb-1">Güncel Stok</p>
                 <p className="text-4xl font-black text-indigo-700">{product.quantity} <span className="text-sm font-medium text-indigo-600/60 ml-1">adet</span></p>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Barcode Section */}
+          <Card className="border-border/60 overflow-hidden">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-bold flex items-center gap-2 text-muted-foreground">
+                <Barcode className="h-4 w-4" /> Barkod Bilgisi
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center gap-4 py-4">
+              <div className="bg-white p-2 rounded-lg border border-border/40 shadow-sm scale-110 origin-center my-2">
+                <div className="text-[8px] font-bold text-center mb-1 opacity-60">Nexus POS</div>
+                <div className="text-[10px] font-bold text-center mb-1">{product.brand} {product.model}</div>
+                {/* Visual Placeholder */}
+                <div className="flex flex-col items-center">
+                   <div className="h-10 w-32 bg-[repeating-linear-gradient(90deg,#000,#000_1px,#fff_1px,#fff_4px)] opacity-80" />
+                   <div className="text-[8px] font-mono mt-1">{product.barcode || 'BARKODSUZ'}</div>
+                </div>
+              </div>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="w-full gap-2 border-indigo-500/20 hover:border-indigo-500/50" 
+                onClick={() => setPrintModalOpen(true)}
+              >
+                <Printer className="h-4 w-4 text-indigo-600" />
+                Barkod Yazdır
+              </Button>
             </CardContent>
           </Card>
         </div>
@@ -389,6 +421,19 @@ export default function BulkProductDetailPage() {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Barcode Print Modal */}
+      <BarcodePrintModal
+        open={printModalOpen}
+        onClose={() => setPrintModalOpen(false)}
+        product={{
+          brand: product.brand,
+          model: product.model,
+          barcode: product.barcode || `T${product.id}`,
+          selling_price: product.selling_price,
+          quantity: product.quantity
+        }}
+      />
     </div>
   );
 }

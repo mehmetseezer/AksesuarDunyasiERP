@@ -65,11 +65,22 @@ export class SingleDeviceService {
     };
 
     if (search) {
+      const orConditions: any[] = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { imei: { contains: search, mode: 'insensitive' } },
+      ];
+
+      if (search.toUpperCase().startsWith('C') && /^\d+$/.test(search.substring(1))) {
+        orConditions.push({ id: parseInt(search.substring(1)) });
+      } else if (/^\d+$/.test(search)) {
+        orConditions.push({ id: parseInt(search) });
+      }
+
       where.AND = [
         { company_id: companyId },
         { deleted_at: null },
         {
-          OR: [{ name: { contains: search } }, { imei: { contains: search } }],
+          OR: orConditions,
         },
       ];
       delete where.company_id;
@@ -144,12 +155,23 @@ export class SingleDeviceService {
     };
 
     if (search) {
+      const orConditions: any[] = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { imei: { contains: search, mode: 'insensitive' } },
+      ];
+
+      if (search.toUpperCase().startsWith('C') && /^\d+$/.test(search.substring(1))) {
+        orConditions.push({ id: parseInt(search.substring(1)) });
+      } else if (/^\d+$/.test(search)) {
+        orConditions.push({ id: parseInt(search) });
+      }
+
       where.AND = [
         { company_id: companyId },
         { status },
         { deleted_at: null },
         {
-          OR: [{ name: { contains: search } }, { imei: { contains: search } }],
+          OR: orConditions,
         },
       ];
       delete where.company_id;

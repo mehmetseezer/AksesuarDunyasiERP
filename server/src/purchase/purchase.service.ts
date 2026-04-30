@@ -276,7 +276,17 @@ export class PurchaseService {
         },
       });
 
-      return purchase;
+      return tx.purchase.findUnique({
+        where: { id: purchase.id },
+        include: {
+          items: {
+            include: {
+              bulkProduct: true,
+              singleDevice: true,
+            },
+          },
+        },
+      });
     });
   }
 

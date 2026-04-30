@@ -19,8 +19,11 @@ import {
   Package,
   Trash2,
   Edit2,
+  Barcode as BarcodeIcon,
+  Printer,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { BarcodePrintModal } from '@/components/barcode-print-modal';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -84,6 +87,7 @@ export default function DeviceDetailPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
+  const [printModalOpen, setPrintModalOpen] = useState(false);
 
   const {
     data: historyData,
@@ -234,6 +238,40 @@ export default function DeviceDetailPage() {
                   "{device.condition_note}"
                 </div>
               )}
+            </CardContent>
+          </Card>
+
+          {/* Barcode Section */}
+          <Card className="border-border/60 overflow-hidden">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-bold flex items-center gap-2 text-muted-foreground">
+                <BarcodeIcon className="h-4 w-4" /> Barkod Bilgisi
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center gap-4 py-4">
+              <div className="bg-white p-2 rounded-lg border border-border/40 shadow-sm scale-110 origin-center my-2">
+                <div className="text-[8px] font-bold text-center mb-1 opacity-60">Nexus POS</div>
+                <div className="text-[10px] font-bold text-center mb-1">{device.name}</div>
+                <div className="flex gap-2 text-[7px] justify-center mb-1 font-semibold">
+                  <span className="border border-black px-1 rounded-sm">
+                    {device.device_condition === 'NEW' ? 'Sıfır' : device.device_condition === 'USED' ? '2. El' : 'Teşhir'}
+                  </span>
+                  {device.battery_health && <span>🔋 %{device.battery_health}</span>}
+                </div>
+                <div className="flex flex-col items-center">
+                   <div className="h-10 w-32 bg-[repeating-linear-gradient(90deg,#000,#000_1px,#fff_1px,#fff_4px)] opacity-80" />
+                   <div className="text-[8px] font-mono mt-1">C{device.id}</div>
+                </div>
+              </div>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="w-full gap-2 border-primary/20 hover:border-primary/50" 
+                onClick={() => setPrintModalOpen(true)}
+              >
+                <Printer className="h-4 w-4 text-primary" />
+                Barkod Yazdır
+              </Button>
             </CardContent>
           </Card>
         </div>
@@ -433,6 +471,22 @@ export default function DeviceDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Barcode Print Modal */}
+      <BarcodePrintModal
+        open={printModalOpen}
+        onClose={() => setPrintModalOpen(false)}
+        product={{
+          brand: device.name,
+          model: '',
+          barcode: `C${device.id}`,
+          imei: device.imei || undefined,
+          selling_price: 0,
+          condition: device.device_condition === 'NEW' ? 'Sıfır' : device.device_condition === 'USED' ? '2. El' : 'Teşhir',
+          batteryHealth: device.battery_health || undefined,
+          specs: device.specs || undefined
+        }}
+      />
     </div>
   );
 }
@@ -539,6 +593,7 @@ function SingleDeviceFormModal({ open, onOpenChange, target, onSuccess }: { open
     battery_health: target.battery_health || '',
     device_condition: target.device_condition || 'USED',
     condition_note: target.condition_note || '',
+    specs: target.specs || '',
     purchase_price: target.purchase_price || '',
   });
 
@@ -598,6 +653,10 @@ function SingleDeviceFormModal({ open, onOpenChange, target, onSuccess }: { open
           <div className="space-y-2">
             <Label htmlFor="condition_note">Durum Notu</Label>
             <Input id="condition_note" value={formData.condition_note} onChange={(e) => setFormData({ ...formData, condition_note: e.target.value })} placeholder="örn: Ekranda hafif çizik" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="specs">Teknik Özellikler</Label>
+            <Input id="specs" value={formData.specs} onChange={(e) => setFormData({ ...formData, specs: e.target.value })} placeholder="örn: 256GB, Mavi" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="purchase_price">Alış Fiyatı (TL)</Label>

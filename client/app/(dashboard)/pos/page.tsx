@@ -56,6 +56,9 @@ import api from '@/lib/axios';
 import { useSettings } from '@/contexts/SettingsContext';
 import { validatePhone } from '@/lib/validation';
 import { BulkProduct, SingleDevice, Customer, Supplier, Employee, ReturnItem, DeviceCondition } from '@/lib/types';
+import { BarcodePrintModal } from '@/components/barcode-print-modal';
+import { BarcodeScanner } from '@/components/barcode-scanner';
+import { Camera } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────
 type Tab = 'sale' | 'purchase' | 'trade';
@@ -93,6 +96,15 @@ interface TradeSaleItem {
 // ─── Page ────────────────────────────────────────────────────
 export default function PosPage() {
   const [activeTab, setActiveTab] = useState<Tab>('sale');
+  const [pModalOpen, setPModalOpen] = useState(false);
+  const [pModalProduct, setPModalProduct] = useState<any>(null);
+
+  // Expose state to tabs
+  setPrintModalOpen = setPModalOpen;
+  setPrintModalProduct = setPModalProduct;
+
+  const printModalOpen = pModalOpen;
+  const printModalProduct = pModalProduct;
 
   const tabs = [
     { id: 'sale' as Tab, label: 'Satış', icon: ShoppingCart },
@@ -126,17 +138,28 @@ export default function PosPage() {
       </div>
 
       {/* Tab Content */}
-      {activeTab === 'sale' && <SaleTab />}
+      {activeTab === 'sale' && <SaleTab activeTab={activeTab} />}
       {activeTab === 'purchase' && <PurchaseTab />}
       {activeTab === 'trade' && <TradeTab />}
+
+      {/* Global Barcode Print Modal */}
+      <BarcodePrintModal
+        open={printModalOpen}
+        onClose={() => setPrintModalOpen(false)}
+        product={printModalProduct}
+      />
     </div>
   );
 }
 
+// Global state for barcode printing
+let setPrintModalOpen: (open: boolean) => void;
+let setPrintModalProduct: (p: any) => void;
+
 // ══════════════════════════════════════════════════════════════
 //  SALE TAB
 // ══════════════════════════════════════════════════════════════
-function SaleTab() {
+function SaleTab({ activeTab }: { activeTab: Tab }) {
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -152,6 +175,9 @@ function SaleTab() {
   const [redirectSupplierId, setRedirectSupplierId] = useState<string>('');
   const [redirectAmount, setRedirectAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const barcodeBuffer = useRef<string>('');
+  const lastKeyTime = useRef<number>(0);
 
   const debouncedSearch = useDebounce(search, 400);
 
@@ -206,6 +232,64 @@ function SaleTab() {
     loadEmployees();
   }, [loadSuppliers, loadEmployees]);
 
+  // Global Barcode Listener
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      // Ignore if inside an input/textarea (optional, but professional scanners usually don't care)
+      // Actually, if we are in an input, the scanner might fill it. 
+      // But if we want it to be "God mode", we listen always but ignore if it's slow.
+      
+      const currentTime = Date.now();
+      const timeDiff = currentTime - lastKeyTime.current;
+      lastKeyTime.current = currentTime;
+
+      if (e.key === 'Enter') {
+        if (barcodeBuffer.current.length > 2) {
+          handleBarcodeScan(barcodeBuffer.current);
+          barcodeBuffer.current = '';
+        }
+      } else if (e.key.length === 1) {
+        // If time between keys is > 50ms, it's likely human typing
+        if (timeDiff > 50) {
+          barcodeBuffer.current = e.key;
+        } else {
+          barcodeBuffer.current += e.key;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [activeTab]);
+
+  const handleBarcodeScan = async (code: string) => {
+    try {
+      // 1. Try to find in Bulk Products
+      const bulkRes = await api.get<{ data: BulkProduct[] }>(`/bulk-products?search=${code}&limit=1`);
+      if (bulkRes.data.data.length > 0) {
+        const prod = bulkRes.data.data[0];
+        // Exact match or ID match check?
+        // Let's assume the search returns the best match
+        addNewToCart(prod);
+        toast.success(`${prod.brand} ${prod.model} sepete eklendi`);
+        return;
+      }
+
+      // 2. Try to find in Single Devices
+      const singleRes = await api.get<{ data: SingleDevice[] }>(`/single-devices?search=${code}&limit=1&status=IN_STOCK`);
+      if (singleRes.data.data.length > 0) {
+        const device = singleRes.data.data[0];
+        addUsedToCart(device);
+        toast.success(`${device.name} sepete eklendi`);
+        return;
+      }
+
+      toast.error('Barkod bulunamadı: ' + code);
+    } catch (err) {
+      toast.error('Barkod okuma hatası');
+    }
+  };
+
   const filteredNew = bulkProducts;
   const filteredUsed = singleDevices;
 
@@ -223,6 +307,21 @@ function SaleTab() {
       if (product.quantity === 0) return prev;
       return [...prev, { type: 'bulk', product, quantity: 1, unit_price: Number(product.selling_price) }];
     });
+  };
+
+  // Handle barcode/enter key in search
+  const handleSearchKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      if (productView === 'bulk' && bulkProducts.length === 1) {
+        addNewToCart(bulkProducts[0]);
+        setSearch('');
+        toast.success('Ürün sepete eklendi');
+      } else if (productView === 'single' && singleDevices.length === 1) {
+        addUsedToCart(singleDevices[0]);
+        setSearch('');
+        toast.success('Cihaz sepete eklendi');
+      }
+    }
   };
 
   const addUsedToCart = (product: SingleDevice) => {
@@ -319,10 +418,19 @@ function SaleTab() {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Ürün ara (marka, model, barkod, IMEI)..."
-              className="pl-9"
+              className="pl-9 pr-10"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={handleSearchKeyDown}
             />
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-primary"
+              onClick={() => setIsScannerOpen(true)}
+            >
+              <Camera className="h-4 w-4" />
+            </Button>
           </div>
           <div className="flex rounded-xl border border-border overflow-hidden">
             <button
@@ -543,6 +651,12 @@ function SaleTab() {
         </Card>
       </div>
 
+      <BarcodeScanner 
+        open={isScannerOpen} 
+        onClose={() => setIsScannerOpen(false)} 
+        onScan={handleBarcodeScan} 
+      />
+
       {/* Satışı Tedarikçiye Aktarma Modalı */}
       <Dialog open={showRedirectModal} onOpenChange={setShowRedirectModal}>
         <DialogContent className="sm:max-w-[425px]">
@@ -663,6 +777,37 @@ function PurchaseTab() {
   const [paymentCurrency, setPaymentCurrency] = useState<'TL' | 'USD'>('TL');
   const [costCurrency, setCostCurrency] = useState<'TL' | 'USD'>('TL');
   const [description, setDescription] = useState('');
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  const handleBarcodeScan = async (code: string) => {
+    try {
+      // Find in Bulk Products
+      const bulkRes = await api.get<{ data: BulkProduct[] }>(`/bulk-products?search=${code}&limit=1`);
+      if (bulkRes.data.data.length > 0) {
+        const prod = bulkRes.data.data[0];
+        setSelectedBulkProductId(String(prod.id));
+        setIsNewBulk(false);
+        setPurchaseType('bulk');
+        toast.success(`${prod.brand} ${prod.model} seçildi`);
+        return;
+      }
+      
+      // Find in Single Devices (even if sold, maybe we are buying it back)
+      const singleRes = await api.get<{ data: SingleDevice[] }>(`/single-devices?search=${code}&limit=1`);
+      if (singleRes.data.data.length > 0) {
+        const device = singleRes.data.data[0];
+        setImei(device.imei || '');
+        setDeviceName(device.name);
+        setPurchaseType('single');
+        toast.success(`${device.name} bilgileri getirildi`);
+        return;
+      }
+
+      toast.error('Barkod bulunamadı: ' + code);
+    } catch (err) {
+      toast.error('Barkod okuma hatası');
+    }
+  };
 
   const prevTotalRef = useRef<number>(0);
 
@@ -749,7 +894,22 @@ function PurchaseTab() {
           payment_currency: paymentCurrency,
           description: description || undefined,
         };
-        await api.post('/purchases', body);
+        const res = await api.post('/purchases', body);
+        const createdPurchase = res.data;
+        const firstItem = createdPurchase.items?.[0];
+        
+        // Prompt for barcode print using created IDs
+        const device = firstItem?.singleDevice;
+        setPrintModalProduct({
+          brand: device?.name || deviceName,
+          model: '',
+          barcode: device ? `C${device.id}` : (imei || 'NO-IMEI'),
+          imei: device?.imei || imei,
+          selling_price: 0,
+          condition: condition === 'NEW' ? 'Sıfır' : condition === 'USED' ? '2. El' : 'Teşhir',
+          batteryHealth: batteryHealth || undefined,
+        });
+        setPrintModalOpen(true);
       } else {
         if (!isNewBulk && !selectedBulkProductId) { toast.error('Lütfen bir ürün seçin'); setIsSubmitting(false); return; }
         if (isNewBulk && !newBulkBrand) { toast.error('Ürün markası zorunludur'); setIsSubmitting(false); return; }
@@ -774,9 +934,22 @@ function PurchaseTab() {
           cost_currency: costCurrency,
           description: description || undefined,
         };
-        await api.post('/purchases', body);
+        const res = await api.post('/purchases', body);
+        const createdPurchase = res.data;
+        const firstItem = createdPurchase.items?.[0];
+        
+        // Prompt for barcode print using created IDs
+        const product = firstItem?.bulkProduct || (isNewBulk ? { brand: newBulkBrand, model: newBulkModel, barcode: 'NEW-PROD' } : bulkProducts.find(p => p.id === parseInt(selectedBulkProductId)));
+        setPrintModalProduct({
+          brand: product?.brand || 'Ürün',
+          model: product?.model || '',
+          barcode: product?.barcode || (product?.id ? `T${product.id}` : 'NO-BARCODE'),
+          selling_price: (product as any)?.selling_price || 0,
+        });
+        setPrintModalOpen(true);
       }
       toast.success('Alım başarıyla kaydedildi!');
+
       setImei(''); setDeviceName(''); setCondition('USED'); setBatteryHealth(''); setUnitCost(''); setPaidAmount('');
       setSelectedBulkProductId(''); setNewQty('1'); setNewUnitCost('');
       setNewBulkBrand(''); setNewBulkModel(''); setNewBulkCategory(''); setIsNewBulk(false);
@@ -903,10 +1076,18 @@ function PurchaseTab() {
                       <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         placeholder="Ürün ara..."
-                        className="pl-8 h-8 text-xs"
+                        className="pl-8 pr-10 h-8 text-xs"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                       />
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 text-muted-foreground hover:text-primary"
+                        onClick={() => setIsScannerOpen(true)}
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5 max-h-[160px] overflow-y-auto p-1 border rounded-lg bg-muted/10">
                       {isLoadingBulk ? (
@@ -1123,6 +1304,42 @@ function TradeTab() {
     api.get<any>('/employees/me').then(res => setSelectedEmployeeId(String(res.data.id)));
   }, []);
 
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  const handleBarcodeScan = async (code: string) => {
+    try {
+      // Find in Bulk Products
+      const bulkRes = await api.get<{ data: BulkProduct[] }>(`/bulk-products?search=${code}&limit=1`);
+      if (bulkRes.data.data.length > 0) {
+        const prod = bulkRes.data.data[0];
+        const exists = saleItems.some((i) => i.product.id === prod.id && i.type === 'bulk');
+        if (!exists) {
+          setSaleItems((prev) => [...prev, { product: prod, type: 'bulk', quantity: 1, unit_price: Number(prod.selling_price) }]);
+          toast.success(`${prod.brand} ${prod.model} takas listesine eklendi`);
+        }
+        setSaleTab('bulk');
+        return;
+      }
+      
+      // Find in Single Devices
+      const singleRes = await api.get<{ data: SingleDevice[] }>(`/single-devices?search=${code}&limit=1&status=IN_STOCK`);
+      if (singleRes.data.data.length > 0) {
+        const device = singleRes.data.data[0];
+        const exists = saleItems.some((i) => i.product.id === device.id && i.type === 'single');
+        if (!exists) {
+          setSaleItems((prev) => [...prev, { product: device, type: 'single', quantity: 1, unit_price: 0 }]);
+          toast.success(`${device.name} takas listesine eklendi`);
+        }
+        setSaleTab('single');
+        return;
+      }
+
+      toast.error('Barkod bulunamadı: ' + code);
+    } catch (err) {
+      toast.error('Barkod okuma hatası');
+    }
+  };
+
   useEffect(() => { reloadLists(); }, [reloadLists]);
 
   const addTradeIn = () => {
@@ -1285,10 +1502,18 @@ function TradeTab() {
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Ürün ara..."
-              className="pl-8 h-8 text-xs"
+              className="pl-8 pr-10 h-8 text-xs"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-primary"
+              onClick={() => setIsScannerOpen(true)}
+            >
+              <Camera className="h-4 w-4" />
+            </Button>
           </div>
 
           {saleTab === 'bulk' ? (
@@ -1416,6 +1641,12 @@ function TradeTab() {
           </Button>
         </CardContent>
       </Card>
+
+      <BarcodeScanner 
+        open={isScannerOpen} 
+        onClose={() => setIsScannerOpen(false)} 
+        onScan={handleBarcodeScan} 
+      />
     </div>
 
     {showAddCustomer && (

@@ -15,9 +15,11 @@ import {
   Loader2,
   BatteryMedium,
   BarChart3,
+  Barcode as BarcodeIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { BarcodePrintModal } from '@/components/barcode-print-modal';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -53,6 +55,14 @@ export default function DevicesPage() {
   const { isAdmin, isManager } = useRole();
   const canEdit = isAdmin || isManager;
 
+  const [printModalOpen, setPrintModalOpen] = useState(false);
+  const [printModalProduct, setPrintModalProduct] = useState<any>(null);
+
+  const handlePrintBarcode = (p: any) => {
+    setPrintModalProduct(p);
+    setPrintModalOpen(true);
+  };
+
   return (
     <div className="page-container">
       <div className="page-header">
@@ -73,13 +83,19 @@ export default function DevicesPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="new" className="mt-4">
-            <BulkProductsTab canEdit={canEdit} isAdmin={isAdmin} />
+            <BulkProductsTab canEdit={canEdit} isAdmin={isAdmin} onPrintBarcode={handlePrintBarcode} />
           </TabsContent>
           <TabsContent value="used" className="mt-4">
-            <SingleDevicesTab canEdit={canEdit} isAdmin={isAdmin} />
+            <SingleDevicesTab canEdit={canEdit} isAdmin={isAdmin} onPrintBarcode={handlePrintBarcode} />
           </TabsContent>
         </Tabs>
       </Suspense>
+
+      <BarcodePrintModal
+        open={printModalOpen}
+        onClose={() => setPrintModalOpen(false)}
+        product={printModalProduct}
+      />
     </div>
   );
 }
@@ -87,7 +103,15 @@ export default function DevicesPage() {
 // ══════════════════════════════════════════════════════════════
 //  NEW PRODUCTS TAB
 // ══════════════════════════════════════════════════════════════
-function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
+function BulkProductsTab({ 
+  canEdit, 
+  isAdmin,
+  onPrintBarcode 
+}: { 
+  canEdit: boolean; 
+  isAdmin: boolean;
+  onPrintBarcode: (p: any) => void;
+}) {
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [showForm, setShowForm] = useState(false);
@@ -179,6 +203,20 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
               <BarChart3 className="h-3.5 w-3.5" />
             </Button>
           </Link>
+          <Button 
+            size="sm" 
+            variant="ghost" 
+            className="h-7 w-7 p-0 hover:text-primary" 
+            title="Barkod Yazdır"
+            onClick={() => onPrintBarcode({
+              brand: row.brand,
+              model: row.model,
+              barcode: row.barcode || `T${row.id}`,
+              selling_price: row.selling_price
+            })}
+          >
+            <BarcodeIcon className="h-3.5 w-3.5" />
+          </Button>
           <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setEditTarget(row); setShowForm(true); }}>
             <Edit2 className="h-3.5 w-3.5" />
           </Button>
@@ -257,7 +295,15 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
 // ══════════════════════════════════════════════════════════════
 //  USED PRODUCTS TAB
 // ══════════════════════════════════════════════════════════════
-function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
+function SingleDevicesTab({ 
+  canEdit, 
+  isAdmin,
+  onPrintBarcode 
+}: { 
+  canEdit: boolean; 
+  isAdmin: boolean;
+  onPrintBarcode: (p: any) => void;
+}) {
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -351,10 +397,30 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
       render: (row) => (
         <div className="flex items-center gap-1 justify-end">
           <Link href={`/devices/${row.id}`}>
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 hover:text-primary">
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 hover:text-primary" title="Geçmişi İncele">
               <BarChart3 className="h-3.5 w-3.5" />
             </Button>
           </Link>
+          {row.imei || row.id ? (
+            <Button 
+              size="sm" 
+              variant="ghost" 
+              className="h-7 w-7 p-0 hover:text-primary" 
+              title="Barkod Yazdır"
+              onClick={() => onPrintBarcode({
+                brand: row.name,
+                model: '',
+                barcode: `C${row.id}`,
+                imei: row.imei || undefined,
+                selling_price: row.purchase_price,
+                condition: row.device_condition === 'NEW' ? 'Sıfır' : row.device_condition === 'USED' ? '2. El' : 'Teşhir',
+                batteryHealth: row.battery_health || undefined,
+                specs: row.specs || undefined
+              })}
+            >
+              <BarcodeIcon className="h-3.5 w-3.5" />
+            </Button>
+          ) : null}
           {canEdit && (
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => { setEditTarget(row); setShowForm(true); }}>
               <Edit2 className="h-3.5 w-3.5" />

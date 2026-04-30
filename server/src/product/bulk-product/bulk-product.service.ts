@@ -69,11 +69,19 @@ export class BulkProductService {
     };
 
     if (search) {
-      where.OR = [
-        { brand: { contains: search } },
-        { model: { contains: search } },
-        { barcode: { contains: search } },
+      const orConditions: any[] = [
+        { brand: { contains: search, mode: 'insensitive' } },
+        { model: { contains: search, mode: 'insensitive' } },
+        { barcode: { contains: search, mode: 'insensitive' } },
       ];
+
+      if (search.toUpperCase().startsWith('T') && /^\d+$/.test(search.substring(1))) {
+        orConditions.push({ id: parseInt(search.substring(1)) });
+      } else if (/^\d+$/.test(search)) {
+        orConditions.push({ id: parseInt(search) });
+      }
+
+      where.OR = orConditions;
     }
 
     const [data, total] = await Promise.all([
