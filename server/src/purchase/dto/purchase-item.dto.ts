@@ -65,6 +65,16 @@ export class PurchaseItemDto {
   @IsString()
   name?: string;
 
+  @ApiPropertyOptional({ example: '128GB' })
+  @IsOptional()
+  @IsString()
+  capacity?: string;
+
+  @ApiPropertyOptional({ example: '12 Ay' })
+  @IsOptional()
+  @IsString()
+  warranty?: string;
+
   @ApiPropertyOptional({ enum: DeviceCondition })
   @IsOptional()
   @IsEnum(DeviceCondition)

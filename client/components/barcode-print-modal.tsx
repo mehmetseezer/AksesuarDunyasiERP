@@ -29,6 +29,8 @@ interface BarcodePrintModalProps {
     condition?: string;
     batteryHealth?: number | string;
     imei?: string;
+    capacity?: string;
+    warranty?: string;
   } | null;
 }
 
@@ -69,6 +71,8 @@ export function BarcodePrintModal({ open, onClose, product }: BarcodePrintModalP
                 condition={product.condition}
                 batteryHealth={product.batteryHealth}
                 imei={product.imei}
+                capacity={product.capacity}
+                warranty={product.warranty}
               />
             </div>
           </div>
@@ -84,26 +88,28 @@ export function BarcodePrintModal({ open, onClose, product }: BarcodePrintModalP
               className="w-full"
             />
           </div>
-          
+
           {/* Hidden containers for multiple prints if quantity > 1 */}
           <div className="hidden">
-             <div ref={printRef} className="print-only">
-                {Array.from({ length: printQuantity }).map((_, i) => (
-                  <div key={i} className={i > 0 ? "page-break-before: always" : ""}>
-                    <BarcodeLabel
-                      companyName={user?.company_name || 'Nexus POS'}
-                      brand={product.brand}
-                      model={product.model}
-                      barcode={product.barcode}
-                      price={product.selling_price}
-                      specs={product.specs}
-                      condition={product.condition}
-                      batteryHealth={product.batteryHealth}
-                      imei={product.imei}
-                    />
-                  </div>
-                ))}
-             </div>
+            <div ref={printRef} className="print-only">
+              {Array.from({ length: printQuantity }).map((_, i) => (
+                <div key={i} className={i > 0 ? "page-break-before: always" : ""}>
+                  <BarcodeLabel
+                    companyName={user?.company_name || 'Nexus POS'}
+                    brand={product.brand}
+                    model={product.model}
+                    barcode={product.barcode}
+                    price={product.selling_price}
+                    specs={product.specs}
+                    condition={product.condition}
+                    batteryHealth={product.batteryHealth}
+                    imei={product.imei}
+                    capacity={product.capacity}
+                    warranty={product.warranty}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 

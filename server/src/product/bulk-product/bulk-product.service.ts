@@ -70,14 +70,12 @@ export class BulkProductService {
 
     if (search) {
       const orConditions: any[] = [
-        { brand: { contains: search, mode: 'insensitive' } },
-        { model: { contains: search, mode: 'insensitive' } },
-        { barcode: { contains: search, mode: 'insensitive' } },
+        { brand: { contains: search } },
+        { model: { contains: search } },
+        { barcode: { contains: search } },
       ];
 
-      if (search.toUpperCase().startsWith('T') && /^\d+$/.test(search.substring(1))) {
-        orConditions.push({ id: parseInt(search.substring(1)) });
-      } else if (/^\d+$/.test(search)) {
+      if (/^\d+$/.test(search) && search.length < 10) {
         orConditions.push({ id: parseInt(search) });
       }
 

@@ -251,22 +251,25 @@ export default function DeviceDetailPage() {
             <CardContent className="flex flex-col items-center gap-4 py-4">
               <div className="bg-white p-2 rounded-lg border border-border/40 shadow-sm scale-110 origin-center my-2">
                 <div className="text-[8px] font-bold text-center mb-1 opacity-60">Nexus POS</div>
-                <div className="text-[10px] font-bold text-center mb-1">{device.name}</div>
-                <div className="flex gap-2 text-[7px] justify-center mb-1 font-semibold">
-                  <span className="border border-black px-1 rounded-sm">
+                <div className="text-[10px] font-bold text-center mb-1">
+                  {device.name} {device.capacity && <span className="ml-1">({device.capacity})</span>}
+                </div>
+                <div className="flex gap-2 text-[7px] justify-center mb-1 font-semibold flex-wrap px-1">
+                  <span className="border border-black px-1 rounded-sm shrink-0">
                     {device.device_condition === 'NEW' ? 'Sıfır' : device.device_condition === 'USED' ? '2. El' : 'Teşhir'}
                   </span>
-                  {device.battery_health && <span>🔋 %{device.battery_health}</span>}
+                  {device.battery_health && <span className="shrink-0">🔋 %{device.battery_health}</span>}
+                  {device.warranty && <span className="border border-black/40 px-1 rounded-sm shrink-0">🛡️ {device.warranty}</span>}
                 </div>
                 <div className="flex flex-col items-center">
                    <div className="h-10 w-32 bg-[repeating-linear-gradient(90deg,#000,#000_1px,#fff_1px,#fff_4px)] opacity-80" />
-                   <div className="text-[8px] font-mono mt-1">C{device.id}</div>
+                   <div className="text-[8px] font-mono mt-1">{device.imei}</div>
                 </div>
               </div>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="w-full gap-2 border-primary/20 hover:border-primary/50" 
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full gap-2 border-primary/20 hover:border-primary/50"
                 onClick={() => setPrintModalOpen(true)}
               >
                 <Printer className="h-4 w-4 text-primary" />
@@ -479,8 +482,10 @@ export default function DeviceDetailPage() {
         product={{
           brand: device.name,
           model: '',
-          barcode: `C${device.id}`,
+          barcode: device.imei || '',
           imei: device.imei || undefined,
+          capacity: device.capacity || undefined,
+          warranty: device.warranty || undefined,
           selling_price: 0,
           condition: device.device_condition === 'NEW' ? 'Sıfır' : device.device_condition === 'USED' ? '2. El' : 'Teşhir',
           batteryHealth: device.battery_health || undefined,
@@ -628,8 +633,8 @@ function SingleDeviceFormModal({ open, onOpenChange, target, onSuccess }: { open
             <Input id="name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="imei">IMEI</Label>
-            <Input id="imei" value={formData.imei} onChange={(e) => setFormData({ ...formData, imei: e.target.value })} />
+            <Label htmlFor="imei">IMEI *</Label>
+            <Input id="imei" value={formData.imei} onChange={(e) => setFormData({ ...formData, imei: e.target.value })} required />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">

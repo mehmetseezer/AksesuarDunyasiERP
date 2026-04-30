@@ -65,22 +65,14 @@ export class SingleDeviceService {
     };
 
     if (search) {
-      const orConditions: any[] = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { imei: { contains: search, mode: 'insensitive' } },
-      ];
-
-      if (search.toUpperCase().startsWith('C') && /^\d+$/.test(search.substring(1))) {
-        orConditions.push({ id: parseInt(search.substring(1)) });
-      } else if (/^\d+$/.test(search)) {
-        orConditions.push({ id: parseInt(search) });
-      }
-
       where.AND = [
         { company_id: companyId },
         { deleted_at: null },
         {
-          OR: orConditions,
+          OR: [
+            { name: { contains: search } },
+            { imei: { contains: search } },
+          ],
         },
       ];
       delete where.company_id;
@@ -156,13 +148,13 @@ export class SingleDeviceService {
 
     if (search) {
       const orConditions: any[] = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { imei: { contains: search, mode: 'insensitive' } },
+        { name: { contains: search } },
+        { imei: { contains: search } },
       ];
 
-      if (search.toUpperCase().startsWith('C') && /^\d+$/.test(search.substring(1))) {
+      if (search.toUpperCase().startsWith('T') && /^\d+$/.test(search.substring(1))) {
         orConditions.push({ id: parseInt(search.substring(1)) });
-      } else if (/^\d+$/.test(search)) {
+      } else if (/^\d+$/.test(search) && search.length < 10) {
         orConditions.push({ id: parseInt(search) });
       }
 

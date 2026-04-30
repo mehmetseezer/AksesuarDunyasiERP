@@ -367,24 +367,31 @@ function EndOfDayTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-4">
-        <div className="relative">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:w-auto">
           <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Input
             type="date"
-            className="w-48 pl-9"
+            className="w-full sm:w-48 pl-9"
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />
         </div>
-        <Button onClick={loadData} disabled={isLoading} variant="outline" className="gap-2">
-          <RefreshCcw className={cn("h-4 w-4", isLoading && "animate-spin")} />
-          Yenile
-        </Button>
-        <Button onClick={() => exportToPDF(data, date, companyName)} disabled={isLoading || !data} variant="default" className="gap-2 bg-indigo-600 hover:bg-indigo-700 ml-auto">
-          <Download className="h-4 w-4" />
-          PDF İndir
-        </Button>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Button onClick={loadData} disabled={isLoading} variant="outline" className="gap-2 flex-1 sm:flex-none">
+            <RefreshCcw className={cn("h-4 w-4", isLoading && "animate-spin")} />
+            Yenile
+          </Button>
+          <Button 
+            onClick={() => exportToPDF(data, date, companyName)} 
+            disabled={isLoading || !data} 
+            variant="default" 
+            className="gap-2 bg-indigo-600 hover:bg-indigo-700 flex-1 sm:flex-none sm:ml-auto"
+          >
+            <Download className="h-4 w-4" />
+            PDF İndir
+          </Button>
+        </div>
       </div>
 
       {data && (

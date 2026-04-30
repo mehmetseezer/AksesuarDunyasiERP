@@ -122,6 +122,8 @@ model SingleDevice {
   company_id          Int
   imei                String?
   name                String
+  capacity            String?
+  warranty            String?
   specs               String?
   battery_health      Int?
   device_condition    DeviceCondition      @default(USED)

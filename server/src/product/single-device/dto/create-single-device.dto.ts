@@ -11,14 +11,23 @@ import { Type } from 'class-transformer';
 import { DeviceStatus, DeviceCondition } from '@prisma/client';
 
 export class CreateSingleDeviceDto {
-  @ApiPropertyOptional({ example: '356789012345678' })
-  @IsOptional()
+  @ApiProperty({ example: '356789012345678' })
   @IsString()
-  imei?: string;
+  imei: string;
 
   @ApiProperty({ example: 'Samsung Galaxy S23 Ultra' })
   @IsString()
   name: string;
+
+  @ApiPropertyOptional({ example: '256GB' })
+  @IsOptional()
+  @IsString()
+  capacity?: string;
+
+  @ApiPropertyOptional({ example: '12 Ay' })
+  @IsOptional()
+  @IsString()
+  warranty?: string;
 
   @ApiPropertyOptional({ example: 95, minimum: 0, maximum: 100 })
   @IsOptional()

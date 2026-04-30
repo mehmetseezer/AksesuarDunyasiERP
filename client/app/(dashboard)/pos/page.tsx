@@ -181,23 +181,23 @@ function SaleTab({ activeTab }: { activeTab: Tab }) {
 
   const debouncedSearch = useDebounce(search, 400);
 
-  const { 
-    data: bulkProducts, 
-    meta: bulkMeta, 
-    page: bulkPage, 
-    isLoading: isLoadingBulk, 
+  const {
+    data: bulkProducts,
+    meta: bulkMeta,
+    page: bulkPage,
+    isLoading: isLoadingBulk,
     goToPage: goBulkToPage,
     refetch: refetchBulk
   } = usePagination<BulkProduct>('/bulk-products', { search: productView === 'bulk' ? debouncedSearch : undefined }, { initialLimit: 12 });
 
-  const { 
-    data: singleDevices, 
-    meta: singleMeta, 
-    page: singlePage, 
-    isLoading: isLoadingSingle, 
+  const {
+    data: singleDevices,
+    meta: singleMeta,
+    page: singlePage,
+    isLoading: isLoadingSingle,
     goToPage: goSingleToPage,
     refetch: refetchSingle
-  } = usePagination<SingleDevice>('/single-devices', { 
+  } = usePagination<SingleDevice>('/single-devices', {
     search: productView === 'single' ? debouncedSearch : undefined,
     status: 'IN_STOCK'
   }, { initialLimit: 12 });
@@ -238,7 +238,7 @@ function SaleTab({ activeTab }: { activeTab: Tab }) {
       // Ignore if inside an input/textarea (optional, but professional scanners usually don't care)
       // Actually, if we are in an input, the scanner might fill it. 
       // But if we want it to be "God mode", we listen always but ignore if it's slow.
-      
+
       const currentTime = Date.now();
       const timeDiff = currentTime - lastKeyTime.current;
       lastKeyTime.current = currentTime;
@@ -455,67 +455,67 @@ function SaleTab({ activeTab }: { activeTab: Tab }) {
         ) : productView === 'bulk' ? (
           <div className="flex flex-col flex-1">
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {filteredNew.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => addNewToCart(p)}
-                disabled={p.quantity === 0}
-                className="flex flex-col gap-1.5 rounded-xl border border-border/60 bg-card p-4 text-left transition-all hover:border-primary/40 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <div className="flex items-start justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{p.category ?? 'Ürün'}</span>
-                  <Badge variant="secondary" className="text-[10px]">Stok: {p.quantity}</Badge>
-                </div>
-                <p className="font-bold text-foreground">{p.brand} {p.model}</p>
-                <p className="text-lg font-bold text-primary">{<Money amount={p.selling_price} />}</p>
-                <p className="text-xs text-muted-foreground">Alış: {<Money amount={p.purchase_price} />}</p>
-              </button>
-            ))}
-            {filteredNew.length === 0 && (
-              <div className="col-span-full py-12 text-center text-sm text-muted-foreground">Ürün bulunamadı.</div>
-            )}
+              {filteredNew.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => addNewToCart(p)}
+                  disabled={p.quantity === 0}
+                  className="flex flex-col gap-1.5 rounded-xl border border-border/60 bg-card p-4 text-left transition-all hover:border-primary/40 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <div className="flex items-start justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{p.category ?? 'Ürün'}</span>
+                    <Badge variant="secondary" className="text-[10px]">Stok: {p.quantity}</Badge>
+                  </div>
+                  <p className="font-bold text-foreground">{p.brand} {p.model}</p>
+                  <p className="text-lg font-bold text-primary">{<Money amount={p.selling_price} />}</p>
+                  <p className="text-xs text-muted-foreground">Alış: {<Money amount={p.purchase_price} />}</p>
+                </button>
+              ))}
+              {filteredNew.length === 0 && (
+                <div className="col-span-full py-12 text-center text-sm text-muted-foreground">Ürün bulunamadı.</div>
+              )}
+            </div>
+            <div className="mt-auto pt-4">
+              <PaginationBar
+                page={bulkPage}
+                totalPages={bulkMeta.totalPages}
+                onPageChange={goBulkToPage}
+                compact
+              />
+            </div>
           </div>
-          <div className="mt-auto pt-4">
-            <PaginationBar 
-              page={bulkPage} 
-              totalPages={bulkMeta.totalPages} 
-              onPageChange={goBulkToPage} 
-              compact 
-            />
-          </div>
-        </div>
         ) : (
           <div className="flex flex-col flex-1">
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {filteredUsed.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => addUsedToCart(p)}
-                disabled={cart.some((i) => i.type === 'single' && i.product.id === p.id)}
-                className="flex flex-col gap-1.5 rounded-xl border border-border/60 bg-card p-4 text-left transition-all hover:border-warning/40 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <div className="flex items-start justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">TEKİL ÜRÜN</span>
-                  {p.battery_health && <Badge variant="secondary" className="text-[10px]">🔋 {p.battery_health}%</Badge>}
-                </div>
-                <p className="font-bold text-foreground">{p.name}</p>
-                <p className="text-xs text-muted-foreground font-mono">IMEI: {p.imei || '—'}</p>
-                <p className="text-xs text-muted-foreground mt-1">Alış: {<Money amount={p.purchase_price} />}</p>
-              </button>
-            ))}
-            {filteredUsed.length === 0 && (
-              <div className="col-span-full py-12 text-center text-sm text-muted-foreground">Stokta tekil cihaz bulunamadı.</div>
-            )}
+              {filteredUsed.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => addUsedToCart(p)}
+                  disabled={cart.some((i) => i.type === 'single' && i.product.id === p.id)}
+                  className="flex flex-col gap-1.5 rounded-xl border border-border/60 bg-card p-4 text-left transition-all hover:border-warning/40 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <div className="flex items-start justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">TEKİL ÜRÜN</span>
+                    {p.battery_health && <Badge variant="secondary" className="text-[10px]">🔋 {p.battery_health}%</Badge>}
+                  </div>
+                  <p className="font-bold text-foreground">{p.name}</p>
+                  <p className="text-xs text-muted-foreground font-mono">IMEI: {p.imei || '—'}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Alış: {<Money amount={p.purchase_price} />}</p>
+                </button>
+              ))}
+              {filteredUsed.length === 0 && (
+                <div className="col-span-full py-12 text-center text-sm text-muted-foreground">Stokta tekil cihaz bulunamadı.</div>
+              )}
+            </div>
+            <div className="mt-auto pt-4">
+              <PaginationBar
+                page={singlePage}
+                totalPages={singleMeta.totalPages}
+                onPageChange={goSingleToPage}
+                compact
+              />
+            </div>
           </div>
-          <div className="mt-auto pt-4">
-            <PaginationBar 
-              page={singlePage} 
-              totalPages={singleMeta.totalPages} 
-              onPageChange={goSingleToPage} 
-              compact 
-            />
-          </div>
-        </div>
         )}
       </div>
 
@@ -651,10 +651,10 @@ function SaleTab({ activeTab }: { activeTab: Tab }) {
         </Card>
       </div>
 
-      <BarcodeScanner 
-        open={isScannerOpen} 
-        onClose={() => setIsScannerOpen(false)} 
-        onScan={handleBarcodeScan} 
+      <BarcodeScanner
+        open={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScan={handleBarcodeScan}
       />
 
       {/* Satışı Tedarikçiye Aktarma Modalı */}
@@ -761,6 +761,8 @@ function PurchaseTab() {
   const [condition_note, setCondition_note] = useState('');
   const [batteryHealth, setBatteryHealth] = useState('');
   const [unitCost, setUnitCost] = useState('');
+  const [capacity, setCapacity] = useState('');
+  const [warranty, setWarranty] = useState('');
   const [paidAmount, setPaidAmount] = useState('');
 
   const [selectedBulkProductId, setSelectedBulkProductId] = useState('');
@@ -791,7 +793,7 @@ function PurchaseTab() {
         toast.success(`${prod.brand} ${prod.model} seçildi`);
         return;
       }
-      
+
       // Find in Single Devices (even if sold, maybe we are buying it back)
       const singleRes = await api.get<{ data: SingleDevice[] }>(`/single-devices?search=${code}&limit=1`);
       if (singleRes.data.data.length > 0) {
@@ -811,20 +813,20 @@ function PurchaseTab() {
 
   const prevTotalRef = useRef<number>(0);
 
-  const { 
-    data: bulkProducts, 
-    meta: bulkMeta, 
-    page: bulkPage, 
-    isLoading: isLoadingBulk, 
-    goToPage: goBulkToPage 
+  const {
+    data: bulkProducts,
+    meta: bulkMeta,
+    page: bulkPage,
+    isLoading: isLoadingBulk,
+    goToPage: goBulkToPage
   } = usePagination<BulkProduct>('/bulk-products', { search: purchaseType === 'bulk' ? debouncedSearch : undefined }, { initialLimit: 8 });
 
-  const { 
-    data: singleDevices, 
-    meta: singleMeta, 
-    page: singlePage, 
-    isLoading: isLoadingSingle, 
-    goToPage: goSingleToPage 
+  const {
+    data: singleDevices,
+    meta: singleMeta,
+    page: singlePage,
+    isLoading: isLoadingSingle,
+    goToPage: goSingleToPage
   } = usePagination<SingleDevice>('/single-devices', { search: purchaseType === 'single' ? debouncedSearch : undefined }, { initialLimit: 8 });
 
   const reloadLists = useCallback(() => {
@@ -867,21 +869,30 @@ function PurchaseTab() {
       toast.error('Lütfen bir kaynak (tedarikçi veya müşteri) seçin');
       return;
     }
+    
     setIsSubmitting(true);
     try {
       const paid = parseFloat(paidAmount) || 0;
+      const unitCostNum = parseFloat(unitCost) || 0;
 
       if (purchaseType === 'single') {
-        if (!unitCost) { toast.error('Alış fiyatı zorunludur'); setIsSubmitting(false); return; }
+        if (!deviceName || !imei || !unitCost) {
+          toast.error('Lütfen tüm zorunlu alanları (İsim, IMEI, Alış Fiyatı) doldurun');
+          setIsSubmitting(false);
+          return;
+        }
+        
         const body: any = {
           items: [{
-            single_device_imei: imei || undefined,
-            name: deviceName || 'Bilinmiyor',
+            single_device_imei: imei,
+            name: deviceName,
             device_condition: condition as any || 'USED',
             condition_note: condition_note || undefined,
             quantity: 1,
             unit_cost: unitCostNum,
             battery_health: batteryHealth ? parseInt(batteryHealth) : undefined,
+            capacity: capacity || undefined,
+            warranty: warranty || undefined,
             is_new_product: true,
             type: 'single'
           }],
@@ -894,20 +905,22 @@ function PurchaseTab() {
           payment_currency: paymentCurrency,
           description: description || undefined,
         };
+        
         const res = await api.post('/purchases', body);
         const createdPurchase = res.data;
         const firstItem = createdPurchase.items?.[0];
-        
-        // Prompt for barcode print using created IDs
         const device = firstItem?.singleDevice;
+
         setPrintModalProduct({
           brand: device?.name || deviceName,
           model: '',
-          barcode: device ? `C${device.id}` : (imei || 'NO-IMEI'),
+          barcode: device?.imei || imei || '',
           imei: device?.imei || imei,
           selling_price: 0,
           condition: condition === 'NEW' ? 'Sıfır' : condition === 'USED' ? '2. El' : 'Teşhir',
           batteryHealth: batteryHealth || undefined,
+          capacity: capacity || undefined,
+          warranty: warranty || undefined,
         });
         setPrintModalOpen(true);
       } else {
@@ -926,7 +939,8 @@ function PurchaseTab() {
             quantity: parseInt(newQty),
             unit_cost: parseFloat(newUnitCost),
           }],
-          supplier_id: parseInt(supplierId),
+          supplier_id: sourceType === 'supplier' ? parseInt(supplierId) : undefined,
+          customer_id: sourceType === 'customer' ? parseInt(customerId) : undefined,
           employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
           paid_amount: paymentCurrency === 'TL' ? paid : 0,
           paid_amount_usd: paymentCurrency === 'USD' ? paid : 0,
@@ -934,23 +948,24 @@ function PurchaseTab() {
           cost_currency: costCurrency,
           description: description || undefined,
         };
+        
         const res = await api.post('/purchases', body);
         const createdPurchase = res.data;
         const firstItem = createdPurchase.items?.[0];
-        
-        // Prompt for barcode print using created IDs
         const product = firstItem?.bulkProduct || (isNewBulk ? { brand: newBulkBrand, model: newBulkModel, barcode: 'NEW-PROD' } : bulkProducts.find(p => p.id === parseInt(selectedBulkProductId)));
+        
         setPrintModalProduct({
           brand: product?.brand || 'Ürün',
           model: product?.model || '',
-          barcode: product?.barcode || (product?.id ? `T${product.id}` : 'NO-BARCODE'),
+          barcode: product?.barcode || (product?.id ? `${product.id}` : 'NO-BARCODE'),
           selling_price: (product as any)?.selling_price || 0,
         });
         setPrintModalOpen(true);
       }
+      
       toast.success('Alım başarıyla kaydedildi!');
-
       setImei(''); setDeviceName(''); setCondition('USED'); setBatteryHealth(''); setUnitCost(''); setPaidAmount('');
+      setCapacity(''); setWarranty('');
       setSelectedBulkProductId(''); setNewQty('1'); setNewUnitCost('');
       setNewBulkBrand(''); setNewBulkModel(''); setNewBulkCategory(''); setIsNewBulk(false);
       setDescription('');
@@ -965,283 +980,298 @@ function PurchaseTab() {
 
   return (
     <>
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <Card className="border-border/60 shadow-sm">
-        <CardHeader className="pb-3 border-b border-border/60">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ArrowDownCircle className="h-4 w-4 text-primary" />
-            Cihaz / Ürün Alımı
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-4 flex flex-col gap-4">
-          {/* Type toggle */}
-          <div className="flex rounded-xl border border-border overflow-hidden">
-            <button onClick={() => setPurchaseType('single')} className={cn('flex-1 py-2 text-sm font-medium transition-colors', purchaseType === 'single' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
-              <Smartphone className="h-4 w-4 inline mr-1.5" />Tekil Cihaz (IMEI Opsiyonel)
-            </button>
-            <button onClick={() => { setPurchaseType('bulk'); setSourceType('supplier'); setCustomerId(''); }} className={cn('flex-1 py-2 text-sm font-medium transition-colors', purchaseType === 'bulk' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
-              <Package className="h-4 w-4 inline mr-1.5" />Toptan Ürün
-            </button>
-          </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader className="pb-3 border-b border-border/60">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ArrowDownCircle className="h-4 w-4 text-primary" />
+              Cihaz / Ürün Alımı
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 flex flex-col gap-4">
+            {/* Type toggle */}
+            <div className="flex rounded-xl border border-border overflow-hidden">
+              <button onClick={() => setPurchaseType('single')} className={cn('flex-1 py-2 text-sm font-medium transition-colors', purchaseType === 'single' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+                <Smartphone className="h-4 w-4 inline mr-1.5" />Tekil Cihaz (IMEI Zorunlu)
+              </button>
+              <button onClick={() => { setPurchaseType('bulk'); setSourceType('supplier'); setCustomerId(''); }} className={cn('flex-1 py-2 text-sm font-medium transition-colors', purchaseType === 'bulk' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+                <Package className="h-4 w-4 inline mr-1.5" />Toptan Ürün
+              </button>
+            </div>
 
-          {purchaseType === 'single' ? (
-            <>
-              <div className="form-field"><Label>IMEI / Seri No (Opsiyonel)</Label><Input placeholder="Örn: 356789012345678" value={imei} onChange={(e) => setImei(e.target.value)} /></div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="form-field"><Label>Cihaz Adı / Model *</Label><Input placeholder="Örn: iPhone 13 Pro" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} /></div>
-                <div className="form-field"><Label>Batarya (%)</Label><Input type="number" placeholder="Örn: 87" value={batteryHealth} onChange={(e) => setBatteryHealth(e.target.value)} /></div>
-              </div>
-              <div className="form-field">
-                <Label>Kozmetik Durum</Label>
-                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background" value={condition} onChange={(e) => setCondition(e.target.value as any)}>
-                  <option value="NEW">Sıfır</option>
-                  <option value="USED">İkinci El</option>
-                  <option value="DISPLAY">Teşhir</option>
-                </select>
-              </div>
-              <div className="form-field"><Label>Durum Notu</Label><Input placeholder="Örn: Çizik yok, tamirsiz..." value={condition_note} onChange={(e) => setCondition_note(e.target.value)} /></div>
-              <div className="grid grid-cols-1 gap-3">
+            {purchaseType === 'single' ? (
+              <>
+                <div className="form-field"><Label>IMEI / Seri No *</Label><Input placeholder="Örn: 356789012345678" value={imei} onChange={(e) => setImei(e.target.value)} /></div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="form-field"><Label>Cihaz Adı / Model *</Label><Input placeholder="Örn: iPhone 13 Pro" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} /></div>
+                  <div className="form-field">
+                    <Label>Hafıza (GB/TB)</Label>
+                    <Select value={capacity} onValueChange={setCapacity}>
+                      <SelectTrigger className="h-10"><SelectValue placeholder="Seçiniz" /></SelectTrigger>
+                      <SelectContent>
+                        {['16GB', '32GB', '64GB', '128GB', '256GB', '512GB', '1TB', '2TB'].map(v => (
+                          <SelectItem key={v} value={v}>{v}</SelectItem>
+                        ))}
+                        <SelectItem value="Yok">Yok</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="form-field"><Label>Batarya (%)</Label><Input type="number" placeholder="Örn: 87" value={batteryHealth} onChange={(e) => setBatteryHealth(e.target.value)} /></div>
+                  <div className="form-field"><Label>Garanti Durumu</Label><Input placeholder="Örn: 12 Ay" value={warranty} onChange={(e) => setWarranty(e.target.value)} /></div>
+                </div>
+                <div className="form-field">
+                  <Label>Kozmetik Durum</Label>
+                  <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background" value={condition} onChange={(e) => setCondition(e.target.value as any)}>
+                    <option value="NEW">Sıfır</option>
+                    <option value="USED">İkinci El</option>
+                    <option value="DISPLAY">Teşhir</option>
+                  </select>
+                </div>
+                <div className="form-field"><Label>Durum Notu</Label><Input placeholder="Örn: Çizik yok, tamirsiz..." value={condition_note} onChange={(e) => setCondition_note(e.target.value)} /></div>
+                <div className="grid grid-cols-1 gap-3">
+                  <div className="form-field">
+                    <div className="flex items-center justify-between mb-1">
+                      <Label>Alış Fiyatı ({costCurrency}) *</Label>
+                      <div className="flex items-center gap-1">
+                        <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'TL' && "bg-primary text-primary-foreground")} onClick={() => { setCostCurrency('TL'); setPaymentCurrency('TL'); }}>TL</Button>
+                        <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => {
+                          if (Number(usdRate) <= 1) {
+                            toast.error('Dolar kuru ayarlanmamış! Lütfen ayarlardan kur giriniz.');
+                            return;
+                          }
+                          setCostCurrency('USD');
+                          setPaymentCurrency('USD');
+                        }}>USD</Button>
+                      </div>
+                    </div>
+                    <Input type="number" placeholder="0.00" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} />
+                  </div>
+                </div>
+
+                {/* Source — required, radio-style */}
+                <div className="form-field">
+                  <Label>Kaynak * <span className="text-destructive">Birini seçmek zorunlu</span></Label>
+                  <div className="flex rounded-xl border border-border overflow-hidden mt-1">
+                    <button onClick={() => handleSourceType('supplier')} className={cn('flex-1 py-2 text-xs font-medium transition-colors', sourceType === 'supplier' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+                      Tedarikçi
+                    </button>
+                    <button onClick={() => handleSourceType('customer')} className={cn('flex-1 py-2 text-xs font-medium transition-colors', sourceType === 'customer' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+                      Müşteri
+                    </button>
+                  </div>
+                  {sourceType === 'supplier' && (
+                    <div className="mt-2 flex gap-2">
+                      <Select value={supplierId} onValueChange={setSupplierId}>
+                        <SelectTrigger className="flex-1"><SelectValue placeholder="Tedarikçi seç" /></SelectTrigger>
+                        <SelectContent>{suppliers.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}</SelectContent>
+                      </Select>
+                      <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddSupplier(true)}>
+                        <Plus className="h-3.5 w-3.5" />Yeni
+                      </Button>
+                    </div>
+                  )}
+                  {sourceType === 'customer' && (
+                    <div className="mt-2 flex gap-2">
+                      <Select value={customerId} onValueChange={setCustomerId}>
+                        <SelectTrigger className="flex-1"><SelectValue placeholder="Müşteri seç" /></SelectTrigger>
+                        <SelectContent>{customers.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
+                      </Select>
+                      <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddCustomer(true)}>
+                        <Plus className="h-3.5 w-3.5" />Yeni
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
                 <div className="form-field">
                   <div className="flex items-center justify-between mb-1">
-                    <Label>Alış Fiyatı ({costCurrency}) *</Label>
-                    <div className="flex items-center gap-1">
-                      <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'TL' && "bg-primary text-primary-foreground")} onClick={() => { setCostCurrency('TL'); setPaymentCurrency('TL'); }}>TL</Button>
-                      <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => { 
-                        if (Number(usdRate) <= 1) {
-                          toast.error('Dolar kuru ayarlanmamış! Lütfen ayarlardan kur giriniz.');
-                          return;
-                        }
-                        setCostCurrency('USD'); 
-                        setPaymentCurrency('USD'); 
-                      }}>USD</Button>
-                    </div>
+                    <Label>Ürün Seç *</Label>
+                    <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2" onClick={() => setIsNewBulk(!isNewBulk)}>
+                      {isNewBulk ? 'Mevcut Ürünlerden Seç' : '+ Yeni Ürün Ekle'}
+                    </Button>
                   </div>
-                  <Input type="number" placeholder="0.00" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} />
+                  {isNewBulk ? (
+                    <div className="grid grid-cols-3 gap-2 border rounded-xl p-3 bg-muted/20">
+                      <div className="form-field-sm"><Label className="text-[10px]">Marka *</Label><Input size={1} className="h-8 text-xs" value={newBulkBrand} onChange={(e) => setNewBulkBrand(e.target.value)} placeholder="Örn: Apple" /></div>
+                      <div className="form-field-sm"><Label className="text-[10px]">Model</Label><Input size={1} className="h-8 text-xs" value={newBulkModel} onChange={(e) => setNewBulkModel(e.target.value)} placeholder="Örn: Şarj Kablosu" /></div>
+                      <div className="form-field-sm"><Label className="text-[10px]">Kategori</Label><Input size={1} className="h-8 text-xs" value={newBulkCategory} onChange={(e) => setNewBulkCategory(e.target.value)} placeholder="Örn: Aksesuar" /></div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          placeholder="Ürün ara..."
+                          className="pl-8 pr-10 h-8 text-xs"
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                        />
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 text-muted-foreground hover:text-primary"
+                          onClick={() => setIsScannerOpen(true)}
+                        >
+                          <Camera className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5 max-h-[160px] overflow-y-auto p-1 border rounded-lg bg-muted/10">
+                        {isLoadingBulk ? (
+                          <div className="col-span-2 py-4 flex justify-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+                        ) : bulkProducts.map((p) => (
+                          <button
+                            key={p.id}
+                            onClick={() => setSelectedBulkProductId(String(p.id))}
+                            className={cn(
+                              "text-left p-2 rounded-md border transition-all text-[11px]",
+                              selectedBulkProductId === String(p.id) ? "border-primary bg-primary/10" : "border-border/60 hover:border-primary/40 bg-card"
+                            )}
+                          >
+                            <p className="font-bold truncate">{p.brand} {p.model}</p>
+                            <p className="text-muted-foreground">Stok: {p.quantity}</p>
+                          </button>
+                        ))}
+                      </div>
+                      <PaginationBar
+                        page={bulkPage}
+                        totalPages={bulkMeta.totalPages}
+                        onPageChange={goBulkToPage}
+                        compact
+                      />
+                    </div>
+                  )}
                 </div>
-              </div>
-
-              {/* Source — required, radio-style */}
-              <div className="form-field">
-                <Label>Kaynak * <span className="text-destructive">Birini seçmek zorunlu</span></Label>
-                <div className="flex rounded-xl border border-border overflow-hidden mt-1">
-                  <button onClick={() => handleSourceType('supplier')} className={cn('flex-1 py-2 text-xs font-medium transition-colors', sourceType === 'supplier' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
-                    Tedarikçi
-                  </button>
-                  <button onClick={() => handleSourceType('customer')} className={cn('flex-1 py-2 text-xs font-medium transition-colors', sourceType === 'customer' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
-                    Müşteri
-                  </button>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="form-field"><Label>Adet *</Label><Input type="number" min="1" value={newQty} onChange={(e) => setNewQty(e.target.value)} /></div>
+                  <div className="form-field">
+                    <div className="flex items-center justify-between mb-1">
+                      <Label>Birim Alış ({costCurrency}) *</Label>
+                      <div className="flex items-center gap-1">
+                        <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'TL' && "bg-primary text-primary-foreground")} onClick={() => { setCostCurrency('TL'); setPaymentCurrency('TL'); }}>TL</Button>
+                        <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => {
+                          if (Number(usdRate) <= 1) {
+                            toast.error('Dolar kuru ayarlanmamış! Lütfen ayarlardan kur giriniz.');
+                            return;
+                          }
+                          setCostCurrency('USD');
+                          setPaymentCurrency('USD');
+                        }}>USD</Button>
+                      </div>
+                    </div>
+                    <Input type="number" placeholder="0.00" value={newUnitCost} onChange={(e) => setNewUnitCost(e.target.value)} />
+                  </div>
                 </div>
-                {sourceType === 'supplier' && (
-                  <div className="mt-2 flex gap-2">
+                <div className="form-field">
+                  <Label>Tedarikçi *</Label>
+                  <div className="flex gap-2">
                     <Select value={supplierId} onValueChange={setSupplierId}>
-                      <SelectTrigger className="flex-1"><SelectValue placeholder="Tedarikçi seç" /></SelectTrigger>
+                      <SelectTrigger className="flex-1"><SelectValue placeholder="Tedarikçi seçin" /></SelectTrigger>
                       <SelectContent>{suppliers.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}</SelectContent>
                     </Select>
                     <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddSupplier(true)}>
                       <Plus className="h-3.5 w-3.5" />Yeni
                     </Button>
                   </div>
-                )}
-                {sourceType === 'customer' && (
-                  <div className="mt-2 flex gap-2">
-                    <Select value={customerId} onValueChange={setCustomerId}>
-                      <SelectTrigger className="flex-1"><SelectValue placeholder="Müşteri seç" /></SelectTrigger>
-                      <SelectContent>{customers.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
-                    </Select>
-                    <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddCustomer(true)}>
-                      <Plus className="h-3.5 w-3.5" />Yeni
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="form-field">
-                <div className="flex items-center justify-between mb-1">
-                  <Label>Ürün Seç *</Label>
-                  <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2" onClick={() => setIsNewBulk(!isNewBulk)}>
-                    {isNewBulk ? 'Mevcut Ürünlerden Seç' : '+ Yeni Ürün Ekle'}
-                  </Button>
                 </div>
-                {isNewBulk ? (
-                  <div className="grid grid-cols-3 gap-2 border rounded-xl p-3 bg-muted/20">
-                    <div className="form-field-sm"><Label className="text-[10px]">Marka *</Label><Input size={1} className="h-8 text-xs" value={newBulkBrand} onChange={(e) => setNewBulkBrand(e.target.value)} placeholder="Örn: Apple" /></div>
-                    <div className="form-field-sm"><Label className="text-[10px]">Model</Label><Input size={1} className="h-8 text-xs" value={newBulkModel} onChange={(e) => setNewBulkModel(e.target.value)} placeholder="Örn: Şarj Kablosu" /></div>
-                    <div className="form-field-sm"><Label className="text-[10px]">Kategori</Label><Input size={1} className="h-8 text-xs" value={newBulkCategory} onChange={(e) => setNewBulkCategory(e.target.value)} placeholder="Örn: Aksesuar" /></div>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="relative">
-                      <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                      <Input
-                        placeholder="Ürün ara..."
-                        className="pl-8 pr-10 h-8 text-xs"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                      />
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 text-muted-foreground hover:text-primary"
-                        onClick={() => setIsScannerOpen(true)}
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5 max-h-[160px] overflow-y-auto p-1 border rounded-lg bg-muted/10">
-                      {isLoadingBulk ? (
-                        <div className="col-span-2 py-4 flex justify-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
-                      ) : bulkProducts.map((p) => (
-                        <button
-                          key={p.id}
-                          onClick={() => setSelectedBulkProductId(String(p.id))}
-                          className={cn(
-                            "text-left p-2 rounded-md border transition-all text-[11px]",
-                            selectedBulkProductId === String(p.id) ? "border-primary bg-primary/10" : "border-border/60 hover:border-primary/40 bg-card"
-                          )}
-                        >
-                          <p className="font-bold truncate">{p.brand} {p.model}</p>
-                          <p className="text-muted-foreground">Stok: {p.quantity}</p>
-                        </button>
-                      ))}
-                    </div>
-                    <PaginationBar 
-                      page={bulkPage} 
-                      totalPages={bulkMeta.totalPages} 
-                      onPageChange={goBulkToPage} 
-                      compact 
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="form-field"><Label>Adet *</Label><Input type="number" min="1" value={newQty} onChange={(e) => setNewQty(e.target.value)} /></div>
-                <div className="form-field">
-                  <div className="flex items-center justify-between mb-1">
-                    <Label>Birim Alış ({costCurrency}) *</Label>
-                    <div className="flex items-center gap-1">
-                      <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'TL' && "bg-primary text-primary-foreground")} onClick={() => { setCostCurrency('TL'); setPaymentCurrency('TL'); }}>TL</Button>
-                      <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", costCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => { 
-                        if (Number(usdRate) <= 1) {
-                          toast.error('Dolar kuru ayarlanmamış! Lütfen ayarlardan kur giriniz.');
-                          return;
-                        }
-                        setCostCurrency('USD'); 
-                        setPaymentCurrency('USD'); 
-                      }}>USD</Button>
-                    </div>
-                  </div>
-                  <Input type="number" placeholder="0.00" value={newUnitCost} onChange={(e) => setNewUnitCost(e.target.value)} />
-                </div>
-              </div>
-              <div className="form-field">
-                <Label>Tedarikçi *</Label>
-                <div className="flex gap-2">
-                  <Select value={supplierId} onValueChange={setSupplierId}>
-                    <SelectTrigger className="flex-1"><SelectValue placeholder="Tedarikçi seçin" /></SelectTrigger>
-                    <SelectContent>{suppliers.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}</SelectContent>
-                  </Select>
-                  <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddSupplier(true)}>
-                    <Plus className="h-3.5 w-3.5" />Yeni
-                  </Button>
-                </div>
-              </div>
-            </>
-          )}
+              </>
+            )}
 
-          <div className="form-field">
-            <Label>İşlemi Yapan Personel</Label>
-            <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
-              <SelectTrigger><SelectValue placeholder="Seçilmedi" /></SelectTrigger>
-              <SelectContent>
-                {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="form-field">
-            <div className="flex items-center justify-between">
-              <Label>Ödenen Tutar ({paymentCurrency})</Label>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", paymentCurrency === 'TL' && "bg-primary text-primary-foreground")} onClick={() => setPaymentCurrency('TL')}>TL</Button>
-                <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", paymentCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => {
-                  if (Number(usdRate) <= 1) {
-                    toast.error('Dolar kuru ayarlanmamış! Lütfen ayarlardan kur giriniz.');
-                    return;
-                  }
-                  setPaymentCurrency('USD');
-                }}>USD</Button>
-                {paymentCurrency === costCurrency && (
-                  <Button variant="link" size="sm" className="h-auto text-[10px] p-0 ml-2" onClick={() => setPaidAmount(currentTotal.toFixed(2))}>Tamamını Öde</Button>
-                )}
-              </div>
+            <div className="form-field">
+              <Label>İşlemi Yapan Personel</Label>
+              <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
+                <SelectTrigger><SelectValue placeholder="Seçilmedi" /></SelectTrigger>
+                <SelectContent>
+                  {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
-            <Input
-              type="number"
-              value={paidAmount}
-              onChange={(e) => setPaidAmount(e.target.value)}
-              placeholder="0.00"
-            />
-          </div>
 
-          <div className="form-field">
-            <Label>İşlem Notu (Opsiyonel)</Label>
-            <Input
-              placeholder="İşlem ile ilgili not düşün..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-
-          {currentTotal > 0 && (
-            <div className={cn('flex justify-between items-center text-sm font-semibold rounded-lg p-2',
-              (parseFloat(paidAmount) || 0) < currentTotal ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'
-            )}>
-              <span>Kalan Borç</span>
-              <div className="text-right">
-                <p>
-                  {costCurrency === 'USD' ? `$${(currentTotal - (parseFloat(paidAmount) || 0)).toFixed(2)}` : <Money amount={Math.max(0, currentTotal - (parseFloat(paidAmount) || 0))} />}
-                </p>
-                {costCurrency === 'USD' && (
-                  <p className="text-[10px] text-muted-foreground font-normal">≈ {<Money amount={Math.max(0, currentTotal - (parseFloat(paidAmount) || 0)) * Number(usdRate)} />}</p>
-                )}
+            <div className="form-field">
+              <div className="flex items-center justify-between">
+                <Label>Ödenen Tutar ({paymentCurrency})</Label>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", paymentCurrency === 'TL' && "bg-primary text-primary-foreground")} onClick={() => setPaymentCurrency('TL')}>TL</Button>
+                  <Button variant="outline" size="sm" className={cn("h-6 text-[10px] px-2", paymentCurrency === 'USD' && "bg-primary text-primary-foreground")} onClick={() => {
+                    if (Number(usdRate) <= 1) {
+                      toast.error('Dolar kuru ayarlanmamış! Lütfen ayarlardan kur giriniz.');
+                      return;
+                    }
+                    setPaymentCurrency('USD');
+                  }}>USD</Button>
+                  {paymentCurrency === costCurrency && (
+                    <Button variant="link" size="sm" className="h-auto text-[10px] p-0 ml-2" onClick={() => setPaidAmount(currentTotal.toFixed(2))}>Tamamını Öde</Button>
+                  )}
+                </div>
               </div>
+              <Input
+                type="number"
+                value={paidAmount}
+                onChange={(e) => setPaidAmount(e.target.value)}
+                placeholder="0.00"
+              />
             </div>
-          )}
-          <Button className="w-full gap-2" disabled={isSubmitting} onClick={handleSubmit}>
-            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
-            Alımı Kaydet
-          </Button>
-        </CardContent>
-      </Card>
 
-      <Card className="border-border/60 bg-muted/30 shadow-sm">
-        <CardContent className="p-5 flex flex-col gap-4">
-          <h3 className="font-semibold text-sm">Alım Kuralları</h3>
-          <ul className="text-sm text-muted-foreground space-y-2">
-            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Tekil cihazlar hem tedarikçi hem müşteriden alınabilir; kaynak birini seçmek zorunludur.</li>
-            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Toptan ürünler sadece tedarikçiden alınabilir.</li>
-            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Her tekil cihaz IMEI ile (varsa) kaydedilir. IMEI yoksa da kaydedilebilir.</li>
-            <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Satış fiyatı kasada belirlenir.</li>
-          </ul>
-        </CardContent>
-      </Card>
-    </div>
+            <div className="form-field">
+              <Label>İşlem Notu (Opsiyonel)</Label>
+              <Input
+                placeholder="İşlem ile ilgili not düşün..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
 
-    {/* Quick-add modals */}
-    {showAddSupplier && (
-      <QuickAddSupplierModal
-        onClose={() => setShowAddSupplier(false)}
-        onSuccess={(s) => { setSuppliers((p) => [...p, s]); setSupplierId(String(s.id)); setSourceType('supplier'); setShowAddSupplier(false); }}
-      />
-    )}
-    {showAddCustomer && (
-      <QuickAddCustomerModal
-        onClose={() => setShowAddCustomer(false)}
-        onSuccess={(c) => { setCustomers((p) => [...p, c]); setCustomerId(String(c.id)); setSourceType('customer'); setShowAddCustomer(false); }}
-      />
-    )}
+            {currentTotal > 0 && (
+              <div className={cn('flex justify-between items-center text-sm font-semibold rounded-lg p-2',
+                (parseFloat(paidAmount) || 0) < currentTotal ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success'
+              )}>
+                <span>Kalan Borç</span>
+                <div className="text-right">
+                  <p>
+                    {costCurrency === 'USD' ? `$${(currentTotal - (parseFloat(paidAmount) || 0)).toFixed(2)}` : <Money amount={Math.max(0, currentTotal - (parseFloat(paidAmount) || 0))} />}
+                  </p>
+                  {costCurrency === 'USD' && (
+                    <p className="text-[10px] text-muted-foreground font-normal">≈ {<Money amount={Math.max(0, currentTotal - (parseFloat(paidAmount) || 0)) * Number(usdRate)} />}</p>
+                  )}
+                </div>
+              </div>
+            )}
+            <Button className="w-full gap-2" disabled={isSubmitting} onClick={handleSubmit}>
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <BadgeCheck className="h-4 w-4" />}
+              Alımı Kaydet
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/60 bg-muted/30 shadow-sm">
+          <CardContent className="p-5 flex flex-col gap-4">
+            <h3 className="font-semibold text-sm">Alım Kuralları</h3>
+            <ul className="text-sm text-muted-foreground space-y-2">
+              <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Tekil cihazlar hem tedarikçi hem müşteriden alınabilir; kaynak birini seçmek zorunludur.</li>
+              <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Toptan ürünler sadece tedarikçiden alınabilir.</li>
+              <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Her tekil cihaz IMEI ile (varsa) kaydedilir. IMEI yoksa da kaydedilebilir.</li>
+              <li className="flex items-start gap-2"><ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />Satış fiyatı kasada belirlenir.</li>
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Quick-add modals */}
+      {showAddSupplier && (
+        <QuickAddSupplierModal
+          onClose={() => setShowAddSupplier(false)}
+          onSuccess={(s) => { setSuppliers((p) => [...p, s]); setSupplierId(String(s.id)); setSourceType('supplier'); setShowAddSupplier(false); }}
+        />
+      )}
+      {showAddCustomer && (
+        <QuickAddCustomerModal
+          onClose={() => setShowAddCustomer(false)}
+          onSuccess={(c) => { setCustomers((p) => [...p, c]); setCustomerId(String(c.id)); setSourceType('customer'); setShowAddCustomer(false); }}
+        />
+      )}
     </>
   );
 }
@@ -1262,6 +1292,8 @@ function TradeTab() {
   const [tradeInCost, setTradeInCost] = useState('');
   const [tradeInCondition, setTradeInCondition] = useState<DeviceCondition>('USED');
   const [tradeInConditionNote, setTradeInConditionNote] = useState('');
+  const [tradeInCapacity, setTradeInCapacity] = useState('');
+  const [tradeInWarranty, setTradeInWarranty] = useState('');
   const [tradeInItems, setTradeInItems] = useState<TradeInItem[]>([]);
 
   const [saleTab, setSaleTab] = useState<'bulk' | 'single'>('bulk');
@@ -1274,21 +1306,21 @@ function TradeTab() {
 
   const prevDiffRef = useRef<number>(0);
 
-  const { 
-    data: bulkProducts, 
-    meta: bulkMeta, 
-    page: bulkPage, 
-    isLoading: isLoadingBulk, 
-    goToPage: goBulkToPage 
+  const {
+    data: bulkProducts,
+    meta: bulkMeta,
+    page: bulkPage,
+    isLoading: isLoadingBulk,
+    goToPage: goBulkToPage
   } = usePagination<BulkProduct>('/bulk-products', { search: saleTab === 'bulk' ? debouncedSearch : undefined }, { initialLimit: 8 });
 
-  const { 
-    data: singleDevices, 
-    meta: singleMeta, 
-    page: singlePage, 
-    isLoading: isLoadingSingle, 
-    goToPage: goSingleToPage 
-  } = usePagination<SingleDevice>('/single-devices', { 
+  const {
+    data: singleDevices,
+    meta: singleMeta,
+    page: singlePage,
+    isLoading: isLoadingSingle,
+    goToPage: goSingleToPage
+  } = usePagination<SingleDevice>('/single-devices', {
     search: saleTab === 'single' ? debouncedSearch : undefined,
     status: 'IN_STOCK'
   }, { initialLimit: 8 });
@@ -1320,7 +1352,7 @@ function TradeTab() {
         setSaleTab('bulk');
         return;
       }
-      
+
       // Find in Single Devices
       const singleRes = await api.get<{ data: SingleDevice[] }>(`/single-devices?search=${code}&limit=1&status=IN_STOCK`);
       if (singleRes.data.data.length > 0) {
@@ -1343,15 +1375,21 @@ function TradeTab() {
   useEffect(() => { reloadLists(); }, [reloadLists]);
 
   const addTradeIn = () => {
-    if (!tradeInCost) return;
-    setTradeInItems((prev) => [...prev, { 
-      imei: tradeInImei || undefined, 
-      name: tradeInName || 'Takas Cihazı', 
-      unit_cost: parseFloat(tradeInCost), 
+    if (!tradeInImei || !tradeInName || !tradeInCost) {
+      toast.error('Lütfen tüm zorunlu alanları (IMEI, İsim, Alış Fiyatı) doldurun');
+      return;
+    }
+    setTradeInItems((prev) => [...prev, {
+      imei: tradeInImei,
+      name: tradeInName || 'Takas Cihazı',
+      unit_cost: parseFloat(tradeInCost),
       device_condition: tradeInCondition,
-      condition_note: tradeInConditionNote 
+      condition_note: tradeInConditionNote,
+      capacity: tradeInCapacity || undefined,
+      warranty: tradeInWarranty || undefined
     } as any]);
     setTradeInImei(''); setTradeInName(''); setTradeInCost(''); setTradeInCondition('USED'); setTradeInConditionNote('');
+    setTradeInCapacity(''); setTradeInWarranty('');
   };
 
   const addSaleItem = (product: BulkProduct | SingleDevice, type: 'bulk' | 'single') => {
@@ -1395,6 +1433,8 @@ function TradeTab() {
           unit_cost: i.unit_cost,
           device_condition: i.device_condition,
           condition_note: i.condition_note,
+          capacity: (i as any).capacity,
+          warranty: (i as any).warranty,
         })),
         sale_items: saleItems.map((i) => ({
           bulk_product_id: i.type === 'bulk' ? i.product.id : undefined,
@@ -1405,8 +1445,30 @@ function TradeTab() {
         paid_amount: paid,
         description,
       };
-      await api.post('/trades', body);
+      const res = await api.post('/trades', body);
       toast.success('Takas başarıyla tamamlandı!');
+      
+      // Prompt for barcode print for the first trade-in item if applicable
+      const createdTrade = res.data;
+      const firstPurchaseItem = createdTrade.purchase?.items?.[0];
+      const device = firstPurchaseItem?.singleDevice;
+      
+      if (device) {
+        setPrintModalProduct({
+          brand: device.name,
+          model: '',
+          barcode: device.imei || `C${device.id}`,
+          imei: device.imei || undefined,
+          capacity: device.capacity || undefined,
+          warranty: device.warranty || undefined,
+          selling_price: 0,
+          condition: device.device_condition === 'NEW' ? 'Sıfır' : device.device_condition === 'USED' ? '2. El' : 'Teşhir',
+          batteryHealth: device.battery_health || undefined,
+          specs: device.specs || undefined
+        });
+        setPrintModalOpen(true);
+      }
+
       setTradeInItems([]); setSaleItems([]); setCustomerId(''); setPaidAmount(''); setDescription('');
     } catch (e: unknown) {
       const errorMsg = e as { response?: { data?: { message?: string } } };
@@ -1418,243 +1480,266 @@ function TradeTab() {
 
   return (
     <>
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr_340px]">
-      {/* Trade-in column */}
-      <Card className="border-border/60 shadow-sm">
-        <CardHeader className="pb-3 border-b border-border/60">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <ArrowDownCircle className="h-4 w-4 text-warning" />
-            Müşteriden Alınan (Trade-In)
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-4 flex flex-col gap-3">
-          <div className="form-field">
-            <Label>IMEI / Seri No (Opsiyonel)</Label>
-            <Input placeholder="3567..." value={tradeInImei} onChange={(e) => setTradeInImei(e.target.value)} />
-          </div>
-          <div className="form-field">
-            <Label>Cihaz Adı / Model *</Label>
-            <Input placeholder="iPhone 11" value={tradeInName} onChange={(e) => setTradeInName(e.target.value)} />
-          </div>
-          <div className="form-field">
-            <Label>Takas Değeri (₺) *</Label>
-            <Input type="number" placeholder="0.00" value={tradeInCost} onChange={(e) => setTradeInCost(e.target.value)} />
-          </div>
-          <div className="form-field">
-            <Label>Kozmetik Durum</Label>
-            <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background" value={tradeInCondition} onChange={(e) => setTradeInCondition(e.target.value as any)}>
-              <option value="NEW">Sıfır</option>
-              <option value="USED">İkinci El</option>
-              <option value="DISPLAY">Teşhir</option>
-            </select>
-          </div>
-          <div className="form-field">
-            <Label>Durum Notu</Label>
-            <Input placeholder="Ekranında çizik var vs." value={tradeInConditionNote} onChange={(e) => setTradeInConditionNote(e.target.value)} />
-          </div>
-          <Button size="sm" variant="outline" onClick={addTradeIn} className="gap-1.5">
-            <Plus className="h-3.5 w-3.5" /> Ekle
-          </Button>
-          {tradeInItems.length > 0 && (
-            <div className="mt-2 rounded-xl border border-border/60 divide-y divide-border/40">
-              {tradeInItems.map((item, i) => (
-                <div key={i} className="flex items-center justify-between p-3 text-sm">
-                  <div>
-                    <p className="font-medium">{item.name || 'Bilinmiyor'}</p>
-                    {item.imei && <p className="text-xs font-mono text-muted-foreground">{item.imei}</p>}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr_340px]">
+        {/* Trade-in column */}
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader className="pb-3 border-b border-border/60">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <ArrowDownCircle className="h-4 w-4 text-warning" />
+              Müşteriden Alınan (Trade-In)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 flex flex-col gap-3">
+            <div className="form-field">
+              <Label>IMEI / Seri No *</Label>
+              <Input placeholder="3567..." value={tradeInImei} onChange={(e) => setTradeInImei(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="form-field">
+                <Label>Cihaz Adı / Model *</Label>
+                <Input placeholder="iPhone 11" value={tradeInName} onChange={(e) => setTradeInName(e.target.value)} />
+              </div>
+              <div className="form-field">
+                <Label>Hafıza (GB/TB)</Label>
+                <Select value={tradeInCapacity} onValueChange={setTradeInCapacity}>
+                  <SelectTrigger className="h-10"><SelectValue placeholder="Seçiniz" /></SelectTrigger>
+                  <SelectContent>
+                    {['16GB', '32GB', '64GB', '128GB', '256GB', '512GB', '1TB', '2TB'].map(v => (
+                      <SelectItem key={v} value={v}>{v}</SelectItem>
+                    ))}
+                    <SelectItem value="Yok">Yok</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="form-field">
+              <Label>Takas Değeri (₺) *</Label>
+              <Input type="number" placeholder="0.00" value={tradeInCost} onChange={(e) => setTradeInCost(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="form-field">
+                <Label>Kozmetik Durum</Label>
+                <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background" value={tradeInCondition} onChange={(e) => setTradeInCondition(e.target.value as any)}>
+                  <option value="NEW">Sıfır</option>
+                  <option value="USED">İkinci El</option>
+                  <option value="DISPLAY">Teşhir</option>
+                </select>
+              </div>
+              <div className="form-field">
+                <Label>Garanti Durumu</Label>
+                <Input placeholder="Örn: 12 Ay" value={tradeInWarranty} onChange={(e) => setTradeInWarranty(e.target.value)} />
+              </div>
+            </div>
+            <div className="form-field">
+              <Label>Durum Notu</Label>
+              <Input placeholder="Ekranında çizik var vs." value={tradeInConditionNote} onChange={(e) => setTradeInConditionNote(e.target.value)} />
+            </div>
+            <Button size="sm" variant="outline" onClick={addTradeIn} className="gap-1.5">
+              <Plus className="h-3.5 w-3.5" /> Ekle
+            </Button>
+            {tradeInItems.length > 0 && (
+              <div className="mt-2 rounded-xl border border-border/60 divide-y divide-border/40">
+                {tradeInItems.map((item, i) => (
+                  <div key={i} className="flex items-center justify-between p-3 text-sm">
+                    <div>
+                      <p className="font-medium">
+                        {item.name || 'Bilinmiyor'}
+                        {(item as any).capacity && <span className="ml-1 text-primary">({(item as any).capacity})</span>}
+                      </p>
+                      {item.imei && <p className="text-xs font-mono text-muted-foreground">{item.imei}</p>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-warning">{<Money amount={item.unit_cost} />}</span>
+                      <button onClick={() => setTradeInItems((p) => p.filter((_, j) => j !== i))}>
+                        <X className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-warning">{<Money amount={item.unit_cost} />}</span>
-                    <button onClick={() => setTradeInItems((p) => p.filter((_, j) => j !== i))}>
+                ))}
+                <div className="p-3 flex justify-between text-sm font-bold">
+                  <span>Toplam Trade-In</span>
+                  <span className="text-warning">{<Money amount={tradeInTotal} />}</span>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Sale column */}
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader className="pb-3 border-b border-border/60">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <ShoppingCart className="h-4 w-4 text-success" />
+              Müşteriye Satılan
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 flex flex-col gap-3">
+            <div className="flex rounded-xl border border-border overflow-hidden">
+              <button onClick={() => setSaleTab('bulk')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'bulk' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+                <Package className="h-3.5 w-3.5 inline mr-1" />Toptan Ürün
+              </button>
+              <button onClick={() => setSaleTab('single')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'single' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
+                <Smartphone className="h-3.5 w-3.5 inline mr-1" />Tekil Cihaz
+              </button>
+            </div>
+
+            <div className="relative mb-2">
+              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Ürün ara..."
+                className="pl-8 pr-10 h-8 text-xs"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-primary"
+                onClick={() => setIsScannerOpen(true)}
+              >
+                <Camera className="h-4 w-4" />
+              </Button>
+            </div>
+
+            {saleTab === 'bulk' ? (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto p-1 border rounded-lg bg-muted/5">
+                  {isLoadingBulk ? (
+                    <div className="col-span-2 py-8 flex justify-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+                  ) : bulkProducts.map((p) => (
+                    <button key={p.id} onClick={() => addSaleItem(p, 'bulk')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'bulk')}
+                      className="rounded-lg border border-border/60 p-2 text-left text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all bg-card shadow-sm">
+                      <p className="font-semibold leading-tight truncate">{p.brand} {p.model}</p>
+                      <p className="text-primary font-bold mt-0.5">{<Money amount={p.selling_price} />}</p>
+                      <p className="text-[10px] text-muted-foreground">{p.quantity} adet</p>
+                    </button>
+                  ))}
+                </div>
+                <PaginationBar page={bulkPage} totalPages={bulkMeta.totalPages} onPageChange={goBulkToPage} compact />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex flex-col gap-1 max-h-52 overflow-y-auto p-1 border rounded-lg bg-muted/5">
+                  {isLoadingSingle ? (
+                    <div className="py-8 flex justify-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+                  ) : singleDevices.map((p) => (
+                    <button key={p.id} onClick={() => addSaleItem(p, 'single')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'single')}
+                      className="flex items-center justify-between rounded-lg border border-border/60 p-2 text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all bg-card shadow-sm">
+                      <div className="text-left min-w-0">
+                        <p className="font-semibold truncate">{p.name}</p>
+                        {p.imei && <p className="text-[10px] text-muted-foreground font-mono truncate">{p.imei}</p>}
+                      </div>
+                    </button>
+                  ))}
+                  {singleDevices.length === 0 && !isLoadingSingle && <p className="py-4 text-center text-xs text-muted-foreground">Stokta cihaz yok</p>}
+                </div>
+                <PaginationBar page={singlePage} totalPages={singleMeta.totalPages} onPageChange={goSingleToPage} compact />
+              </div>
+            )}
+
+            {saleItems.length > 0 && (
+              <div className="mt-1 rounded-xl border border-border/60 divide-y divide-border/40">
+                {saleItems.map((item, i) => (
+                  <div key={i} className="flex items-center gap-2 p-2.5 text-xs">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{item.type === 'bulk' ? `${(item.product as BulkProduct).brand} ${(item.product as BulkProduct).model}` : (item.product as SingleDevice).name}</p>
+                    </div>
+                    <input
+                      type="number"
+                      value={item.unit_price}
+                      onChange={(e) => setSaleItems((p) => p.map((si, j) => j === i ? { ...si, unit_price: parseFloat(e.target.value) || 0 } : si))}
+                      className="w-20 rounded border border-border px-1.5 py-1 text-right text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <button onClick={() => setSaleItems((p) => p.filter((_, j) => j !== i))}>
                       <X className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
                     </button>
                   </div>
-                </div>
-              ))}
-              <div className="p-3 flex justify-between text-sm font-bold">
-                <span>Toplam Trade-In</span>
-                <span className="text-warning">{<Money amount={tradeInTotal} />}</span>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Sale column */}
-      <Card className="border-border/60 shadow-sm">
-        <CardHeader className="pb-3 border-b border-border/60">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <ShoppingCart className="h-4 w-4 text-success" />
-            Müşteriye Satılan
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-4 flex flex-col gap-3">
-          <div className="flex rounded-xl border border-border overflow-hidden">
-            <button onClick={() => setSaleTab('bulk')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'bulk' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
-              <Package className="h-3.5 w-3.5 inline mr-1" />Toptan Ürün
-            </button>
-            <button onClick={() => setSaleTab('single')} className={cn('flex-1 py-1.5 text-xs font-medium transition-colors', saleTab === 'single' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>
-              <Smartphone className="h-3.5 w-3.5 inline mr-1" />Tekil Cihaz
-            </button>
-          </div>
-
-          <div className="relative mb-2">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Ürün ara..."
-              className="pl-8 pr-10 h-8 text-xs"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <Button
-              size="icon"
-              variant="ghost"
-              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-primary"
-              onClick={() => setIsScannerOpen(true)}
-            >
-              <Camera className="h-4 w-4" />
-            </Button>
-          </div>
-
-          {saleTab === 'bulk' ? (
-            <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto p-1 border rounded-lg bg-muted/5">
-                {isLoadingBulk ? (
-                  <div className="col-span-2 py-8 flex justify-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
-                ) : bulkProducts.map((p) => (
-                  <button key={p.id} onClick={() => addSaleItem(p, 'bulk')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'bulk')}
-                    className="rounded-lg border border-border/60 p-2 text-left text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all bg-card shadow-sm">
-                    <p className="font-semibold leading-tight truncate">{p.brand} {p.model}</p>
-                    <p className="text-primary font-bold mt-0.5">{<Money amount={p.selling_price} />}</p>
-                    <p className="text-[10px] text-muted-foreground">{p.quantity} adet</p>
-                  </button>
                 ))}
-              </div>
-              <PaginationBar page={bulkPage} totalPages={bulkMeta.totalPages} onPageChange={goBulkToPage} compact />
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex flex-col gap-1 max-h-52 overflow-y-auto p-1 border rounded-lg bg-muted/5">
-                {isLoadingSingle ? (
-                  <div className="py-8 flex justify-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
-                ) : singleDevices.map((p) => (
-                  <button key={p.id} onClick={() => addSaleItem(p, 'single')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'single')}
-                    className="flex items-center justify-between rounded-lg border border-border/60 p-2 text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all bg-card shadow-sm">
-                    <div className="text-left min-w-0">
-                      <p className="font-semibold truncate">{p.name}</p>
-                      {p.imei && <p className="text-[10px] text-muted-foreground font-mono truncate">{p.imei}</p>}
-                    </div>
-                  </button>
-                ))}
-                {singleDevices.length === 0 && !isLoadingSingle && <p className="py-4 text-center text-xs text-muted-foreground">Stokta cihaz yok</p>}
-              </div>
-              <PaginationBar page={singlePage} totalPages={singleMeta.totalPages} onPageChange={goSingleToPage} compact />
-            </div>
-          )}
-
-          {saleItems.length > 0 && (
-            <div className="mt-1 rounded-xl border border-border/60 divide-y divide-border/40">
-              {saleItems.map((item, i) => (
-                <div key={i} className="flex items-center gap-2 p-2.5 text-xs">
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{item.type === 'bulk' ? `${(item.product as BulkProduct).brand} ${(item.product as BulkProduct).model}` : (item.product as SingleDevice).name}</p>
-                  </div>
-                  <input
-                    type="number"
-                    value={item.unit_price}
-                    onChange={(e) => setSaleItems((p) => p.map((si, j) => j === i ? { ...si, unit_price: parseFloat(e.target.value) || 0 } : si))}
-                    className="w-20 rounded border border-border px-1.5 py-1 text-right text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                  <button onClick={() => setSaleItems((p) => p.filter((_, j) => j !== i))}>
-                    <X className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
-                  </button>
+                <div className="p-3 flex justify-between text-sm font-bold">
+                  <span>Toplam Satış</span>
+                  <span className="text-success">{<Money amount={saleTotal} />}</span>
                 </div>
-              ))}
-              <div className="p-3 flex justify-between text-sm font-bold">
-                <span>Toplam Satış</span>
-                <span className="text-success">{<Money amount={saleTotal} />}</span>
               </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            )}
+          </CardContent>
+        </Card>
 
-      {/* Summary column */}
-      <Card className="border-border/60 shadow-sm">
-        <CardHeader className="pb-3 border-b border-border/60">
-          <CardTitle className="text-sm">Takas Özeti</CardTitle>
-        </CardHeader>
-        <CardContent className="p-4 flex flex-col gap-3">
-          <div className="form-field">
-            <Label>Müşteri *</Label>
-            <div className="flex gap-2">
-              <Select value={customerId} onValueChange={setCustomerId}>
-                <SelectTrigger className="flex-1"><SelectValue placeholder="Müşteri seç" /></SelectTrigger>
-                <SelectContent>{customers.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
-              </Select>
-              <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddCustomer(true)}>
-                <Plus className="h-3.5 w-3.5" />Yeni
-              </Button>
-            </div>
-          </div>
-          <div className="form-field">
-            <Label>Açıklama</Label>
-            <Input placeholder="Opsiyonel not..." value={description} onChange={(e) => setDescription(e.target.value)} />
-          </div>
-          <div className="form-field">
-            <Label>İşlemi Yapan Personel</Label>
-            <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
-              <SelectTrigger className="h-8"><SelectValue placeholder="Seçilmedi" /></SelectTrigger>
-              <SelectContent>
-                {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <Separator />
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Trade-In Değeri</span><span className="font-semibold text-warning">{<Money amount={tradeInTotal} />}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Satış Tutarı</span><span className="font-semibold text-success">{<Money amount={saleTotal} />}</span></div>
-            <Separator />
-            <div className={cn('flex justify-between font-bold rounded-lg p-2', diff > 0 ? 'bg-warning/10' : diff < 0 ? 'bg-success/10' : 'bg-muted/30')}>
-              <span>{diff > 0 ? 'Müşteri Öder' : diff < 0 ? 'Müşteriye İade' : 'Eşit'}</span>
-              <span>{<Money amount={Math.abs(diff)} />}</span>
-            </div>
-          </div>
-
-          {diff > 0 && (
+        {/* Summary column */}
+        <Card className="border-border/60 shadow-sm">
+          <CardHeader className="pb-3 border-b border-border/60">
+            <CardTitle className="text-sm">Takas Özeti</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 flex flex-col gap-3">
             <div className="form-field">
-              <div className="flex items-center justify-between">
-                <Label>Alınan Ödeme (₺)</Label>
-                <Button variant="link" size="sm" className="h-auto text-[10px] p-0" onClick={() => setPaidAmount(Math.abs(diff).toFixed(2))}>Tamamını Öde</Button>
+              <Label>Müşteri *</Label>
+              <div className="flex gap-2">
+                <Select value={customerId} onValueChange={setCustomerId}>
+                  <SelectTrigger className="flex-1"><SelectValue placeholder="Müşteri seç" /></SelectTrigger>
+                  <SelectContent>{customers.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
+                </Select>
+                <Button size="sm" variant="outline" className="shrink-0 gap-1" onClick={() => setShowAddCustomer(true)}>
+                  <Plus className="h-3.5 w-3.5" />Yeni
+                </Button>
               </div>
-              <Input
-                type="number"
-                value={paidAmount}
-                onChange={(e) => setPaidAmount(e.target.value)}
-              />
             </div>
-          )}
-          <Button className="w-full gap-2" disabled={isSubmitting} onClick={handleSubmit}>
-            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRightLeft className="h-4 w-4" />}
-            Takası Tamamla
-          </Button>
-        </CardContent>
-      </Card>
+            <div className="form-field">
+              <Label>Açıklama</Label>
+              <Input placeholder="Opsiyonel not..." value={description} onChange={(e) => setDescription(e.target.value)} />
+            </div>
+            <div className="form-field">
+              <Label>İşlemi Yapan Personel</Label>
+              <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
+                <SelectTrigger className="h-8"><SelectValue placeholder="Seçilmedi" /></SelectTrigger>
+                <SelectContent>
+                  {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
 
-      <BarcodeScanner 
-        open={isScannerOpen} 
-        onClose={() => setIsScannerOpen(false)} 
-        onScan={handleBarcodeScan} 
-      />
-    </div>
+            <Separator />
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-muted-foreground">Trade-In Değeri</span><span className="font-semibold text-warning">{<Money amount={tradeInTotal} />}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Satış Tutarı</span><span className="font-semibold text-success">{<Money amount={saleTotal} />}</span></div>
+              <Separator />
+              <div className={cn('flex justify-between font-bold rounded-lg p-2', diff > 0 ? 'bg-warning/10' : diff < 0 ? 'bg-success/10' : 'bg-muted/30')}>
+                <span>{diff > 0 ? 'Müşteri Öder' : diff < 0 ? 'Müşteriye İade' : 'Eşit'}</span>
+                <span>{<Money amount={Math.abs(diff)} />}</span>
+              </div>
+            </div>
 
-    {showAddCustomer && (
-      <QuickAddCustomerModal
-        onClose={() => setShowAddCustomer(false)}
-        onSuccess={(c) => { setCustomers((p) => [...p, c]); setCustomerId(String(c.id)); setShowAddCustomer(false); }}
-      />
-    )}
+            {diff > 0 && (
+              <div className="form-field">
+                <div className="flex items-center justify-between">
+                  <Label>Alınan Ödeme (₺)</Label>
+                  <Button variant="link" size="sm" className="h-auto text-[10px] p-0" onClick={() => setPaidAmount(Math.abs(diff).toFixed(2))}>Tamamını Öde</Button>
+                </div>
+                <Input
+                  type="number"
+                  value={paidAmount}
+                  onChange={(e) => setPaidAmount(e.target.value)}
+                />
+              </div>
+            )}
+            <Button className="w-full gap-2" disabled={isSubmitting} onClick={handleSubmit}>
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRightLeft className="h-4 w-4" />}
+              Takası Tamamla
+            </Button>
+          </CardContent>
+        </Card>
+
+        <BarcodeScanner
+          open={isScannerOpen}
+          onClose={() => setIsScannerOpen(false)}
+          onScan={handleBarcodeScan}
+        />
+      </div>
+
+      {showAddCustomer && (
+        <QuickAddCustomerModal
+          onClose={() => setShowAddCustomer(false)}
+          onSuccess={(c) => { setCustomers((p) => [...p, c]); setCustomerId(String(c.id)); setShowAddCustomer(false); }}
+        />
+      )}
     </>
   );
 }

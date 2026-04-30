@@ -22,7 +22,8 @@ export default function SuperAdminLoginPage() {
     setIsLoading(true);
 
     try {
-      await api.post('/super-admin/auth/login', { email, password });
+      const { data } = await api.post('/super-admin/auth/login', { email, password });
+      localStorage.setItem('superAdminToken', data.token);
       toast.success('Giriş başarılı');
       router.push('/super-admin/dashboard');
     } catch (error: any) {

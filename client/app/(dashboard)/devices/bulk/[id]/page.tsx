@@ -224,7 +224,7 @@ export default function BulkProductDetailPage() {
                 {/* Visual Placeholder */}
                 <div className="flex flex-col items-center">
                    <div className="h-10 w-32 bg-[repeating-linear-gradient(90deg,#000,#000_1px,#fff_1px,#fff_4px)] opacity-80" />
-                   <div className="text-[8px] font-mono mt-1">{product.barcode || 'BARKODSUZ'}</div>
+                   <div className="text-[8px] font-mono mt-1">{product.barcode || `${product.id}`}</div>
                 </div>
               </div>
               <Button 
@@ -429,7 +429,7 @@ export default function BulkProductDetailPage() {
         product={{
           brand: product.brand,
           model: product.model,
-          barcode: product.barcode || `T${product.id}`,
+          barcode: product.barcode || `${product.id}`,
           selling_price: product.selling_price,
           quantity: product.quantity
         }}

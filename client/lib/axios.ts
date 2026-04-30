@@ -21,7 +21,9 @@ const api = axios.create({
 
 // Request interceptor: access token ekle
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken');
+  const isSuperAdminReq = config.url?.includes('/super-admin/');
+  const token = localStorage.getItem(isSuperAdminReq ? 'superAdminToken' : 'accessToken');
+  
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -44,6 +46,7 @@ api.interceptors.response.use(
       
       // Eğer süper admin isteğiyse refresh denemesi yapma, direkt super-admin/login'e at
       if (originalRequest.url?.includes('/super-admin/')) {
+        localStorage.removeItem('superAdminToken');
         if (typeof window !== 'undefined') {
           window.location.href = '/super-admin/login';
         }

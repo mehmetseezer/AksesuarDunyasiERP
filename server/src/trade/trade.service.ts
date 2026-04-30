@@ -106,6 +106,8 @@ export class TradeService {
                 purchase_price: item.unit_cost,
                 name: item.name || existing.name,
                 condition_note: item.condition_note || existing.condition_note,
+                capacity: (item as any).capacity,
+                warranty: (item as any).warranty,
               },
             });
             singleDeviceId = updated.id;
@@ -120,6 +122,8 @@ export class TradeService {
                 purchase_price: item.unit_cost,
                 status: DeviceStatus.IN_STOCK,
                 condition_note: item.condition_note,
+                capacity: (item as any).capacity,
+                warranty: (item as any).warranty,
               } as any,
             });
             singleDeviceId = newUsed.id;

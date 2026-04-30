@@ -21,6 +21,8 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { BarcodePrintModal } from '@/components/barcode-print-modal';
 import { Input } from '@/components/ui/input';
+import { BarcodeScanner } from '@/components/barcode-scanner';
+import { Camera } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
@@ -48,6 +50,13 @@ import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
 import { BulkProduct, SingleDevice, DeviceCondition } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 
 
@@ -103,12 +112,12 @@ export default function DevicesPage() {
 // ══════════════════════════════════════════════════════════════
 //  NEW PRODUCTS TAB
 // ══════════════════════════════════════════════════════════════
-function BulkProductsTab({ 
-  canEdit, 
+function BulkProductsTab({
+  canEdit,
   isAdmin,
-  onPrintBarcode 
-}: { 
-  canEdit: boolean; 
+  onPrintBarcode
+}: {
+  canEdit: boolean;
   isAdmin: boolean;
   onPrintBarcode: (p: any) => void;
 }) {
@@ -118,6 +127,7 @@ function BulkProductsTab({
   const [editTarget, setEditTarget] = useState<BulkProduct | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<BulkProduct | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<BulkProduct, { totalValue: number; totalLowStock: number; totalOutOfStock: number }>('/bulk-products', { search: search || undefined }, { initialLimit: 15 });
 
@@ -128,11 +138,11 @@ function BulkProductsTab({
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setIsDeleting(true);
-    try { 
-      await api.delete(`/bulk-products/${deleteTarget.id}`); 
+    try {
+      await api.delete(`/bulk-products/${deleteTarget.id}`);
       toast.success('Ürün başarıyla silindi');
-      refetch(); 
-      setDeleteTarget(null); 
+      refetch();
+      setDeleteTarget(null);
     } catch (e: unknown) {
       const errorMsg = e as { response?: { data?: { message?: string } } };
       toast.error(errorMsg?.response?.data?.message || 'Silme işlemi başarısız');
@@ -203,15 +213,15 @@ function BulkProductsTab({
               <BarChart3 className="h-3.5 w-3.5" />
             </Button>
           </Link>
-          <Button 
-            size="sm" 
-            variant="ghost" 
-            className="h-7 w-7 p-0 hover:text-primary" 
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0 hover:text-primary"
             title="Barkod Yazdır"
             onClick={() => onPrintBarcode({
               brand: row.brand,
               model: row.model,
-              barcode: row.barcode || `T${row.id}`,
+              barcode: row.barcode || `${row.id}`,
               selling_price: row.selling_price
             })}
           >
@@ -244,7 +254,15 @@ function BulkProductsTab({
       <div className="flex items-center gap-3">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Marka, model, barkod, kategori..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder="Marka, model, barkod, kategori..." className="pl-9 pr-10" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Button
+            size="icon"
+            variant="ghost"
+            className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-primary"
+            onClick={() => setIsScannerOpen(true)}
+          >
+            <Camera className="h-4 w-4" />
+          </Button>
         </div>
         {canEdit && (
           <Button className="gap-2" onClick={() => { setEditTarget(null); setShowForm(true); }}>
@@ -265,6 +283,15 @@ function BulkProductsTab({
         limit={limit}
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
+
+      <BarcodeScanner
+        open={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScan={(code) => {
+          setSearch(code);
+          setIsScannerOpen(false);
+        }}
+      />
 
       {showForm && (
         <BulkProductFormModal
@@ -295,12 +322,12 @@ function BulkProductsTab({
 // ══════════════════════════════════════════════════════════════
 //  USED PRODUCTS TAB
 // ══════════════════════════════════════════════════════════════
-function SingleDevicesTab({ 
-  canEdit, 
+function SingleDevicesTab({
+  canEdit,
   isAdmin,
-  onPrintBarcode 
-}: { 
-  canEdit: boolean; 
+  onPrintBarcode
+}: {
+  canEdit: boolean;
   isAdmin: boolean;
   onPrintBarcode: (p: any) => void;
 }) {
@@ -311,6 +338,7 @@ function SingleDevicesTab({
   const [showForm, setShowForm] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<SingleDevice | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   interface SingleDeviceStats { totalInStock: number; totalStockValue: number; totalSold: number }
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<SingleDevice, SingleDeviceStats>('/single-devices', { status: statusFilter || undefined, search: search || undefined }, { initialLimit: 15 });
@@ -351,7 +379,10 @@ function SingleDevicesTab({
             {row.device_condition === 'USED' && <span className="badge-slate text-[10px] h-4 px-1.5 py-0">İkinci El</span>}
             {row.device_condition === 'DISPLAY' && <span className="badge-amber text-[10px] h-4 px-1.5 py-0">Teşhir</span>}
           </div>
-          <p className="text-xs font-mono text-muted-foreground">IMEI: {row.imei}</p>
+          <p className="text-xs font-mono text-muted-foreground">
+            IMEI: {row.imei}
+            {row.capacity && <span className="ml-2 font-bold text-primary">| {row.capacity}</span>}
+          </p>
         </div>
       ),
     },
@@ -402,16 +433,17 @@ function SingleDevicesTab({
             </Button>
           </Link>
           {row.imei || row.id ? (
-            <Button 
-              size="sm" 
-              variant="ghost" 
-              className="h-7 w-7 p-0 hover:text-primary" 
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 w-7 p-0 hover:text-primary"
               title="Barkod Yazdır"
               onClick={() => onPrintBarcode({
                 brand: row.name,
                 model: '',
-                barcode: `C${row.id}`,
+                barcode: row.imei || '',
                 imei: row.imei || undefined,
+                capacity: row.capacity || undefined,
                 selling_price: row.purchase_price,
                 condition: row.device_condition === 'NEW' ? 'Sıfır' : row.device_condition === 'USED' ? '2. El' : 'Teşhir',
                 batteryHealth: row.battery_health || undefined,
@@ -427,9 +459,9 @@ function SingleDevicesTab({
             </Button>
           )}
           {isAdmin && row.status === 'IN_STOCK' && (
-             <Button size="sm" variant="ghost" className="h-7 w-7 p-0 hover:text-destructive" onClick={() => setDeleteTarget(row)}>
-                <Trash2 className="h-3.5 w-3.5" />
-             </Button>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 hover:text-destructive" onClick={() => setDeleteTarget(row)}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
           )}
         </div>
       ),
@@ -449,7 +481,15 @@ function SingleDevicesTab({
       <div className="flex items-center gap-3 flex-wrap">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Cihaz adı veya IMEI..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder="Cihaz adı veya IMEI..." className="pl-9 pr-10" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Button
+            size="icon"
+            variant="ghost"
+            className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-primary"
+            onClick={() => setIsScannerOpen(true)}
+          >
+            <Camera className="h-4 w-4" />
+          </Button>
         </div>
         {/* Status quick filters */}
         <div className="flex gap-1">
@@ -485,6 +525,15 @@ function SingleDevicesTab({
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
 
+      <BarcodeScanner
+        open={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScan={(code) => {
+          setSearch(code);
+          setIsScannerOpen(false);
+        }}
+      />
+
       {showForm && (
         <SingleDeviceFormModal
           product={editTarget}
@@ -498,7 +547,7 @@ function SingleDevicesTab({
           <AlertDialogHeader>
             <AlertDialogTitle>Cihazı sil?</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{deleteTarget?.name}</strong> (IMEI: {deleteTarget?.imei}) envanterden kalıcı olarak (soft-delete) silinecek. 
+              <strong>{deleteTarget?.name}</strong> (IMEI: {deleteTarget?.imei}) envanterden kalıcı olarak (soft-delete) silinecek.
               Bu işlem sadece stoktaki ürünler için yapılabilir.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -614,13 +663,15 @@ function SingleDeviceFormModal({
   const [deviceCondition, setDeviceCondition] = useState(product?.device_condition ?? 'USED');
   const [conditionNote, setConditionNote] = useState(product?.condition_note ?? '');
   const [batteryHealth, setBatteryHealth] = useState(product?.battery_health ? String(product.battery_health) : '');
+  const [capacity, setCapacity] = useState(product?.capacity ?? '');
+  const [warranty, setWarranty] = useState(product?.warranty ?? '');
   const [purchasePrice, setPurchasePrice] = useState(product ? String(product.purchase_price) : '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async () => {
-    if (!name || !purchasePrice) {
-      toast.error('İsim ve alış fiyatı zorunludur.');
+    if (!name || !imei || !purchasePrice) {
+      toast.error('İsim, IMEI ve alış fiyatı zorunludur.');
       return;
     }
     setIsSubmitting(true);
@@ -628,6 +679,8 @@ function SingleDeviceFormModal({
       const body = {
         name,
         imei: imei || undefined,
+        capacity: capacity || undefined,
+        warranty: warranty || undefined,
         device_condition: deviceCondition,
         condition_note: conditionNote || undefined,
         battery_health: batteryHealth ? parseInt(batteryHealth) : undefined,
@@ -661,12 +714,31 @@ function SingleDeviceFormModal({
           )}
           {!product && (
             <div className="form-field">
-              <Label>IMEI / Seri Numarası (Opsiyonel)</Label>
+              <Label>IMEI / Seri Numarası *</Label>
               <Input value={imei} onChange={(e) => setImei(e.target.value)} placeholder="IMEI / Seri Numarası" />
             </div>
           )}
           <div className="form-field"><Label>Cihaz Adı / Model *</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Airpods Pro 2 veya iPhone 13" /></div>
-          
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="form-field">
+              <Label>Hafıza (GB/TB)</Label>
+              <Select value={capacity} onValueChange={setCapacity}>
+                <SelectTrigger><SelectValue placeholder="Seçiniz" /></SelectTrigger>
+                <SelectContent>
+                  {['16GB', '32GB', '64GB', '128GB', '256GB', '512GB', '1TB', '2TB'].map(v => (
+                    <SelectItem key={v} value={v}>{v}</SelectItem>
+                  ))}
+                  <SelectItem value="Yok">Yok</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="form-field">
+              <Label>Garanti Durumu</Label>
+              <Input value={warranty} onChange={(e) => setWarranty(e.target.value)} placeholder="12 Ay, Yok, vs." />
+            </div>
+          </div>
+
           <div className="form-field">
             <Label>Kozmetik Durum</Label>
             <select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background" value={deviceCondition} onChange={(e) => setDeviceCondition(e.target.value as DeviceCondition)}>

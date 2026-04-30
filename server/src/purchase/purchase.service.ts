@@ -118,6 +118,8 @@ export class PurchaseService {
                     battery_health: item.battery_health,
                     condition_note: item.condition_note,
                     status: DeviceStatus.IN_STOCK,
+                    capacity: item.capacity,
+                    warranty: item.warranty,
                     deleted_at: null,
                   },
                 });
@@ -137,6 +139,8 @@ export class PurchaseService {
                   purchase_price: unitCostTl,
                   battery_health: item.battery_health,
                   condition_note: item.condition_note,
+                  capacity: item.capacity,
+                  warranty: item.warranty,
                   status: DeviceStatus.IN_STOCK,
                 },
               });

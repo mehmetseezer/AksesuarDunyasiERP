@@ -66,4 +66,14 @@ export class TradeItemDto {
   @IsOptional()
   @IsString()
   condition_note?: string;
+
+  @ApiPropertyOptional({ example: '128GB' })
+  @IsOptional()
+  @IsString()
+  capacity?: string;
+
+  @ApiPropertyOptional({ example: '12 Ay' })
+  @IsOptional()
+  @IsString()
+  warranty?: string;
 }

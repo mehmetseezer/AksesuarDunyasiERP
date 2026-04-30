@@ -67,6 +67,8 @@ export interface SingleDevice {
   company_id: number;
   imei: string | null;
   name: string;
+  capacity: string | null;
+  warranty: string | null;
   specs: string | null;
   battery_health: number | null;
   device_condition: DeviceCondition;
