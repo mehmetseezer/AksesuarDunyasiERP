@@ -199,7 +199,7 @@ export default function DashboardPage() {
       )}
 
       {/* ── KPI Cards ── */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         {kpis.map((kpi) => (
           <Card key={kpi.label} className="group relative overflow-hidden border-border/50 bg-white shadow-sm transition-all hover:border-primary/30 hover:shadow-md">
             <CardContent className="p-6">
@@ -230,11 +230,11 @@ export default function DashboardPage() {
 
       {/* ── Financial Details Breakdown ── */}
       {!isLoadingSummary && summary && (
-        <section className="grid gap-4 sm:grid-cols-3">
+        <section className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
           <div className="flex items-center justify-between rounded-xl border border-border/40 bg-muted/10 p-4">
             <div className="space-y-0.5">
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Brüt Satışlar</p>
-              <Money amount={summary.today.salesTotal} valueClassName="text-base font-bold" />
+              <Money amount={summary.today.salesTotal} layout="vertical" valueClassName="text-base font-bold" />
             </div>
             <div className="rounded-full bg-white p-2 shadow-sm border border-border/20">
               <ShoppingCart className="h-4 w-4 text-primary" />
@@ -244,7 +244,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between rounded-xl border border-destructive/10 bg-destructive/[0.02] p-4">
             <div className="space-y-0.5">
               <p className="text-[10px] font-bold uppercase tracking-widest text-destructive/60">Müşteri İadeleri</p>
-              <Money amount={summary.today.returnsTotal} valueClassName="text-base font-bold text-destructive" />
+              <Money amount={summary.today.returnsTotal} layout="vertical" valueClassName="text-base font-bold text-destructive" />
             </div>
             <div className="rounded-full bg-white p-2 shadow-sm border border-destructive/10">
               <RotateCcw className="h-4 w-4 text-destructive" />
@@ -254,7 +254,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between rounded-xl border border-success/10 bg-success/[0.02] p-4">
             <div className="space-y-0.5">
               <p className="text-[10px] font-bold uppercase tracking-widest text-success/60">Tedarikçi İadeleri</p>
-              <Money amount={summary.today.supplierReturnsTotal} valueClassName="text-base font-bold text-success" />
+              <Money amount={summary.today.supplierReturnsTotal} layout="vertical" valueClassName="text-base font-bold text-success" />
             </div>
             <div className="rounded-full bg-white p-2 shadow-sm border border-success/10">
               <Truck className="h-4 w-4 text-success" />
@@ -343,7 +343,7 @@ export default function DashboardPage() {
             <CardDescription className="text-xs font-medium">Sık kullanılan kısayollar</CardDescription>
           </CardHeader>
           <CardContent className="p-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {quickActions.map((action) => (
                 <Link
                   key={action.label}

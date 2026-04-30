@@ -48,6 +48,10 @@ import {
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
+import { PaginationBar } from '@/components/ui/pagination';
+import { useRole } from '@/hooks/useRole';
+import { usePagination } from '@/hooks/usePagination';
+import { useDebounce } from '@/hooks/useDebounce';
 import api from '@/lib/axios';
 import { useSettings } from '@/contexts/SettingsContext';
 import { validatePhone } from '@/lib/validation';
@@ -134,9 +138,6 @@ export default function PosPage() {
 // ══════════════════════════════════════════════════════════════
 function SaleTab() {
   const [search, setSearch] = useState('');
-  const [bulkProducts, setBulkProducts] = useState<BulkProduct[]>([]);
-  const [singleDevices, setSingleDevices] = useState<SingleDevice[]>([]);
-  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
@@ -152,24 +153,33 @@ function SaleTab() {
   const [redirectAmount, setRedirectAmount] = useState('');
   const [description, setDescription] = useState('');
 
+  const debouncedSearch = useDebounce(search, 400);
+
+  const { 
+    data: bulkProducts, 
+    meta: bulkMeta, 
+    page: bulkPage, 
+    isLoading: isLoadingBulk, 
+    goToPage: goBulkToPage,
+    refetch: refetchBulk
+  } = usePagination<BulkProduct>('/bulk-products', { search: productView === 'bulk' ? debouncedSearch : undefined }, { initialLimit: 12 });
+
+  const { 
+    data: singleDevices, 
+    meta: singleMeta, 
+    page: singlePage, 
+    isLoading: isLoadingSingle, 
+    goToPage: goSingleToPage,
+    refetch: refetchSingle
+  } = usePagination<SingleDevice>('/single-devices', { 
+    search: productView === 'single' ? debouncedSearch : undefined,
+    status: 'IN_STOCK'
+  }, { initialLimit: 12 });
+
+  const isLoadingProducts = isLoadingBulk || isLoadingSingle;
+
   // Toplam tutarı takip etmek için ref
   const prevTotalRef = useRef<number>(0);
-
-  const loadProducts = useCallback(async () => {
-    setIsLoadingProducts(true);
-    try {
-      const [np, up] = await Promise.all([
-        api.get<{ data: import('@/lib/types').BulkProduct[]; meta: any }>('/bulk-products?limit=50&page=1'),
-        api.get<{ data: import('@/lib/types').SingleDevice[]; meta: any }>('/single-devices?limit=50&page=1'),
-      ]);
-      setBulkProducts(np.data.data ?? []);
-      setSingleDevices((up.data.data ?? []).filter((p) => p.status === 'IN_STOCK'));
-    } catch (e: unknown) {
-      console.error('Products load error:', e);
-    } finally {
-      setIsLoadingProducts(false);
-    }
-  }, []);
 
   const loadSuppliers = useCallback(async () => {
     try {
@@ -192,22 +202,12 @@ function SaleTab() {
   }, []);
 
   useEffect(() => {
-    loadProducts();
     loadSuppliers();
     loadEmployees();
-  }, [loadProducts, loadSuppliers, loadEmployees]);
+  }, [loadSuppliers, loadEmployees]);
 
-  const filteredNew = bulkProducts.filter(
-    (p) =>
-      p.brand.toLowerCase().includes(search.toLowerCase()) ||
-      p.model.toLowerCase().includes(search.toLowerCase()) ||
-      (p.barcode ?? '').includes(search),
-  );
-  const filteredUsed = singleDevices.filter(
-    (p) =>
-      p.name.toLowerCase().includes(search.toLowerCase()) ||
-      (p.imei && p.imei.includes(search)),
-  );
+  const filteredNew = bulkProducts;
+  const filteredUsed = singleDevices;
 
   const addNewToCart = (product: BulkProduct) => {
     setCart((prev) => {
@@ -299,7 +299,9 @@ function SaleTab() {
       setRedirectSupplierId('');
       setRedirectAmount('');
       setShowRedirectModal(false);
-      loadProducts();
+      loadSuppliers();
+      refetchBulk();
+      refetchSingle();
     } catch (e: unknown) {
       const errorMsg = e as { response?: { data?: { message?: string } } };
       toast.error(errorMsg?.response?.data?.message ?? 'Satış oluşturulamadı');
@@ -343,7 +345,8 @@ function SaleTab() {
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : productView === 'bulk' ? (
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="flex flex-col flex-1">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {filteredNew.map((p) => (
               <button
                 key={p.id}
@@ -364,8 +367,18 @@ function SaleTab() {
               <div className="col-span-full py-12 text-center text-sm text-muted-foreground">Ürün bulunamadı.</div>
             )}
           </div>
+          <div className="mt-auto pt-4">
+            <PaginationBar 
+              page={bulkPage} 
+              totalPages={bulkMeta.totalPages} 
+              onPageChange={goBulkToPage} 
+              compact 
+            />
+          </div>
+        </div>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="flex flex-col flex-1">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {filteredUsed.map((p) => (
               <button
                 key={p.id}
@@ -386,6 +399,15 @@ function SaleTab() {
               <div className="col-span-full py-12 text-center text-sm text-muted-foreground">Stokta tekil cihaz bulunamadı.</div>
             )}
           </div>
+          <div className="mt-auto pt-4">
+            <PaginationBar 
+              page={singlePage} 
+              totalPages={singleMeta.totalPages} 
+              onPageChange={goSingleToPage} 
+              compact 
+            />
+          </div>
+        </div>
         )}
       </div>
 
@@ -613,7 +635,8 @@ function PurchaseTab() {
   const [customerId, setCustomerId] = useState('');
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [bulkProducts, setBulkProducts] = useState<BulkProduct[]>([]);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 400);
 
   const [showAddSupplier, setShowAddSupplier] = useState(false);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
@@ -635,8 +658,6 @@ function PurchaseTab() {
   const [newUnitCost, setNewUnitCost] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [paymentCurrency, setPaymentCurrency] = useState<'TL' | 'USD'>('TL');
@@ -645,22 +666,36 @@ function PurchaseTab() {
 
   const prevTotalRef = useRef<number>(0);
 
-  const reloadLists = () => {
+  const { 
+    data: bulkProducts, 
+    meta: bulkMeta, 
+    page: bulkPage, 
+    isLoading: isLoadingBulk, 
+    goToPage: goBulkToPage 
+  } = usePagination<BulkProduct>('/bulk-products', { search: purchaseType === 'bulk' ? debouncedSearch : undefined }, { initialLimit: 8 });
+
+  const { 
+    data: singleDevices, 
+    meta: singleMeta, 
+    page: singlePage, 
+    isLoading: isLoadingSingle, 
+    goToPage: goSingleToPage 
+  } = usePagination<SingleDevice>('/single-devices', { search: purchaseType === 'single' ? debouncedSearch : undefined }, { initialLimit: 8 });
+
+  const reloadLists = useCallback(() => {
     Promise.all([
-      api.get<{ data: import('@/lib/types').Supplier[]; meta: any }>('/suppliers?limit=100'),
-      api.get<{ data: import('@/lib/types').Customer[]; meta: any }>('/customers?limit=100'),
-      api.get<{ data: import('@/lib/types').BulkProduct[]; meta: any }>('/bulk-products?limit=100'),
-    ]).then(([s, c, np]) => {
+      api.get<{ data: Supplier[]; meta: any }>('/suppliers?limit=100'),
+      api.get<{ data: Customer[]; meta: any }>('/customers?limit=100'),
+    ]).then(([s, c]) => {
       setSuppliers(s.data.data ?? []);
       setCustomers(c.data.data ?? []);
-      setBulkProducts(np.data.data ?? []);
     });
-  };
+  }, []);
 
-  useEffect(() => { reloadLists(); }, []);
+  useEffect(() => { reloadLists(); }, [reloadLists]);
 
   useEffect(() => {
-    api.get<{ data: import('@/lib/types').Employee[]; meta: any }>('/employees?limit=100').then(res => setEmployees(res.data.data || []));
+    api.get<{ data: Employee[]; meta: any }>('/employees?limit=100').then(res => setEmployees(res.data.data || []));
     api.get<{ id: number }>('/employees/me').then(res => setSelectedEmployeeId(String(res.data.id)));
   }, []);
 
@@ -863,10 +898,40 @@ function PurchaseTab() {
                     <div className="form-field-sm"><Label className="text-[10px]">Kategori</Label><Input size={1} className="h-8 text-xs" value={newBulkCategory} onChange={(e) => setNewBulkCategory(e.target.value)} placeholder="Örn: Aksesuar" /></div>
                   </div>
                 ) : (
-                  <Select value={selectedBulkProductId} onValueChange={setSelectedBulkProductId}>
-                    <SelectTrigger><SelectValue placeholder="Ürün seçin" /></SelectTrigger>
-                    <SelectContent>{bulkProducts.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.brand} {p.model}</SelectItem>)}</SelectContent>
-                  </Select>
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        placeholder="Ürün ara..."
+                        className="pl-8 h-8 text-xs"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 max-h-[160px] overflow-y-auto p-1 border rounded-lg bg-muted/10">
+                      {isLoadingBulk ? (
+                        <div className="col-span-2 py-4 flex justify-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+                      ) : bulkProducts.map((p) => (
+                        <button
+                          key={p.id}
+                          onClick={() => setSelectedBulkProductId(String(p.id))}
+                          className={cn(
+                            "text-left p-2 rounded-md border transition-all text-[11px]",
+                            selectedBulkProductId === String(p.id) ? "border-primary bg-primary/10" : "border-border/60 hover:border-primary/40 bg-card"
+                          )}
+                        >
+                          <p className="font-bold truncate">{p.brand} {p.model}</p>
+                          <p className="text-muted-foreground">Stok: {p.quantity}</p>
+                        </button>
+                      ))}
+                    </div>
+                    <PaginationBar 
+                      page={bulkPage} 
+                      totalPages={bulkMeta.totalPages} 
+                      onPageChange={goBulkToPage} 
+                      compact 
+                    />
+                  </div>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1005,11 +1070,11 @@ function PurchaseTab() {
 // ══════════════════════════════════════════════════════════════
 function TradeTab() {
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [bulkProducts, setBulkProducts] = useState<BulkProduct[]>([]);
-  const [singleDevices, setSingleDevices] = useState<SingleDevice[]>([]);
   const [customerId, setCustomerId] = useState('');
   const [description, setDescription] = useState('');
   const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 400);
 
   const [tradeInImei, setTradeInImei] = useState('');
   const [tradeInName, setTradeInName] = useState('');
@@ -1023,32 +1088,42 @@ function TradeTab() {
   const [paidAmount, setPaidAmount] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
-  const [paymentCurrency, setPaymentCurrency] = useState<'TL' | 'USD'>('TL');
 
   const prevDiffRef = useRef<number>(0);
 
-  const reloadLists = () => {
-    Promise.all([
-      api.get<any>('/customers?limit=100'),
-      api.get<any>('/bulk-products?limit=100'),
-      api.get<any>('/single-devices?status=IN_STOCK&limit=100'),
-    ]).then(([c, np, up]) => {
-      setCustomers(c.data.data ?? []);
-      setBulkProducts(np.data.data ?? []);
-      setSingleDevices(up.data.data ?? []);
+  const { 
+    data: bulkProducts, 
+    meta: bulkMeta, 
+    page: bulkPage, 
+    isLoading: isLoadingBulk, 
+    goToPage: goBulkToPage 
+  } = usePagination<BulkProduct>('/bulk-products', { search: saleTab === 'bulk' ? debouncedSearch : undefined }, { initialLimit: 8 });
+
+  const { 
+    data: singleDevices, 
+    meta: singleMeta, 
+    page: singlePage, 
+    isLoading: isLoadingSingle, 
+    goToPage: goSingleToPage 
+  } = usePagination<SingleDevice>('/single-devices', { 
+    search: saleTab === 'single' ? debouncedSearch : undefined,
+    status: 'IN_STOCK'
+  }, { initialLimit: 8 });
+
+  const reloadLists = useCallback(() => {
+    api.get<any>('/customers?limit=100').then((res) => {
+      setCustomers(res.data.data ?? []);
     });
-  };
+  }, []);
 
   useEffect(() => {
     api.get<any>('/employees?limit=100').then(res => setEmployees(res.data.data || []));
     api.get<any>('/employees/me').then(res => setSelectedEmployeeId(String(res.data.id)));
   }, []);
 
-  useEffect(() => { reloadLists(); }, []);
+  useEffect(() => { reloadLists(); }, [reloadLists]);
 
   const addTradeIn = () => {
     if (!tradeInCost) return;
@@ -1206,29 +1281,49 @@ function TradeTab() {
             </button>
           </div>
 
+          <div className="relative mb-2">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Ürün ara..."
+              className="pl-8 h-8 text-xs"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
           {saleTab === 'bulk' ? (
-            <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto">
-              {bulkProducts.map((p) => (
-                <button key={p.id} onClick={() => addSaleItem(p, 'bulk')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'bulk')}
-                  className="rounded-lg border border-border/60 p-2 text-left text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all">
-                  <p className="font-semibold leading-tight">{p.brand} {p.model}</p>
-                  <p className="text-primary font-bold mt-0.5">{<Money amount={p.selling_price} />}</p>
-                  <p className="text-muted-foreground">{p.quantity} adet</p>
-                </button>
-              ))}
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2 max-h-52 overflow-y-auto p-1 border rounded-lg bg-muted/5">
+                {isLoadingBulk ? (
+                  <div className="col-span-2 py-8 flex justify-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+                ) : bulkProducts.map((p) => (
+                  <button key={p.id} onClick={() => addSaleItem(p, 'bulk')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'bulk')}
+                    className="rounded-lg border border-border/60 p-2 text-left text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all bg-card shadow-sm">
+                    <p className="font-semibold leading-tight truncate">{p.brand} {p.model}</p>
+                    <p className="text-primary font-bold mt-0.5">{<Money amount={p.selling_price} />}</p>
+                    <p className="text-[10px] text-muted-foreground">{p.quantity} adet</p>
+                  </button>
+                ))}
+              </div>
+              <PaginationBar page={bulkPage} totalPages={bulkMeta.totalPages} onPageChange={goBulkToPage} compact />
             </div>
           ) : (
-            <div className="flex flex-col gap-1 max-h-52 overflow-y-auto">
-              {singleDevices.map((p) => (
-                <button key={p.id} onClick={() => addSaleItem(p, 'single')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'single')}
-                  className="flex items-center justify-between rounded-lg border border-border/60 p-2 text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all">
-                  <div className="text-left">
-                    <p className="font-semibold">{p.name}</p>
-                    {p.imei && <p className="text-muted-foreground font-mono">{p.imei}</p>}
-                  </div>
-                </button>
-              ))}
-              {singleDevices.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">Stokta tekil cihaz yok</p>}
+            <div className="space-y-2">
+              <div className="flex flex-col gap-1 max-h-52 overflow-y-auto p-1 border rounded-lg bg-muted/5">
+                {isLoadingSingle ? (
+                  <div className="py-8 flex justify-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+                ) : singleDevices.map((p) => (
+                  <button key={p.id} onClick={() => addSaleItem(p, 'single')} disabled={saleItems.some((i) => i.product.id === p.id && i.type === 'single')}
+                    className="flex items-center justify-between rounded-lg border border-border/60 p-2 text-xs hover:border-primary/40 hover:bg-accent/30 disabled:opacity-40 transition-all bg-card shadow-sm">
+                    <div className="text-left min-w-0">
+                      <p className="font-semibold truncate">{p.name}</p>
+                      {p.imei && <p className="text-[10px] text-muted-foreground font-mono truncate">{p.imei}</p>}
+                    </div>
+                  </button>
+                ))}
+                {singleDevices.length === 0 && !isLoadingSingle && <p className="py-4 text-center text-xs text-muted-foreground">Stokta cihaz yok</p>}
+              </div>
+              <PaginationBar page={singlePage} totalPages={singleMeta.totalPages} onPageChange={goSingleToPage} compact />
             </div>
           )}
 

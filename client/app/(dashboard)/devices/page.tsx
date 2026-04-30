@@ -195,9 +195,9 @@ function BulkProductsTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: bool
   return (
     <div className="flex flex-col gap-4">
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam SKU</p><p className="text-3xl font-bold mt-1">{meta.total}</p></CardContent></Card>
-        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stok Değeri</p><p className="text-2xl font-bold mt-1 text-primary">{<Money amount={totalValue} />}</p></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stok Değeri</p><p className="text-2xl font-bold mt-1 text-primary">{<Money amount={totalValue} layout="vertical" />}</p></CardContent></Card>
         <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Kritik Stok</p><p className="text-3xl font-bold mt-1 text-warning">{lowStock}</p></CardContent></Card>
         <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Tükenen</p><p className="text-3xl font-bold mt-1 text-destructive">{data.filter((p) => p.quantity === 0).length}</p></CardContent></Card>
       </div>
@@ -373,9 +373,9 @@ function SingleDevicesTab({ canEdit, isAdmin }: { canEdit: boolean; isAdmin: boo
   return (
     <div className="flex flex-col gap-4">
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam Stok</p><p className="text-3xl font-bold mt-1 text-emerald-600">{s?.totalInStock ?? '...'}</p></CardContent></Card>
-        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stok Değeri</p><div className="text-2xl font-bold mt-1 text-primary">{s ? <Money amount={s.totalStockValue} /> : '...'}</div></CardContent></Card>
+        <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Stok Değeri</p><div className="text-2xl font-bold mt-1 text-primary">{s ? <Money amount={s.totalStockValue} layout="vertical" /> : '...'}</div></CardContent></Card>
         <Card className="border-border/60"><CardContent className="p-4"><p className="text-xs text-muted-foreground">Toplam Satılan</p><p className="text-3xl font-bold mt-1 text-blue-600">{s?.totalSold ?? '...'}</p></CardContent></Card>
       </div>
 

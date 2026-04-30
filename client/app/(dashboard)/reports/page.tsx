@@ -286,7 +286,7 @@ export default function ReportsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {kpis.map((kpi) => (
           <Card key={kpi.label} className="border-border/60 shadow-sm">
             <CardContent className="p-5">
@@ -390,7 +390,7 @@ function EndOfDayTab() {
       {data && (
         <>
           {/* Summary Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <Card className="bg-primary/5 border-primary/20 shadow-sm overflow-hidden group hover:border-primary/40 transition-all">
               <CardContent className="p-4 text-center">
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satış Toplamı</p>
@@ -418,7 +418,7 @@ function EndOfDayTab() {
           </div>
 
           {/* New detailed summary row for counts */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="flex flex-col p-4 bg-muted/30 rounded-xl border border-border/40">
               <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satılan Ürün Adedi</span>
               <span className="text-lg font-bold">
@@ -695,7 +695,7 @@ function SalesReportTab({ startDate, endDate }: { startDate?: string; endDate?: 
   return (
     <div className="flex flex-col gap-6">
       {summary && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             { label: 'Toplam Satış Tutarı', value: <Money amount={summary.totalSales ?? 0} layout="vertical" /> },
             { label: 'Toplam Kâr', value: <Money amount={summary.totalProfit ?? 0} layout="vertical" /> },
