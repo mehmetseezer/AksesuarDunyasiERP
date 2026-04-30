@@ -67,6 +67,6 @@ async function bootstrap() {
   const port = process.env.PORT ?? 5000;
   console.log(`Uygulama: http://localhost:${port}`);
   console.log(`Swagger: http://localhost:${port}/api-docs`);
-  console.log(`Network access: http://192.168.1.4:${port}`);
+  console.log(`Network access: http://192.168.1.111:${port}`);
 }
 bootstrap();
