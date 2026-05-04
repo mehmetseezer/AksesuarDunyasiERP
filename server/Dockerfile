@@ -1,41 +1,45 @@
-# Build stage
+# Stage 1: Build
 FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
+# Install dependencies first (layer caching)
 COPY package*.json ./
 COPY prisma ./prisma/
+RUN npm ci
 
-# Install dependencies
-RUN npm install
-
-# Copy source
+# Copy source and config
 COPY . .
-
-# 🔥 KRİTİK: Prisma config dosyasını kopyala
-COPY prisma.config.ts ./prisma.config.ts
 
 # Generate Prisma client and build
 RUN npx prisma generate
 RUN npm run build
 
-# List dist folder for debugging
-RUN ls -R dist
-
-# Production stage
-FROM node:22-alpine
+# Stage 2: Runner
+FROM node:22-alpine AS runner
 
 WORKDIR /app
 
-# 🔥 KRİTİK: Production stage'e de config dosyasını kopyala
-COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
+# Set production environment
+ENV NODE_ENV=production
+
+# Create a non-root user for security
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 nestjs
+
+# Copy only necessary files from builder
 COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
+
+# Set correct permissions
+RUN chown -R nestjs:nodejs /app
+
+USER nestjs
 
 EXPOSE 5000
 
-# Using a shell to check if main is in dist/ or dist/src/
+# Flexible entrypoint to handle different dist structures
 CMD ["sh", "-c", "if [ -f dist/src/main.js ]; then node dist/src/main.js; else node dist/main.js; fi"]
