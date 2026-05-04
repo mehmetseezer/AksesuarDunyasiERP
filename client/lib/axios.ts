@@ -2,15 +2,7 @@ import axios from 'axios';
 
 const getBaseURL = () => {
   const envUrl = process.env.NEXT_PUBLIC_API_URL;
-  if (typeof window !== 'undefined') {
-    const hostname = window.location.hostname;
-    // Eğer tarayıcıda bir IP (192.168.x.x gibi) kullanılıyorsa, env'deki localhost'u görmezden gel
-    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-      return `http://${hostname}:5000`;
-    }
-  }
-  if (envUrl) return envUrl;
-  return 'http://localhost:5000';
+  return envUrl || 'http://localhost:5000';
 };
 
 const api = axios.create({
