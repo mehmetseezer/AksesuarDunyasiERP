@@ -6,7 +6,7 @@ WORKDIR /app
 # Install dependencies first (layer caching)
 COPY package*.json ./
 COPY prisma ./prisma/
-RUN npm ci
+RUN npm install
 
 # Copy source and config
 COPY . .
