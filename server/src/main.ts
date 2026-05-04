@@ -17,7 +17,13 @@ async function bootstrap() {
   app.enableCors({
     origin: (origin, callback) => {
       // Eğer origin yoksa (örneğin mobil uygulama veya doğrudan istek) veya listedeyse izin ver
-      if (!origin || allowedOrigins.includes(origin) || origin.includes('192.168.') || origin.includes('localhost') || origin.includes('127.0.0.1')) {
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        origin.includes('192.168.') ||
+        origin.includes('localhost') ||
+        origin.includes('127.0.0.1')
+      ) {
         callback(null, true);
       } else {
         callback(new Error('Not allowed by CORS'));

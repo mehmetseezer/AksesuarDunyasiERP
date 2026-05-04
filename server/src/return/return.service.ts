@@ -18,7 +18,7 @@ import {
 
 @Injectable()
 export class ReturnService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async create(companyId: number, employeeId: number, dto: CreateReturnDto) {
     const sale = await this.prisma.sale.findFirst({

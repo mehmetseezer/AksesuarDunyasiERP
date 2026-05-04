@@ -46,7 +46,7 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+function LoginForm() {
   const { login } = useAuth();
   const [isLoading, setIsLoading] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
@@ -292,3 +292,15 @@ export default function LoginPage() {
     </Card>
   );
 }
+
+export default function LoginPage() {
+  return (
+    <React.Suspense fallback={
+      <Card className="w-full border-border/40 bg-background/95 shadow-xl sm:max-w-md p-8 flex justify-center items-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </Card>
+    }>
+      <LoginForm />
+    </React.Suspense>
+  );
+}

@@ -1,14 +1,13 @@
-// prisma.config.ts
-import "dotenv/config";
 import { defineConfig } from "prisma/config";
+import 'dotenv/config';
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
-    path: "prisma/migrations",
-    seed: "ts-node prisma/seed.ts", // ← Bu satırı ekleyin
+    // Seed komutunu buraya ekledik
+    seed: "npx ts-node prisma/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url: process.env.DATABASE_URL || "mysql://nexus_user:nexus_password@localhost:3306/nexus_db",
   },
 });

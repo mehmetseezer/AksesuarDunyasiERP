@@ -1,3 +1,5 @@
+"use client";
+
 import Link from 'next/link';
 import { ArrowLeft, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export default function ForgotPasswordPage() {
+
   return (
     <Card className="border-border/70 bg-card/96 shadow-2xl shadow-primary/8 backdrop-blur">
       <CardHeader className="space-y-2 border-b border-border/60 pb-8">

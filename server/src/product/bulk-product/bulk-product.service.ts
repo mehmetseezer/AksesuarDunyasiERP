@@ -12,7 +12,7 @@ import { PaginatedResult } from '../../common/interfaces/pagination.interface';
 
 @Injectable()
 export class BulkProductService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async create(companyId: number, dto: CreateBulkProductDto) {
     let barcode = dto.barcode;

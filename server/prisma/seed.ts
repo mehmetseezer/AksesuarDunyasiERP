@@ -38,30 +38,63 @@ async function main() {
   await prisma.employee.deleteMany();
   await prisma.company.deleteMany();
 
-  console.log('🌱 Sadece Aksesuar Dünyası ve admin kullanıcı oluşturuluyor...');
+  console.log('🌱 Başlangıç verileri oluşturuluyor...');
 
   const hashedPassword = await bcrypt.hash('123456', 10);
+  const superHashedPassword = await bcrypt.hash('super123', 10);
 
-  // 1. Şirket oluştur
-  const company = await prisma.company.create({
-    data: {
-      name: 'Aksesuar Dünyası',
-      subdomain: 'aksesuar',
+  // 1. Super Admin Oluştur (Tüm sistemin yöneticisi)
+  await prisma.systemAdmin.upsert({
+    where: { email: 'super@nexus.com' },
+    update: {},
+    create: {
+      name: 'Nexus Super Admin',
+      email: 'super@nexus.com',
+      password_hash: superHashedPassword,
     },
   });
 
-  // 2. Kasa kaydı (bakiye 0)
-  await prisma.cashRegister.create({
-    data: {
+  // 2. Paket Oluştur (Şirketlere atamak için)
+  const basicPackage = await prisma.package.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      id: 1,
+      name: 'Profesyonel Paket',
+      price: 99.99,
+      max_employees: 10,
+      max_products: 1000,
+      is_active: true,
+    },
+  });
+
+  // 3. Şirket oluştur
+  const company = await prisma.company.upsert({
+    where: { subdomain: 'aksesuar' },
+    update: {},
+    create: {
+      name: 'Aksesuar Dünyası',
+      subdomain: 'aksesuar',
+      package_id: basicPackage.id,
+    },
+  });
+
+  // 4. Kasa kaydı
+  await prisma.cashRegister.upsert({
+    where: { company_id: company.id },
+    update: {},
+    create: {
       company_id: company.id,
       balance: 0,
     },
   });
 
-  // 3. Admin çalışanı oluştur
-  await prisma.employee.create({
-    data: {
-      name: 'Aksesuar Admin',
+  // 5. Admin çalışanı oluştur (Senior Seviye Kullanıcı)
+  await prisma.employee.upsert({
+    where: { company_id_email: { company_id: company.id, email: 'admin@aksesuar.com' } },
+    update: {},
+    create: {
+      name: 'Aksesuar Senior Admin',
       email: 'admin@aksesuar.com',
       password_hash: hashedPassword,
       role: Role.ADMIN,
@@ -70,7 +103,11 @@ async function main() {
     },
   });
 
-  console.log('✅ Seed tamamlandı. Yalnızca: admin@aksesuar.com / 123456');
+  console.log('✅ Seed tamamlandı!');
+  console.log('--------------------------------------------------');
+  console.log('SUPER ADMIN (God View): super@nexus.com / super123');
+  console.log('ŞİRKET ADMIN (Aksesuar): admin@aksesuar.com / 123456');
+  console.log('--------------------------------------------------');
 }
 
 main()

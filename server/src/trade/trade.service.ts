@@ -17,7 +17,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class TradeService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async create(companyId: number, employeeId: number, dto: CreateTradeDto) {
     const targetEmployeeId = dto.employee_id || employeeId;
@@ -187,21 +187,21 @@ export class TradeService {
       const [bulkProducts, singleDevices] = await Promise.all([
         bulkProductIds.length > 0
           ? tx.bulkProduct.findMany({
-            where: {
-              id: { in: bulkProductIds },
-              company_id: companyId,
-              deleted_at: null,
-            },
-          })
+              where: {
+                id: { in: bulkProductIds },
+                company_id: companyId,
+                deleted_at: null,
+              },
+            })
           : [],
         singleDeviceIds.length > 0
           ? tx.singleDevice.findMany({
-            where: {
-              id: { in: singleDeviceIds },
-              company_id: companyId,
-              deleted_at: null,
-            },
-          })
+              where: {
+                id: { in: singleDeviceIds },
+                company_id: companyId,
+                deleted_at: null,
+              },
+            })
           : [],
       ]);
 

@@ -308,12 +308,12 @@ export class SuperAdminService {
 
     // Package distribution for chart
     const packageStats = await this.prisma.package.findMany({
-      include: { 
-        _count: { 
-          select: { 
-            companies: { where: { deleted_at: null } } 
-          } 
-        } 
+      include: {
+        _count: {
+          select: {
+            companies: { where: { deleted_at: null } },
+          },
+        },
       },
     });
 
@@ -392,16 +392,19 @@ export class SuperAdminService {
     // Format and unify
     let all: any[] = [];
     if (!type || type === 'sale') {
-      all = [...all, ...sales.map(s => ({ ...s, tx_type: 'SATIS' }))];
+      all = [...all, ...sales.map((s) => ({ ...s, tx_type: 'SATIS' }))];
     }
     if (!type || type === 'purchase') {
-      all = [...all, ...purchases.map(p => ({ ...p, tx_type: 'ALIS' }))];
+      all = [...all, ...purchases.map((p) => ({ ...p, tx_type: 'ALIS' }))];
     }
     if (!type || type === 'return') {
-      all = [...all, ...returns.map(r => ({ ...r, tx_type: 'IADE' }))];
+      all = [...all, ...returns.map((r) => ({ ...r, tx_type: 'IADE' }))];
     }
 
-    all.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    all.sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    );
     const data = all.slice(0, limit);
 
     // Calculate actual total
@@ -423,7 +426,7 @@ export class SuperAdminService {
         page,
         limit,
         totalPages: Math.ceil(total / limit),
-      }
+      },
     };
   }
 
@@ -494,21 +497,22 @@ export class SuperAdminService {
         employees: {
           where: { role: 'ADMIN', deleted_at: null },
           take: 1,
-        }
-      }
+        },
+      },
     });
 
     if (!company) throw new NotFoundException('Şirket bulunamadı');
-    
+
     // Use the first active admin, or any employee if no admin found
     let targetEmployee = company.employees[0];
     if (!targetEmployee) {
       targetEmployee = await this.prisma.employee.findFirst({
-        where: { company_id: id, deleted_at: null }
+        where: { company_id: id, deleted_at: null },
       });
     }
 
-    if (!targetEmployee) throw new NotFoundException('Şirkette aktif personel bulunamadı');
+    if (!targetEmployee)
+      throw new NotFoundException('Şirkette aktif personel bulunamadı');
 
     const payload = {
       sub: targetEmployee.id,

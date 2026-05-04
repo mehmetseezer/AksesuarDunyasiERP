@@ -13,7 +13,7 @@ import { PaginatedResult } from '../../common/interfaces/pagination.interface';
 
 @Injectable()
 export class SingleDeviceService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async create(companyId: number, dto: CreateSingleDeviceDto) {
     const existing = await this.prisma.singleDevice.findUnique({
@@ -69,10 +69,7 @@ export class SingleDeviceService {
         { company_id: companyId },
         { deleted_at: null },
         {
-          OR: [
-            { name: { contains: search } },
-            { imei: { contains: search } },
-          ],
+          OR: [{ name: { contains: search } }, { imei: { contains: search } }],
         },
       ];
       delete where.company_id;
@@ -152,7 +149,10 @@ export class SingleDeviceService {
         { imei: { contains: search } },
       ];
 
-      if (search.toUpperCase().startsWith('T') && /^\d+$/.test(search.substring(1))) {
+      if (
+        search.toUpperCase().startsWith('T') &&
+        /^\d+$/.test(search.substring(1))
+      ) {
         orConditions.push({ id: parseInt(search.substring(1)) });
       } else if (/^\d+$/.test(search) && search.length < 10) {
         orConditions.push({ id: parseInt(search) });

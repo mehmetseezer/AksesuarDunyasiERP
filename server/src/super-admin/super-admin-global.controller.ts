@@ -10,7 +10,10 @@ export class SuperAdminGlobalController {
 
   @Get('transactions')
   getTransactions(@Query() pagination: PaginationDto) {
-    return this.superAdminService.getGlobalTransactions(pagination, pagination.type);
+    return this.superAdminService.getGlobalTransactions(
+      pagination,
+      pagination.type,
+    );
   }
 
   @Get('products')
