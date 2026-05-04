@@ -31,12 +31,11 @@ services:
       PORT: ${SERVER_PORT}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
-      CORS_ORIGINS: ${CORS_ORIGINS}
+      CORS_ORIGINS: https://aksesuardunyasitr.com,https://api.aksesuardunyasitr.com,http://localhost:3000
     depends_on:
       db:
         condition: service_healthy
-    ports:
-      - "${SERVER_PORT}:${SERVER_PORT}"
+    # Dışarıya port açmıyoruz, Nginx üzerinden gelecek
     networks:
       - nexus-network
 
@@ -45,15 +44,40 @@ services:
       context: ./client
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_API_URL: https://api.aksesuardunyasitr.com
     container_name: nexus-client
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
-    ports:
-      - "${CLIENT_PORT}:3000"
+      NEXT_PUBLIC_API_URL: https://api.aksesuardunyasitr.com
+    # Dışarıya port açmıyoruz, Nginx üzerinden gelecek
+    networks:
+      - nexus-network
     depends_on:
       - server
+
+  nginx:
+    image: nginx:alpine
+    container_name: nexus-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - certbot-etc:/etc/letsencrypt
+      - certbot-var:/var/lib/letsencrypt
+    networks:
+      - nexus-network
+    depends_on:
+      - client
+      - server
+
+  certbot:
+    image: certbot/certbot
+    container_name: nexus-certbot
+    volumes:
+      - certbot-etc:/etc/letsencrypt
+      - certbot-var:/var/lib/letsencrypt
     networks:
       - nexus-network
 
@@ -63,3 +87,5 @@ networks:
 
 volumes:
   db_data:
+  certbot-etc:
+  certbot-var:
