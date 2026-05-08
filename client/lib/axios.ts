@@ -56,7 +56,15 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         localStorage.removeItem('accessToken');
-        if (typeof window !== 'undefined' && !window.location.pathname.includes('/super-admin')) {
+        const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+        const isPublicPage = 
+          pathname === '/' || 
+          pathname.startsWith('/hakkimizda') || 
+          pathname.startsWith('/hizmetlerimiz') || 
+          pathname.startsWith('/iletisim') ||
+          pathname.startsWith('/showcase');
+
+        if (typeof window !== 'undefined' && !window.location.pathname.includes('/super-admin') && !isPublicPage) {
           window.location.href = '/login';
         }
         return Promise.reject(refreshError);

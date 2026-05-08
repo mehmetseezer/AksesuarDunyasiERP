@@ -91,7 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthError(null);
 
       // Hard redirect (sayfayı yeniden yükler, middleware'in token'ı görmesi için)
-      window.location.href = '/';
+      window.location.href = '/dashboard';
     } catch (error: unknown) {
       const errorMsg = error as { response?: { status?: number; data?: { message?: string } }; code?: string };
       if (errorMsg.response?.status === 401) {

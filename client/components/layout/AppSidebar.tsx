@@ -45,7 +45,7 @@ const navGroups: NavGroup[] = [
   {
     label: 'Genel',
     items: [
-      { title: 'Dashboard', url: '/', icon: LayoutDashboard, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
+      { title: 'Panel', url: '/dashboard', icon: LayoutDashboard, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
       { title: 'POS Ekranı', url: '/pos', icon: MonitorPlay, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
     ],
   },
@@ -53,6 +53,7 @@ const navGroups: NavGroup[] = [
     label: 'Operasyon',
     items: [
       { title: 'Cihazlar & Stok', url: '/devices', icon: Smartphone, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
+      { title: 'Vitrin Yönetimi', url: '/dashboard/showcase', icon: MonitorPlay, allowedRoles: ['ADMIN', 'MANAGER'] },
       { title: 'İşlemler', url: '/transactions', icon: ArrowRightLeft, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
       { title: 'Müşteriler', url: '/customers', icon: Users, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
       { title: 'Tedarikçiler', url: '/suppliers', icon: Truck, allowedRoles: ['ADMIN', 'MANAGER'] },

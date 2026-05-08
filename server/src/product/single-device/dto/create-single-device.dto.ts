@@ -57,4 +57,33 @@ export class CreateSingleDeviceDto {
   @Min(0)
   @Type(() => Number)
   purchase_price: number;
+
+  @ApiPropertyOptional({ example: 20000.0 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Type(() => Number)
+  selling_price?: number;
+
+  @ApiPropertyOptional({ example: 'Siyah' })
+  @IsOptional()
+  @IsString()
+  color?: string;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  has_box?: boolean;
+
+  @ApiPropertyOptional({ example: ['https://example.com/image1.jpg'] })
+  @IsOptional()
+  image_urls?: string[];
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  is_showcase?: boolean;
+
+  @ApiPropertyOptional({ example: 'Temiz kullanılmış cihaz' })
+  @IsOptional()
+  @IsString()
+  description?: string;
 }

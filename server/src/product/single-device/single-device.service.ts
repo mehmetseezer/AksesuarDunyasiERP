@@ -428,4 +428,16 @@ export class SingleDeviceService {
       data: { deleted_at: new Date(), status: DeviceStatus.SOLD }, // SOLD veya başka bir pasif durum
     });
   }
+
+  async findShowcaseItems(companyId: number) {
+    return this.prisma.singleDevice.findMany({
+      where: {
+        company_id: companyId,
+        is_showcase: true,
+        deleted_at: null,
+        status: DeviceStatus.IN_STOCK,
+      },
+      orderBy: { created_at: 'desc' },
+    });
+  }
 }

@@ -25,7 +25,6 @@ export function proxy(request: NextRequest) {
 
   if (isSuperAdminPath) {
     if (isSuperAdminPublicPath) {
-      // If already logged in as super admin, go to dashboard
       if (superAdminToken) {
         url.pathname = '/super-admin/dashboard';
         return NextResponse.redirect(url);
@@ -33,7 +32,6 @@ export function proxy(request: NextRequest) {
       return NextResponse.next();
     }
 
-    // Protection for all other /super-admin/* routes
     if (!superAdminToken && !accessToken) {
       url.pathname = '/super-admin/login';
       return NextResponse.redirect(url);
@@ -41,21 +39,28 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 3. Normal Dashboard Routes Logic
+  // 3. Public Routes (Landing Pages & Auth)
   const isPublicPath =
+    pathname === '/' ||
     pathname.startsWith('/login') ||
     pathname.startsWith('/register') ||
     pathname.startsWith('/impersonate') ||
     pathname.startsWith('/api') ||
+    pathname.startsWith('/hakkimizda') ||
+    pathname.startsWith('/hizmetlerimiz') ||
+    pathname.startsWith('/iletisim') ||
+    pathname.startsWith('/showcase') ||
     pathname.startsWith('/public');
 
+  // If not logged in and trying to access a protected route
   if (!accessToken && !isPublicPath) {
     url.pathname = '/login';
     return NextResponse.redirect(url);
   }
 
+  // If already logged in and trying to access login/register, go to dashboard
   if (accessToken && (pathname === '/login' || pathname === '/register')) {
-    url.pathname = '/';
+    url.pathname = '/dashboard';
     return NextResponse.redirect(url);
   }
 

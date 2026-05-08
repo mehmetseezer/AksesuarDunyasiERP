@@ -130,6 +130,12 @@ model SingleDevice {
   condition_note      String?              @db.Text
   status              DeviceStatus         @default(IN_STOCK)
   purchase_price      Decimal              @db.Decimal(12, 2)
+  selling_price       Decimal?             @db.Decimal(12, 2)
+  color               String?
+  has_box             Boolean              @default(false)
+  image_urls          Json?
+  is_showcase         Boolean              @default(false)
+  description         String?              @db.Text
   created_at          DateTime             @default(now())
   updated_at          DateTime             @updatedAt
   deleted_at          DateTime?

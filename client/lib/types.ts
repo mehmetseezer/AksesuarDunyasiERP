@@ -75,6 +75,12 @@ export interface SingleDevice {
   condition_note: string | null;
   status: DeviceStatus;
   purchase_price: string;
+  selling_price: string | null;
+  color: string | null;
+  has_box: boolean;
+  image_urls: string[] | null;
+  is_showcase: boolean;
+  description: string | null;
   created_at: string;
   updated_at: string;
   saleItems?: SaleItem[];

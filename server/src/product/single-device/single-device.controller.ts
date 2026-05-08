@@ -11,7 +11,12 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  UseInterceptors,
+  UploadedFiles,
 } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
 import {
   ApiTags,
   ApiBearerAuth,
@@ -128,5 +133,37 @@ export class SingleDeviceController {
     @Param('id', ParseIntPipe) id: number,
   ) {
     await this.singleDeviceService.remove(companyId, id);
+  }
+
+  @Post(':id/upload-images')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @UseInterceptors(
+    FilesInterceptor('images', 10, {
+      storage: diskStorage({
+        destination: './uploads/showcase',
+        filename: (req, file, cb) => {
+          const randomName = Array(32)
+            .fill(null)
+            .map(() => Math.round(Math.random() * 16).toString(16))
+            .join('');
+          cb(null, `${randomName}${extname(file.originalname)}`);
+        },
+      }),
+    }),
+  )
+  @ApiOperation({ summary: 'Cihaza çoklu resim yükle' })
+  async uploadImages(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFiles() files: any[],
+  ) {
+    const urls = files.map((file) => `/uploads/showcase/${file.filename}`);
+    const device = await this.singleDeviceService.findOne(companyId, id);
+    const existingUrls = (device.image_urls as string[]) || [];
+    const newUrls = [...existingUrls, ...urls];
+
+    return this.singleDeviceService.update(companyId, id, {
+      image_urls: newUrls,
+    });
   }
 }
