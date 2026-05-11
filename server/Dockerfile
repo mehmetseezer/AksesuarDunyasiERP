@@ -35,9 +35,9 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 
 # Set correct permissions
-# RUN chown -R nestjs:nodejs /app
+RUN chown -R nestjs:nodejs /app
 
-# USER nestjs
+USER nestjs
 
 EXPOSE 5000
 
