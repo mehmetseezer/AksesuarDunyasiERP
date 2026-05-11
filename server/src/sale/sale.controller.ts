@@ -71,7 +71,7 @@ export class SaleController {
     @Body('paid_amount') paidAmount: number,
     @CurrentUser() user: any,
   ) {
-    return this.saleService.updatePayment(companyId, id, paidAmount, user.id);
+    return this.saleService.updatePayment(companyId, id, paidAmount);
   }
 
   @Patch(':id/cancel')

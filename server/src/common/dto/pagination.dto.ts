@@ -45,13 +45,31 @@ export class PaginationDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  customer_id?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
   supplierId?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  supplier_id?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
   employeeId?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  employee_id?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -77,4 +95,19 @@ export class PaginationDto {
   @IsOptional()
   @IsString()
   type?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  deviceCondition?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  minBattery?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  maxBattery?: number;
 }

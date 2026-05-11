@@ -10,18 +10,6 @@ export class CommissionService {
 
   async createRule(companyId: number, dto: CreateCommissionRuleDto) {
     return this.prisma.$transaction(async (tx) => {
-      // Eğer çalışana özel bir kural ise ve aktifse, diğer aktif kurallarını pasife çek
-      if (dto.employee_id && dto.is_active !== false) {
-        await tx.commissionRule.updateMany({
-          where: {
-            company_id: companyId,
-            employee_id: dto.employee_id,
-            is_active: true,
-          },
-          data: { is_active: false },
-        });
-      }
-
       return tx.commissionRule.create({
         data: {
           company_id: companyId,
@@ -84,18 +72,6 @@ export class CommissionService {
     await this.findOneRule(companyId, id); // check existence
 
     return this.prisma.$transaction(async (tx) => {
-      if (dto.employee_id && dto.is_active === true) {
-        await tx.commissionRule.updateMany({
-          where: {
-            company_id: companyId,
-            employee_id: dto.employee_id,
-            is_active: true,
-            id: { not: id },
-          },
-          data: { is_active: false },
-        });
-      }
-
       return tx.commissionRule.update({
         where: { id },
         data: {

@@ -33,7 +33,7 @@ export class ReportService {
     };
 
     if (startDate || endDate) {
-      const dateFilter: any = {};
+      const dateFilter: Prisma.DateTimeFilter = {};
       if (startDate) {
         const s = new Date(startDate);
         s.setHours(0, 0, 0, 0);
@@ -268,7 +268,25 @@ export class ReportService {
               select: { name: true, identity_no: true, phone: true },
             },
             employee: { select: { name: true } },
-            items: { include: { bulkProduct: true, singleDevice: true } },
+            items: {
+              include: {
+                bulkProduct: true,
+                singleDevice: {
+                  include: {
+                    purchaseItems: {
+                      include: {
+                        purchase: {
+                          include: {
+                            supplier: { select: { name: true } },
+                          },
+                        },
+                      },
+                      take: 1,
+                    },
+                  },
+                },
+              },
+            },
           },
           orderBy: { created_at: 'desc' },
         }),
@@ -541,21 +559,21 @@ export class ReportService {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const where: any = {
+    const where: Prisma.SaleItemWhereInput = {
       sale: { company_id: companyId },
     };
 
     if (startDate || endDate) {
-      where.sale.created_at = {};
+      where.sale = { ...((where.sale as object) || {}), created_at: {} };
       if (startDate) {
         const s = new Date(startDate);
         s.setHours(0, 0, 0, 0);
-        where.sale.created_at.gte = s;
+        (where.sale.created_at as Prisma.DateTimeFilter).gte = s;
       }
       if (endDate) {
         const e = new Date(endDate);
         e.setHours(23, 59, 59, 999);
-        where.sale.created_at.lte = e;
+        (where.sale.created_at as Prisma.DateTimeFilter).lte = e;
       }
     }
 

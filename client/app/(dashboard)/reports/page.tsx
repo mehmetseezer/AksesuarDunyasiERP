@@ -17,7 +17,15 @@ import {
   Users,
   Download,
   FileText,
+  Search,
+  ChevronDown,
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -49,6 +57,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import api from '@/lib/axios';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
 
 
 
@@ -310,8 +319,11 @@ export default function ReportsPage() {
           <TabsTrigger value="end-of-day" className="gap-1.5 whitespace-nowrap">
             <Calendar className="h-3.5 w-3.5" />Gün Sonu Raporu
           </TabsTrigger>
+          <TabsTrigger value="detailed-sales" className="gap-1.5 whitespace-nowrap border-l-2 border-primary/20 ml-1 pl-3">
+            <ShoppingCart className="h-3.5 w-3.5" />Cihaz Satış Analizi
+          </TabsTrigger>
           <TabsTrigger value="sales" className="gap-1.5 whitespace-nowrap">
-            <BarChart3 className="h-3.5 w-3.5" />Satış Raporu
+            <BarChart3 className="h-3.5 w-3.5" />Satış Özeti (Günlük)
           </TabsTrigger>
           <TabsTrigger value="productivity" className="gap-1.5 whitespace-nowrap">
             <Users className="h-3.5 w-3.5" />Çalışan Verimliliği
@@ -328,6 +340,7 @@ export default function ReportsPage() {
         </TabsList>
 
         <TabsContent value="end-of-day" className="mt-4"><EndOfDayTab /></TabsContent>
+        <TabsContent value="detailed-sales" className="mt-4"><DetailedSalesTab /></TabsContent>
         <TabsContent value="sales" className="mt-4"><SalesReportTab startDate={startDate} endDate={endDate} /></TabsContent>
         <TabsContent value="productivity" className="mt-4"><EmployeeProductivityTab startDate={startDate} endDate={endDate} /></TabsContent>
         <TabsContent value="top" className="mt-4"><TopProductsTab startDate={startDate} endDate={endDate} /></TabsContent>
@@ -464,32 +477,59 @@ function EndOfDayTab() {
                     <thead>
                       <tr className="border-b bg-muted/30 text-left text-[10px] uppercase text-muted-foreground font-black tracking-widest">
                         <th className="px-6 py-4">Müşteri</th>
-                        <th className="px-6 py-4">Ürünler</th>
-                        <th className="px-6 py-4">Açıklama</th>
-                        <th className="px-6 py-4 text-right">Tutar</th>
-                        <th className="px-6 py-4 text-right">Kâr</th>
+                        <th className="px-6 py-4">Ürün / Tedarikçi</th>
+                        <th className="px-6 py-4 text-right">Alım / Satış</th>
+                        <th className="px-6 py-4 text-right">İşlem Karı</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/40">
                       {data.details.sales.map((s: any) => (
                         <tr key={s.id} className="hover:bg-muted/10 transition-colors">
-                          <td className="px-6 py-4 font-bold">{s.customer?.name || 'Genel Müşteri'}</td>
                           <td className="px-6 py-4">
-                            <div className="flex flex-wrap gap-1 max-w-md">
-                              {s.items.map((it: any, i: number) => (
-                                <Badge key={i} variant="outline" className="text-[10px] bg-background">
-                                  {it.quantity}x {it.bulkProduct ? `${it.bulkProduct.brand} ${it.bulkProduct.model}` : it.singleDevice?.name}
-                                </Badge>
-                              ))}
+                            <div className="flex flex-col">
+                              <span className="font-bold">{s.customer?.name || 'Genel Müşteri'}</span>
+                              <span className="text-[10px] text-muted-foreground">{s.employee?.name} tarafından</span>
                             </div>
                           </td>
                           <td className="px-6 py-4">
-                             {s.description ? (
-                               <span className="text-xs bg-amber-50 text-amber-700 px-2 py-1 rounded border border-amber-100 italic">{s.description}</span>
-                             ) : <span className="text-muted-foreground/40">—</span>}
+                            <div className="flex flex-col gap-1.5">
+                              {s.items.map((it: any, i: number) => {
+                                const supplierName = it.singleDevice?.purchaseItems?.[0]?.purchase?.supplier?.name || 'Bilinmiyor';
+                                return (
+                                  <div key={i} className="flex flex-col border-l-2 border-primary/20 pl-2 py-0.5">
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-medium text-xs">
+                                        {it.quantity}x {it.bulkProduct ? `${it.bulkProduct.brand} ${it.bulkProduct.model}` : it.singleDevice?.name}
+                                      </span>
+                                    </div>
+                                    <span className="text-[9px] text-muted-foreground uppercase font-bold tracking-tight">
+                                      Tedarikçi: {supplierName}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </td>
-                          <td className="px-6 py-4 text-right font-black text-primary">{<Money amount={s.total_amount} />}</td>
-                          <td className="px-6 py-4 text-right text-success font-bold">{<Money amount={s.profit} />}</td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex flex-col gap-1.5">
+                               {s.items.map((it: any, i: number) => {
+                                 const unitCost = Number(it.bulkProduct?.purchase_price ?? it.singleDevice?.purchase_price ?? 0);
+                                 const unitPrice = Number(it.unit_price);
+                                 return (
+                                   <div key={i} className="flex flex-col h-[34px] justify-center">
+                                      <span className="text-[10px] text-muted-foreground line-through decoration-rose-500/30"><Money amount={unitCost} /></span>
+                                      <span className="font-black text-primary"><Money amount={unitPrice} /></span>
+                                   </div>
+                                 );
+                               })}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                             <div className="flex flex-col items-end">
+                               <span className="font-black text-success text-base"><Money amount={s.profit} /></span>
+                               {s.description && <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded border border-amber-100 italic mt-1">{s.description}</span>}
+                             </div>
+                          </td>
                         </tr>
                       ))}
                       {data.details.sales.length === 0 && (
@@ -1051,6 +1091,250 @@ function StockReportTab() {
         limit={limit}
       />
       <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+    </div>
+  );
+}
+
+
+// ─── Detailed Sales List (Phone-by-Phone Profit) ──────────────
+function DetailedSalesTab() {
+  const [search, setSearch] = useState('');
+  const [supplierId, setSupplierId] = useState<string>('all');
+  const [suppliers, setSuppliers] = useState<any[]>([]);
+  
+  // Default to today for both start and end to show "Bugünkü Satışlar"
+  const [startDate, setStartDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+
+  useEffect(() => {
+    api.get('/suppliers').then(res => {
+      // res.data is a paginated response: { data: Supplier[], meta: ... }
+      if (res.data && Array.isArray(res.data.data)) {
+        setSuppliers(res.data.data);
+      } else if (Array.isArray(res.data)) {
+        setSuppliers(res.data);
+      }
+    }).catch(() => {});
+  }, []);
+
+  const { data: sales, meta, page, isLoading, goToPage, limit, changeLimit } = 
+    usePagination<any>('/sales', { 
+      search: search || undefined,
+      supplierId: supplierId === 'all' ? undefined : supplierId,
+      startDate: startDate || undefined,
+      endDate: endDate || undefined
+    }, { initialLimit: 15 });
+
+  // Flatten sales into individual items for "Phone-by-Phone" view
+  const items = useMemo(() => {
+    if (!sales || !Array.isArray(sales)) return [];
+    
+    return sales.flatMap((sale: any) => {
+      return (sale.items || [])
+        .filter((it: any) => !!it.singleDevice) // Sadece tekil cihazları (telefonları) göster
+        .map((it: any) => {
+          const purchase = it.singleDevice?.purchaseItems?.[0]?.purchase;
+          
+          // Müşteriden alınanlar (trade-in) görünmesin denmişti
+          // Eğer alım kaydı bir tedarikçiye bağlı değilse (supplier_id null ise) gizle
+          if (!purchase?.supplier_id) return null;
+
+          const purchasePrice = Number(it.bulkProduct?.purchase_price ?? it.singleDevice?.purchase_price ?? 0);
+          const salePrice = Number(it.unit_price || 0);
+          const profit = salePrice - purchasePrice;
+          const supplierName = purchase?.supplier?.name || 'Bilinmiyor';
+
+          return {
+            id: `${sale.id}-${it.id}`,
+            deviceId: it.singleDevice?.id,
+            supplierId: purchase?.supplier_id,
+            date: sale.created_at,
+            customer: sale.customer?.name || 'Genel Müşteri',
+            productName: it.bulkProduct ? `${it.bulkProduct.brand} ${it.bulkProduct.model}` : (it.singleDevice?.name || 'Bilinmeyen'),
+            imei: it.singleDevice?.imei || '-',
+            purchasePrice,
+            salePrice,
+            profit,
+            supplierName,
+            quantity: it.quantity || 1
+          };
+        }).filter(Boolean); // null olanları temizle
+    });
+  }, [sales]);
+
+  const [supplierSearch, setSupplierSearch] = useState('');
+  const filteredSuppliers = suppliers.filter(s => 
+    s.name?.toLowerCase().includes(supplierSearch.toLowerCase())
+  );
+  const selectedSupplierLabel = suppliers.find(s => String(s.id) === supplierId)?.name || 'Tüm Tedarikçiler';
+
+  const columns: ColumnDef<any>[] = [
+    {
+      key: 'date',
+      header: 'Tarih',
+      render: (row) => (
+        <span className="text-xs font-medium">
+          {row.date ? format(new Date(row.date), 'dd.MM.yyyy HH:mm') : '—'}
+        </span>
+      )
+    },
+    {
+      key: 'product',
+      header: 'Ürün Bilgisi',
+      render: (row) => (
+        <div className="flex flex-col">
+          <Link 
+            href={`/devices/${row.deviceId}`} 
+            className="font-bold text-sm hover:text-primary transition-colors hover:underline underline-offset-2 decoration-primary/30"
+          >
+            {row.productName}
+          </Link>
+          {row.imei !== '-' && <span className="text-[10px] font-mono text-muted-foreground">IMEI: {row.imei}</span>}
+        </div>
+      )
+    },
+    {
+      key: 'supplier',
+      header: 'Tedarikçi',
+      render: (row) => (
+        <Link 
+          href={`/suppliers/${row.supplierId}`}
+          className="text-xs font-semibold text-muted-foreground hover:text-primary transition-colors hover:underline underline-offset-2 decoration-primary/30"
+        >
+          {row.supplierName}
+        </Link>
+      )
+    },
+    {
+      key: 'purchasePrice',
+      header: 'Alım Fiyatı',
+      headerClassName: 'text-right',
+      render: (row) => <span className="text-sm text-muted-foreground line-through decoration-rose-500/20"><Money amount={row.purchasePrice} /></span>
+    },
+    {
+      key: 'salePrice',
+      header: 'Satış Fiyatı',
+      headerClassName: 'text-right',
+      render: (row) => <span className="text-sm font-bold text-primary"><Money amount={row.salePrice} /></span>
+    },
+    {
+      key: 'profit',
+      header: 'Kar',
+      headerClassName: 'text-right',
+      render: (row) => (
+        <span className={cn("text-base font-black", row.profit >= 0 ? "text-success" : "text-destructive")}>
+          <Money amount={row.profit * row.quantity} />
+        </span>
+      )
+    }
+  ];
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Filter Bar */}
+      <div className="flex flex-wrap items-end gap-4 bg-card border border-border/60 p-4 rounded-2xl shadow-sm">
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Başlangıç</label>
+          <Input 
+            type="date" 
+            className="w-40 h-10" 
+            value={startDate} 
+            onChange={(e) => setStartDate(e.target.value)} 
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Bitiş</label>
+          <Input 
+            type="date" 
+            className="w-40 h-10" 
+            value={endDate} 
+            onChange={(e) => setEndDate(e.target.value)} 
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Tedarikçi</label>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="h-10 w-48 justify-between rounded-xl border-border/40 bg-background/60 text-sm font-normal px-3">
+                <span className="truncate">{selectedSupplierLabel}</span>
+                <ChevronDown className="h-4 w-4 opacity-50 shrink-0" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56 p-0" align="start">
+              <div className="p-2 border-b border-border/40 sticky top-0 bg-popover z-10">
+                <div className="relative">
+                  <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                  <Input
+                    placeholder="Tedarikçi ara..."
+                    value={supplierSearch}
+                    onChange={(e) => setSupplierSearch(e.target.value)}
+                    className="h-8 pl-7 text-xs rounded-lg"
+                    onKeyDown={(e) => e.stopPropagation()} // Prevent closing
+                  />
+                </div>
+              </div>
+              <div className="max-h-60 overflow-y-auto p-1">
+                <DropdownMenuItem 
+                  onSelect={() => { setSupplierId('all'); setSupplierSearch(''); }}
+                  className={cn("text-xs rounded-lg", supplierId === 'all' && "bg-accent")}
+                >
+                  Tüm Tedarikçiler
+                </DropdownMenuItem>
+                {filteredSuppliers.map((s) => (
+                  <DropdownMenuItem 
+                    key={s.id} 
+                    onSelect={() => { setSupplierId(String(s.id)); setSupplierSearch(''); }}
+                    className={cn("text-xs rounded-lg", supplierId === String(s.id) && "bg-accent")}
+                  >
+                    {s.name}
+                  </DropdownMenuItem>
+                ))}
+                {filteredSuppliers.length === 0 && (
+                  <div className="p-4 text-center text-xs text-muted-foreground italic">Sonuç bulunamadı</div>
+                )}
+              </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        <div className="flex flex-col gap-1.5 flex-1 max-w-sm">
+          <label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Arama (Müşteri/IMEI/Ürün)</label>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input 
+              placeholder="Hızlı ara..." 
+              className="pl-10 h-10" 
+              value={search} 
+              onChange={(e) => setSearch(e.target.value)} 
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Results Table */}
+      <Card className="border-border/60 overflow-hidden shadow-md">
+        <DataTable
+          columns={columns}
+          data={items}
+          isLoading={isLoading}
+          emptyText="Seçilen kriterlere uygun satılmış telefon bulunamadı."
+          emptyIcon={<ShoppingCart className="h-10 w-10 text-muted-foreground/20" />}
+          rowKey={(r) => r.id}
+          tableId="detailed_phone_sales"
+        />
+      </Card>
+
+      <div className="flex items-center justify-between bg-muted/30 p-4 rounded-xl border border-border/40">
+        <div className="text-sm text-muted-foreground">
+          Toplam <strong>{meta.total}</strong> satış işlemi listeleniyor.
+        </div>
+        <PaginationBar 
+          page={page} 
+          totalPages={meta.totalPages} 
+          onPageChange={goToPage} 
+          limit={limit} 
+          onLimitChange={changeLimit} 
+        />
+      </div>
     </div>
   );
 }

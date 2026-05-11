@@ -22,6 +22,7 @@ import { AuditModule } from './audit/audit.module';
 import { SupplierReturnModule } from './supplier-return/supplier-return.module';
 import { IncomeModule } from './income/income.module';
 import { SuperAdminModule } from './super-admin/super-admin.module';
+import { CarouselModule } from './carousel/carousel.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { SuperAdminModule } from './super-admin/super-admin.module';
     SupplierReturnModule,
     IncomeModule,
     SuperAdminModule,
+    CarouselModule,
   ],
   controllers: [AppController, PublicController],
   providers: [AppService],

@@ -488,8 +488,7 @@ export default function DeviceDetailPage() {
           warranty: device.warranty || undefined,
           selling_price: 0,
           condition: device.device_condition === 'NEW' ? 'Sıfır' : device.device_condition === 'USED' ? '2. El' : 'Teşhir',
-          batteryHealth: device.battery_health || undefined,
-          specs: device.specs || undefined
+          batteryHealth: device.battery_health || undefined
         }}
       />
     </div>
@@ -598,7 +597,6 @@ function SingleDeviceFormModal({ open, onOpenChange, target, onSuccess }: { open
     battery_health: target.battery_health || '',
     device_condition: target.device_condition || 'USED',
     condition_note: target.condition_note || '',
-    specs: target.specs || '',
     purchase_price: target.purchase_price || '',
   });
 
@@ -659,10 +657,7 @@ function SingleDeviceFormModal({ open, onOpenChange, target, onSuccess }: { open
             <Label htmlFor="condition_note">Durum Notu</Label>
             <Input id="condition_note" value={formData.condition_note} onChange={(e) => setFormData({ ...formData, condition_note: e.target.value })} placeholder="örn: Ekranda hafif çizik" />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="specs">Teknik Özellikler</Label>
-            <Input id="specs" value={formData.specs} onChange={(e) => setFormData({ ...formData, specs: e.target.value })} placeholder="örn: 256GB, Mavi" />
-          </div>
+
           <div className="space-y-2">
             <Label htmlFor="purchase_price">Alış Fiyatı (TL)</Label>
             <Input id="purchase_price" type="number" step="0.01" value={formData.purchase_price} onChange={(e) => setFormData({ ...formData, purchase_price: e.target.value })} required />

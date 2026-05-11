@@ -16,6 +16,7 @@ import {
   TransactionStatus,
   CommissionType,
   LedgerType,
+  Prisma,
 } from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -81,6 +82,15 @@ export class SaleService {
         where: { id: companyId },
         select: { usd_rate: true },
       });
+      const currentUsdRate = Number(company?.usd_rate || 0);
+
+      // 1.6. Ödeme Hesaplamaları
+      let totalPaidTl = Number(dto.paid_amount || 0);
+      let paidUsd = Number(dto.paid_amount_usd || 0);
+
+      if (dto.payment_currency === 'USD' && paidUsd > 0) {
+        totalPaidTl = paidUsd * currentUsdRate;
+      }
 
       // 2. Satış Kaydını Oluştur
       const sale = await tx.sale.create({
@@ -89,10 +99,12 @@ export class SaleService {
           employee_id: targetEmployeeId,
           customer_id: dto.customer_id,
           total_amount: totalAmount,
-          paid_amount: dto.paid_amount,
+          paid_amount: totalPaidTl,
+          paid_amount_usd: dto.payment_currency === 'USD' ? paidUsd : null,
+          payment_currency: dto.payment_currency || 'TL',
           profit: profit,
           description: dto.description,
-          usd_rate: company?.usd_rate || 0,
+          usd_rate: currentUsdRate,
         },
       });
 
@@ -200,7 +212,7 @@ export class SaleService {
 
       await tx.cashRegister.update({
         where: { id: cashRegister.id },
-        data: { balance: { increment: dto.paid_amount } },
+        data: { balance: { increment: totalPaidTl } },
       });
 
       await tx.cashTransaction.create({
@@ -208,9 +220,9 @@ export class SaleService {
           company_id: companyId,
           cash_register_id: cashRegister.id,
           type: CashTransactionType.SALE_INCOME,
-          amount: dto.paid_amount,
+          amount: totalPaidTl,
           reference_id: sale.id,
-          description: `Satış #${sale.id}`,
+          description: `Satış #${sale.id}${dto.payment_currency === 'USD' ? ` (${paidUsd} USD)` : ''}`,
         },
       });
 
@@ -220,9 +232,11 @@ export class SaleService {
           company_id: companyId,
           employee_id: targetEmployeeId,
           title: `Satış Geliri #${sale.id}`,
-          amount: dto.paid_amount,
+          amount: totalPaidTl,
+          amount_usd: dto.payment_currency === 'USD' ? paidUsd : null,
+          usd_rate: currentUsdRate,
           category: 'SATIŞ',
-          description: `Müşteri ID: ${dto.customer_id || 'Anonim'}`,
+          description: `Müşteri ID: ${dto.customer_id || 'Anonim'}${dto.payment_currency === 'USD' ? ` (${paidUsd} USD)` : ''}`,
         },
       });
 
@@ -429,8 +443,6 @@ export class SaleService {
       limit,
       search,
       imei,
-      customerId,
-      employeeId,
       startDate,
       endDate,
       minAmount,
@@ -438,10 +450,39 @@ export class SaleService {
     } = pagination;
     const skip = (page - 1) * limit;
 
-    const where: any = { company_id: companyId };
+    const where: Prisma.SaleWhereInput = { company_id: companyId };
 
-    if (customerId) where.customer_id = customerId;
-    if (employeeId) where.employee_id = employeeId;
+    // Support both camelCase and snake_case from various DTOs
+    const customer_id = pagination.customer_id || pagination.customerId;
+    const employee_id = pagination.employee_id || pagination.employeeId;
+    const supplier_id = pagination.supplier_id || pagination.supplierId;
+
+    if (supplier_id) {
+      where.items = {
+        some: {
+          OR: [
+            {
+              singleDevice: {
+                purchaseItems: {
+                  some: {
+                    purchase: { supplier_id: Number(supplier_id) },
+                  },
+                },
+              },
+            },
+            {
+              bulkProduct: {
+                purchaseItems: {
+                  some: {
+                    purchase: { supplier_id: Number(supplier_id) },
+                  },
+                },
+              },
+            },
+          ],
+        },
+      };
+    }
 
     if (startDate || endDate) {
       where.created_at = {};
@@ -489,7 +530,20 @@ export class SaleService {
           items: {
             include: {
               bulkProduct: true,
-              singleDevice: true,
+              singleDevice: {
+                include: {
+                  purchaseItems: {
+                    include: {
+                      purchase: {
+                        include: {
+                          supplier: { select: { name: true, id: true } },
+                        },
+                      },
+                    },
+                    take: 1,
+                  },
+                },
+              },
             },
           },
         },
@@ -531,12 +585,7 @@ export class SaleService {
     return sale;
   }
 
-  async updatePayment(
-    companyId: number,
-    id: number,
-    newAmount: number,
-    employeeId: number,
-  ) {
+  async updatePayment(companyId: number, id: number, newAmount: number) {
     const sale = await this.prisma.sale.findFirst({
       where: { id, company_id: companyId },
     });

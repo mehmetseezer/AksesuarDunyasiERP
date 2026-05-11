@@ -15,9 +15,10 @@ interface MoneyProps {
   specificRate?: string | number;
   hideUsd?: boolean;
   layout?: 'horizontal' | 'vertical';
+  currency?: 'TL' | 'USD';
 }
 
-export function Money({ amount, sub, className, valueClassName, iconClassName, specificRate, hideUsd, layout = 'horizontal' }: MoneyProps) {
+export function Money({ amount, sub, className, valueClassName, iconClassName, specificRate, hideUsd, layout = 'horizontal', currency = 'TL' }: MoneyProps) {
   const { isPrivacyMode, usdRate: globalUsdRate } = useSettings();
   const [mounted, setMounted] = useState(false);
   
@@ -32,8 +33,9 @@ export function Money({ amount, sub, className, valueClassName, iconClassName, s
   const usdRate = Number(specificRate || globalUsdRate);
   const isHidden = isPrivacyMode && !peek;
   const tlStr = isNaN(val) ? '₺0,00' : `₺${val.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+  const usdStr = isNaN(val) ? '$0.00' : `$${val.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 
-  const showUsd = !isNaN(val) && usdRate > 1 && !hideUsd;
+  const showUsd = !isNaN(val) && usdRate > 1 && !hideUsd && currency === 'TL';
 
   return (
     <span className={cn("relative group/money inline-block", className)}>
@@ -51,8 +53,8 @@ export function Money({ amount, sub, className, valueClassName, iconClassName, s
               "flex gap-1.5",
               layout === 'vertical' ? "flex-col items-start" : "items-center"
             )}>
-              <span>{tlStr}</span>
-              {showUsd && (
+              <span>{currency === 'USD' ? usdStr : tlStr}</span>
+              {currency === 'TL' && showUsd && (
                 <>
                   {layout === 'horizontal' ? (
                     <>
@@ -64,6 +66,22 @@ export function Money({ amount, sub, className, valueClassName, iconClassName, s
                   ) : (
                     <span className="text-sm font-medium text-muted-foreground/60 -mt-1 leading-none">
                       ≈ ${(val / usdRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  )}
+                </>
+              )}
+              {currency === 'USD' && usdRate > 1 && !hideUsd && (
+                <>
+                  {layout === 'horizontal' ? (
+                    <>
+                      <span className="text-muted-foreground/40 font-normal">/</span>
+                      <span className="font-medium text-muted-foreground/80">
+                        ₺{(val * usdRate).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-sm font-medium text-muted-foreground/60 -mt-1 leading-none">
+                      ≈ ₺{(val * usdRate).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   )}
                 </>

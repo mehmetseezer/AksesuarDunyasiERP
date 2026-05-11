@@ -1,6 +1,7 @@
-import { IsOptional, IsEnum } from 'class-validator';
+import { IsOptional, IsEnum, IsInt } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { DeviceStatus } from '@prisma/client';
+import { DeviceStatus, DeviceCondition } from '@prisma/client';
 import { PaginationDto } from '../../../common/dto/pagination.dto';
 
 export class SingleDeviceQueryDto extends PaginationDto {
@@ -8,4 +9,5 @@ export class SingleDeviceQueryDto extends PaginationDto {
   @IsOptional()
   @IsEnum(DeviceStatus)
   status?: DeviceStatus;
+
 }

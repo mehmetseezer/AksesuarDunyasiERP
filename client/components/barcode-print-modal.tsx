@@ -25,7 +25,7 @@ interface BarcodePrintModalProps {
     barcode: string;
     selling_price?: number | string;
     quantity?: number;
-    specs?: string;
+
     condition?: string;
     batteryHealth?: number | string;
     imei?: string;
@@ -67,7 +67,7 @@ export function BarcodePrintModal({ open, onClose, product }: BarcodePrintModalP
                 model={product.model}
                 barcode={product.barcode}
                 price={product.selling_price}
-                specs={product.specs}
+
                 condition={product.condition}
                 batteryHealth={product.batteryHealth}
                 imei={product.imei}
@@ -100,7 +100,7 @@ export function BarcodePrintModal({ open, onClose, product }: BarcodePrintModalP
                     model={product.model}
                     barcode={product.barcode}
                     price={product.selling_price}
-                    specs={product.specs}
+
                     condition={product.condition}
                     batteryHealth={product.batteryHealth}
                     imei={product.imei}

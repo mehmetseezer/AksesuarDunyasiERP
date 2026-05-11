@@ -69,7 +69,6 @@ export interface SingleDevice {
   name: string;
   capacity: string | null;
   warranty: string | null;
-  specs: string | null;
   battery_health: number | null;
   device_condition: DeviceCondition;
   condition_note: string | null;
@@ -83,6 +82,7 @@ export interface SingleDevice {
   description: string | null;
   created_at: string;
   updated_at: string;
+  supplier?: { id: number; name: string } | null;
   saleItems?: SaleItem[];
   purchaseItems?: PurchaseItem[];
   returnItems?: ReturnItem[];
@@ -132,8 +132,8 @@ export interface SaleItem {
   returned_quantity: number;
   unit_price: string;
   status: ItemStatus;
-  bulkProduct?: { brand: string; model: string; barcode?: string | null } | null;
-  singleDevice?: { id: number; name: string; imei: string } | null;
+  bulkProduct?: { brand: string; model: string; barcode?: string | null; purchase_price?: string | number } | null;
+  singleDevice?: { id: number; name: string; imei: string; purchase_price?: string | number } | null;
 }
 
 export interface Commission {
@@ -154,6 +154,8 @@ export interface Sale {
   customer_id: number | null;
   total_amount: string;
   paid_amount: string;
+  paid_amount_usd?: string | number | null;
+  payment_currency?: string | null;
   profit: string;
   trade_id: string | null;
   description: string | null;
@@ -191,6 +193,8 @@ export interface Purchase {
   customer_id: number | null;
   total_amount: string;
   paid_amount: string;
+  paid_amount_usd?: string | number | null;
+  payment_currency?: string | null;
   trade_id: string | null;
   description: string | null;
   status: TransactionStatus;

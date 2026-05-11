@@ -6,7 +6,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateBulkProductDto } from './dto/create-bulk-product.dto';
 import { UpdateBulkProductDto } from './dto/update-bulk-product.dto';
-import { MovementType } from '@prisma/client';
+import { MovementType, Prisma } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { PaginatedResult } from '../../common/interfaces/pagination.interface';
 
@@ -60,16 +60,16 @@ export class BulkProductService {
     pagination: PaginationDto,
     search?: string,
   ): Promise<PaginatedResult<any>> {
-    const { page, limit } = pagination;
+    const { page = 1, limit = 10 } = pagination;
     const skip = (page - 1) * limit;
 
-    const where: any = {
+    const where: Prisma.BulkProductWhereInput = {
       company_id: companyId,
       deleted_at: null,
     };
 
     if (search) {
-      const orConditions: any[] = [
+      const orConditions: Prisma.BulkProductWhereInput[] = [
         { brand: { contains: search } },
         { model: { contains: search } },
         { barcode: { contains: search } },

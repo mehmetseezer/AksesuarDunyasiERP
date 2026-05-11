@@ -52,10 +52,7 @@ export class TradeItemDto {
   @IsString()
   name?: string;
 
-  @ApiProperty({ example: '128GB, Blue', required: false })
-  @IsOptional()
-  @IsString()
-  specs?: string;
+
 
   @ApiPropertyOptional({ enum: DeviceCondition })
   @IsOptional()

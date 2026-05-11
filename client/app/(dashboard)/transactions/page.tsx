@@ -239,7 +239,15 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
     {
       key: 'total_amount',
       header: 'Tutar',
-      render: (row) => <span className="font-semibold"><Money amount={row.total_amount} specificRate={row.usd_rate} /></span>,
+      render: (row) => (
+        <span className="font-semibold">
+          <Money 
+            amount={row.paid_amount_usd && Number(row.paid_amount_usd) > 0 ? row.paid_amount_usd : row.total_amount} 
+            currency={row.paid_amount_usd && Number(row.paid_amount_usd) > 0 ? 'USD' : 'TL'}
+            specificRate={row.usd_rate} 
+          />
+        </span>
+      ),
     },
     {
       key: 'profit',
@@ -410,7 +418,15 @@ function PurchasesTab({ employees, customers, suppliers }: { employees: FilterBa
     {
       key: 'paid_amount',
       header: 'Ödendi',
-      render: (row) => <span className="font-semibold text-success"><Money amount={row.paid_amount} specificRate={row.usd_rate} /></span>,
+      render: (row) => (
+        <span className="font-semibold text-success">
+          <Money 
+            amount={row.paid_amount_usd && Number(row.paid_amount_usd) > 0 ? row.paid_amount_usd : row.paid_amount} 
+            currency={row.paid_amount_usd && Number(row.paid_amount_usd) > 0 ? 'USD' : 'TL'}
+            specificRate={row.usd_rate} 
+          />
+        </span>
+      ),
     },
     {
       key: 'status',
@@ -951,32 +967,70 @@ function SaleDetailModal({
             <div className="space-y-1.5">
               <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest ml-1">İşlem Kalemleri</p>
               <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
-                {sale.items?.map((item: SaleItem, i: number) => (
-                  <div key={i} className="flex justify-between p-3 text-sm bg-background/50">
-                    <div className="flex flex-col gap-0.5">
-                      <div className="flex items-center gap-2">
-                        <Link
-                          href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : (item.singleDevice && item.singleDevice.id) ? `/devices/${item.singleDevice.id}` : '#'}
-                          className="font-medium hover:text-primary transition-colors cursor-pointer"
-                        >
-                          {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
-                        </Link>
-                        {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
-                        <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+                {sale.items?.map((item: SaleItem, i: number) => {
+                  const unitCost = Number(item.bulkProduct?.purchase_price ?? item.singleDevice?.purchase_price ?? 0);
+                  const unitPrice = Number(item.unit_price);
+                  const itemProfit = (unitPrice - unitCost) * item.quantity;
+
+                  return (
+                    <div key={i} className="flex flex-col p-3 text-sm bg-background/50">
+                      <div className="flex justify-between items-start">
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-2">
+                            <Link
+                              href={item.bulkProduct ? `/devices?search=${item.bulkProduct.barcode}` : (item.singleDevice && item.singleDevice.id) ? `/devices/${item.singleDevice.id}` : '#'}
+                              className="font-medium hover:text-primary transition-colors cursor-pointer"
+                            >
+                              {item.bulkProduct ? `${item.bulkProduct.brand} ${item.bulkProduct.model}` : item.singleDevice?.name ?? '—'}
+                            </Link>
+                            {item.quantity > 1 && <span className="text-[10px] text-muted-foreground font-bold italic">x{item.quantity}</span>}
+                            <ItemStatusBadge status={item.status} returnedQty={item.returned_quantity} totalQty={item.quantity} />
+                          </div>
+                          {item.singleDevice?.imei && (
+                            <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <p className="font-bold"><Money amount={unitPrice * item.quantity} specificRate={sale.usd_rate} /></p>
+                          <p className={cn("text-[10px] font-bold", itemProfit >= 0 ? "text-emerald-600" : "text-rose-600")}>
+                            {itemProfit >= 0 ? '+' : ''}<Money amount={itemProfit} specificRate={sale.usd_rate} /> Kâr
+                          </p>
+                        </div>
                       </div>
-                      {item.singleDevice?.imei && (
-                        <p className="text-[10px] font-mono text-muted-foreground">IMEI: {item.singleDevice.imei}</p>
-                      )}
+                      <div className="flex gap-3 mt-2 pt-2 border-t border-border/20 text-[10px] text-muted-foreground font-medium">
+                        <div className="flex items-center gap-1">
+                          <span className="uppercase tracking-tight opacity-70">Alım:</span>
+                          <Money amount={unitCost} specificRate={sale.usd_rate} />
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <span className="uppercase tracking-tight opacity-70">Satış:</span>
+                          <Money amount={unitPrice} specificRate={sale.usd_rate} />
+                        </div>
+                      </div>
                     </div>
-                    <span className="font-bold"><Money amount={Number(item.unit_price) * item.quantity} specificRate={sale.usd_rate} /></span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
 
           <div className="flex flex-col gap-2 bg-muted/40 rounded-xl p-4 border border-border/60">
-            <div className="flex justify-between items-center"><span className="text-muted-foreground">Toplam</span><span className="text-lg font-bold"><Money amount={sale.total_amount} specificRate={sale.usd_rate} /></span></div>
+            <div className="flex justify-between items-center">
+              <span className="text-muted-foreground">Toplam Satış</span>
+              <span className="text-lg font-bold">
+                <Money 
+                  amount={sale.paid_amount_usd && Number(sale.paid_amount_usd) > 0 ? sale.paid_amount_usd : sale.total_amount} 
+                  currency={sale.paid_amount_usd && Number(sale.paid_amount_usd) > 0 ? 'USD' : 'TL'}
+                  specificRate={sale.usd_rate} 
+                />
+              </span>
+            </div>
+            {(isAdmin || isManager) && (
+              <div className="flex justify-between items-center text-xs border-t border-border/20 mt-1 pt-2">
+                <span className="text-muted-foreground">Toplam Kâr</span>
+                <span className="font-bold text-emerald-600"><Money amount={sale.profit} specificRate={sale.usd_rate} /></span>
+              </div>
+            )}
 
             <div className="flex justify-between items-center py-1 border-t border-border/20 mt-1 pt-2">
               <span className="text-muted-foreground">Ödenen</span>
@@ -998,7 +1052,13 @@ function SaleDetailModal({
                 </div>
               ) : (
                 <div className="flex items-center gap-2 group">
-                  <span className="font-bold text-emerald-600 text-lg"><Money amount={sale.paid_amount} specificRate={sale.usd_rate} /></span>
+                  <span className="font-bold text-emerald-600 text-lg">
+                    <Money 
+                      amount={sale.paid_amount_usd && Number(sale.paid_amount_usd) > 0 ? sale.paid_amount_usd : sale.paid_amount} 
+                      currency={sale.paid_amount_usd && Number(sale.paid_amount_usd) > 0 ? 'USD' : 'TL'}
+                      specificRate={sale.usd_rate} 
+                    />
+                  </span>
                   {(isAdmin || isManager) && sale.status !== 'RETURNED' && sale.status !== 'CANCELLED' && (
                     <Button
                       size="icon"
@@ -1016,7 +1076,13 @@ function SaleDetailModal({
             {Number(sale.total_amount) > Number(sale.paid_amount) && (
               <div className="flex justify-between items-center pt-2 border-t border-emerald-500/20 italic">
                 <span className="text-rose-600 font-bold">Kalan Borç</span>
-                <span className="text-rose-600 font-black"><Money amount={Number(sale.total_amount) - Number(sale.paid_amount)} specificRate={sale.usd_rate} /></span>
+                <span className="text-rose-600 font-black">
+                  <Money 
+                    amount={Number(sale.total_amount) - Number(sale.paid_amount)} 
+                    currency="TL"
+                    specificRate={sale.usd_rate} 
+                  />
+                </span>
               </div>
             )}
           </div>
@@ -1127,7 +1193,16 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
 
           <div className="flex flex-col gap-1 bg-muted/30 rounded-xl p-3 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground">Toplam Tutar</span><span className="font-bold"><Money amount={purchase.total_amount} specificRate={purchase.usd_rate} /></span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Ödenen</span><span className="font-semibold text-success"><Money amount={purchase.paid_amount} specificRate={purchase.usd_rate} /></span></div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Ödenen</span>
+              <span className="font-semibold text-success">
+                <Money 
+                  amount={purchase.paid_amount_usd && Number(purchase.paid_amount_usd) > 0 ? purchase.paid_amount_usd : purchase.paid_amount} 
+                  currency={purchase.paid_amount_usd && Number(purchase.paid_amount_usd) > 0 ? 'USD' : 'TL'}
+                  specificRate={purchase.usd_rate} 
+                />
+              </span>
+            </div>
             {Number(purchase.total_amount) > Number(purchase.paid_amount) && (
               <div className="flex justify-between pt-1 border-t border-border/40 mt-1">
                 <span className="text-muted-foreground font-semibold">Kalan Borç</span>

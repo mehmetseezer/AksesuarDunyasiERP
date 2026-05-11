@@ -50,7 +50,10 @@ export default function ShowcaseManagementPage() {
   const [showPrintModal, setShowPrintModal] = useState(false);
 
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = 
-    usePagination<SingleDevice>('/single-devices', { search: search || undefined }, { initialLimit: 15 });
+    usePagination<SingleDevice>('/single-devices', { 
+      search: search || undefined,
+      status: 'IN_STOCK'
+    }, { initialLimit: 15 });
 
   const toggleShowcase = async (device: SingleDevice, value: boolean) => {
     try {
@@ -93,21 +96,37 @@ export default function ShowcaseManagementPage() {
       key: 'showcase_status',
       header: 'Vitrin Durumu',
       render: (row) => (
-        <div className="flex items-center gap-2">
-          <Switch 
-            checked={!!row.is_showcase} 
-            onCheckedChange={(val) => toggleShowcase(row, val)}
-          />
-          {row.is_showcase ? (
-            <span className="flex items-center gap-1 text-xs text-success font-medium">
-              <Eye className="h-3 w-3" /> Yayında
-            </span>
-          ) : (
-            <span className="flex items-center gap-1 text-xs text-muted-foreground font-medium">
-              <EyeOff className="h-3 w-3" /> Kapalı
-            </span>
-          )}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-2">
+            <Switch 
+              checked={!!row.is_showcase} 
+              onCheckedChange={(val) => toggleShowcase(row, val)}
+            />
+            {row.is_showcase ? (
+              <span className="flex items-center gap-1 text-xs text-success font-medium">
+                <Eye className="h-3 w-3" /> Yayında
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 text-xs text-muted-foreground font-medium">
+                <EyeOff className="h-3 w-3" /> Kapalı
+              </span>
+            )}
+          </div>
         </div>
+      ),
+    },
+    {
+      key: 'stock_status',
+      header: 'Stok Durumu',
+      render: (row) => (
+        <span className={cn(
+          "badge",
+          row.status === 'IN_STOCK' ? "badge-success" : "badge-rose"
+        )}>
+          {row.status === 'IN_STOCK' ? 'Stokta' : 
+           row.status === 'SOLD' ? 'Satıldı' : 
+           row.status === 'REPAIR' ? 'Serviste' : 'İade'}
+        </span>
       ),
     },
     {

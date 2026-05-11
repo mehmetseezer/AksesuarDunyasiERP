@@ -10,7 +10,7 @@ interface BarcodeLabelProps {
   barcode: string;
   price?: string | number;
   currency?: string;
-  specs?: string;
+
   condition?: string;
   batteryHealth?: number | string;
   imei?: string;
@@ -19,7 +19,7 @@ interface BarcodeLabelProps {
 }
 
 export const BarcodeLabel = React.forwardRef<HTMLDivElement, BarcodeLabelProps>(
-  ({ companyName, brand, model, barcode, price, currency = 'TL', specs, condition, batteryHealth, imei, capacity, warranty }, ref) => {
+  ({ companyName, brand, model, barcode, price, currency = 'TL', condition, batteryHealth, imei, capacity, warranty }, ref) => {
     return (
       <div
         ref={ref}
@@ -53,7 +53,7 @@ export const BarcodeLabel = React.forwardRef<HTMLDivElement, BarcodeLabelProps>(
             {warranty && <span style={{ border: '0.5px solid black', padding: '0 2px' }}>🛡️{warranty}</span>}
           </div>
           
-          {specs && <div style={{ fontSize: '7px', fontStyle: 'italic', marginTop: '1px' }}>{specs}</div>}
+
         </div>
 
         <div style={{ margin: '2px 0', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>

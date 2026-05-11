@@ -117,7 +117,6 @@ export class TradeService {
                 company_id: companyId,
                 imei: item.single_device_imei,
                 name: item.name || 'İsimsiz Cihaz',
-                specs: item.specs,
                 device_condition: item.device_condition,
                 purchase_price: item.unit_cost,
                 status: DeviceStatus.IN_STOCK,

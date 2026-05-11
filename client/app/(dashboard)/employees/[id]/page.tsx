@@ -18,6 +18,8 @@ import {
   Zap,
   ChevronRight,
   CreditCard,
+  Edit2,
+  Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -84,6 +86,7 @@ export default function EmployeeDetailPage() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showRuleModal, setShowRuleModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [selectedRule, setSelectedRule] = useState<CommissionRule | null>(null);
   const [accruing, setAccruing] = useState(false);
 
   const refetchEmployee = () => {
@@ -229,7 +232,7 @@ export default function EmployeeDetailPage() {
     </div>
   );
 
-  const activeRule = employee.commissionRules?.find((r: CommissionRule) => r.is_active);
+  const activeRules = employee.commissionRules?.filter((r: CommissionRule) => r.is_active) || [];
 
   return (
     <div className="page-container space-y-6">
@@ -421,40 +424,56 @@ export default function EmployeeDetailPage() {
           <Card className="border-border/60 shadow-sm">
             <div className="bg-slate-50 px-4 py-3 border-b border-border/40 flex items-center justify-between">
               <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                <Zap className="h-4 w-4 text-amber-500" /> Komisyon Kuralı
+                <Zap className="h-4 w-4 text-amber-500" /> Komisyon Kuralları
               </h3>
-              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setShowRuleModal(true)}>
-                <Settings className="h-4 w-4" />
+              <Button size="icon" variant="ghost" className="h-7 w-7 text-indigo-600 hover:bg-indigo-50" onClick={() => { setSelectedRule(null); setShowRuleModal(true); }}>
+                <Plus className="h-4 w-4" />
               </Button>
             </div>
             <CardContent className="p-5">
-              {activeRule ? (
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Kural İsmi</span>
-                    <span className="text-xs font-bold text-indigo-600">{activeRule.name}</span>
-                  </div>
-                  <div className="p-3 bg-indigo-50 rounded-xl border border-indigo-100 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="h-8 w-8 rounded-lg bg-white flex items-center justify-center text-indigo-600 shadow-sm">
-                        <TrendingUp className="h-4 w-4" />
+              {activeRules.length > 0 ? (
+                <div className="space-y-6">
+                  {activeRules.map((rule: CommissionRule) => (
+                    <div key={rule.id} className="space-y-3 pb-4 border-b border-border/40 last:border-0 last:pb-0 group">
+                      <div className="flex justify-between items-start">
+                        <div className="flex flex-col gap-1">
+                          <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{rule.name}</span>
+                          <span className="text-[9px] font-bold px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded-full border border-indigo-100 w-fit">
+                            {rule.type === 'TIERED' ? 'Kademeli' : rule.type === 'PERCENTAGE' ? 'Yüzde' : 'Sabit'}
+                          </span>
+                        </div>
+                        <Button 
+                          size="icon" 
+                          variant="ghost" 
+                          className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity" 
+                          onClick={() => { setSelectedRule(rule); setShowRuleModal(true); }}
+                        >
+                          <Edit2 className="h-3.5 w-3.5 text-muted-foreground" />
+                        </Button>
                       </div>
-                      <span className="text-xs font-bold text-indigo-900">Kazanç Oranı</span>
+                      <div className="p-3 bg-slate-50 rounded-xl border border-border/40 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="h-8 w-8 rounded-lg bg-white flex items-center justify-center text-indigo-600 shadow-sm border border-border/40">
+                            <TrendingUp className="h-4 w-4" />
+                          </div>
+                          <span className="text-xs font-bold text-slate-700">Kazanç Oranı</span>
+                        </div>
+                        <span className="text-xl font-black text-slate-900">
+                          {rule.type.includes('PERCENTAGE') ? `%${rule.value}` : <Money amount={rule.value} />}
+                        </span>
+                      </div>
+                      {Number(rule.min_profit) > 0 && (
+                        <p className="text-[9px] text-amber-600 font-medium flex items-center gap-1.5 px-1">
+                          <AlertCircle className="h-3 w-3" /> Min. {<Money amount={rule.min_profit} />} kâr şartı.
+                        </p>
+                      )}
                     </div>
-                    <span className="text-xl font-black text-indigo-600">
-                      {activeRule.type.includes('PERCENTAGE') ? `%${activeRule.value}` : <Money amount={activeRule.value} />}
-                    </span>
-                  </div>
-                  {Number(activeRule.min_profit) > 0 && (
-                    <p className="text-[10px] text-amber-600 font-medium flex items-center gap-1.5 px-1">
-                      <AlertCircle className="h-3 w-3" /> Min. {<Money amount={activeRule.min_profit} />} kâr şartı bulunmaktadır.
-                    </p>
-                  )}
+                  ))}
                 </div>
               ) : (
                 <div className="text-center py-4">
-                  <p className="text-xs text-muted-foreground italic mb-3">Tanımlı kural yok</p>
-                  <Button size="sm" variant="outline" className="text-[10px] h-7" onClick={() => setShowRuleModal(true)}>Kural Oluştur</Button>
+                  <p className="text-xs text-muted-foreground italic mb-3">Tanımlı aktif kural yok</p>
+                  <Button size="sm" variant="outline" className="text-[10px] h-7" onClick={() => { setSelectedRule(null); setShowRuleModal(true); }}>Kural Oluştur</Button>
                 </div>
               )}
             </CardContent>
@@ -486,7 +505,7 @@ export default function EmployeeDetailPage() {
       </div>
 
       {showPaymentModal && <PaymentModal employee={employee} onClose={() => setShowPaymentModal(false)} onSuccess={() => { setShowPaymentModal(false); refetchEmployee(); }} />}
-      {showRuleModal && <CommissionFormModal rule={activeRule || null} employeeId={Number(id)} onClose={() => setShowRuleModal(false)} onSuccess={() => { refetchEmployee(); setShowRuleModal(false); }} />}
+      {showRuleModal && <CommissionFormModal rule={selectedRule} employeeId={Number(id)} onClose={() => setShowRuleModal(false)} onSuccess={() => { refetchEmployee(); setShowRuleModal(false); }} />}
 
       {showEditModal && (
         <EmployeeFormModal

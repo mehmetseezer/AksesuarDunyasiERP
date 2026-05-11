@@ -37,6 +37,7 @@ model Company {
   supplierReturns      SupplierReturn[]
   suppliers            Supplier[]
   trades               Trade[]
+  carousel_slides      CarouselSlide[]
 
   @@index([package_id], map: "companies_package_id_fkey")
   @@map("companies")
@@ -159,6 +160,8 @@ model Sale {
   customer_id     Int?
   total_amount    Decimal           @db.Decimal(12, 2)
   paid_amount     Decimal           @db.Decimal(12, 2)
+  paid_amount_usd Decimal?          @db.Decimal(12, 2)
+  payment_currency String?          @default("TL")
   profit          Decimal           @db.Decimal(12, 2)
   trade_id        String?           @unique
   created_at      DateTime          @default(now())
@@ -192,6 +195,8 @@ model Purchase {
   customer_id     Int?
   total_amount    Decimal           @db.Decimal(12, 2)
   paid_amount     Decimal           @db.Decimal(12, 2)
+  paid_amount_usd Decimal?          @db.Decimal(12, 2)
+  payment_currency String?          @default("TL")
   trade_id        String?           @unique
   created_at      DateTime          @default(now())
   updated_at      DateTime          @updatedAt
@@ -375,6 +380,7 @@ model Expense {
   employee_id Int?
   title       String
   amount      Decimal   @db.Decimal(12, 2)
+  amount_usd  Decimal?  @db.Decimal(12, 2)
   category    String    @default("GENEL")
   description String?
   created_at  DateTime  @default(now())
@@ -395,6 +401,7 @@ model Income {
   employee_id Int?
   title       String
   amount      Decimal   @db.Decimal(12, 2)
+  amount_usd  Decimal?  @db.Decimal(12, 2)
   category    String    @default("GENEL")
   description String?
   created_at  DateTime  @default(now())
@@ -633,6 +640,23 @@ model CustomerLedger {
   @@index([company_id, created_at])
   @@index([customer_id])
   @@map("customer_ledgers")
+}
+
+model CarouselSlide {
+  id          Int      @id @default(autoincrement())
+  company_id  Int
+  title       String?
+  description String?
+  image_url   String
+  link_url    String?
+  order       Int      @default(0)
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+  company     Company  @relation(fields: [company_id], references: [id])
+
+  @@index([company_id])
+  @@map("carousel_slides")
 }
 
 enum Role {

@@ -36,6 +36,18 @@ export class CreateSaleDto {
   @Type(() => Number)
   paid_amount: number;
 
+  @ApiPropertyOptional({ example: 1000.0 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Type(() => Number)
+  paid_amount_usd?: number;
+
+  @ApiPropertyOptional({ example: 'TL' })
+  @IsOptional()
+  @IsString()
+  payment_currency?: 'TL' | 'USD';
+
   @ApiPropertyOptional({ example: 'Peşin satış' })
   @IsOptional()
   @IsString()

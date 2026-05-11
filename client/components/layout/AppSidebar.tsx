@@ -54,6 +54,7 @@ const navGroups: NavGroup[] = [
     items: [
       { title: 'Cihazlar & Stok', url: '/devices', icon: Smartphone, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
       { title: 'Vitrin Yönetimi', url: '/dashboard/showcase', icon: MonitorPlay, allowedRoles: ['ADMIN', 'MANAGER'] },
+      { title: 'Duyuru & Slider Yönetimi', url: '/dashboard/carousel', icon: LayoutDashboard, allowedRoles: ['ADMIN', 'MANAGER'] },
       { title: 'İşlemler', url: '/transactions', icon: ArrowRightLeft, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
       { title: 'Müşteriler', url: '/customers', icon: Users, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
       { title: 'Tedarikçiler', url: '/suppliers', icon: Truck, allowedRoles: ['ADMIN', 'MANAGER'] },
@@ -156,8 +157,8 @@ export function AppSidebar({ isMobileView, onNavigate }: { isMobileView?: boolea
               )}
               {filtered.map((item) => {
                 const isActive =
-                  item.url === '/'
-                    ? pathname === '/'
+                  item.url === '/' || item.url === '/dashboard'
+                    ? pathname === item.url
                     : pathname === item.url || pathname?.startsWith(`${item.url}/`);
                 const Icon = item.icon;
 

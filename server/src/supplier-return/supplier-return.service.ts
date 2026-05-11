@@ -240,8 +240,6 @@ export class SupplierReturnService {
       limit,
       search,
       imei,
-      supplierId,
-      employeeId,
       startDate,
       endDate,
       minAmount,
@@ -251,8 +249,12 @@ export class SupplierReturnService {
 
     const where: any = { company_id: companyId };
 
-    if (supplierId) where.supplier_id = supplierId;
-    if (employeeId) where.employee_id = employeeId;
+    // Support both camelCase and snake_case from various DTOs
+    const supplier_id = pagination.supplier_id || pagination.supplierId;
+    const employee_id = pagination.employee_id || pagination.employeeId;
+
+    if (supplier_id) where.supplier_id = supplier_id;
+    if (employee_id) where.employee_id = employee_id;
 
     if (startDate || endDate) {
       where.created_at = {};

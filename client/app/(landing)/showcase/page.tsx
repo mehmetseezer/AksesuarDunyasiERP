@@ -56,6 +56,8 @@ export default function PublicShowcasePage() {
     }
   }, []);
 
+  const [layoutMode, setLayoutMode] = useState<'grid' | 'list'>('grid');
+
   const { data: devices, meta, page, isLoading, goToPage, limit, changeLimit, reset } = 
     usePagination<SingleDevice>(`/public/showcase/${subdomain}`, { 
       search: activeFilters.search || undefined,
@@ -121,20 +123,6 @@ export default function PublicShowcasePage() {
                 Aksesuar Dünyası güvencesiyle, her biri uzman ekiplerimizce test edilmiş en seçkin cihazlar.
               </p>
             </div>
-            
-            <div className="w-full md:w-[400px]">
-              <div className="relative group">
-                <Search className="absolute left-5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
-                <input 
-                  type="text"
-                  placeholder="Ürün modeli veya özellik ara..."
-                  className="w-full h-16 pl-14 pr-6 rounded-2xl border border-slate-200 bg-white text-slate-900 font-bold placeholder:text-slate-300 focus:ring-4 focus:ring-indigo-600/5 focus:border-indigo-600 transition-all shadow-sm"
-                  value={searchDraft}
-                  onChange={(e) => setSearchDraft(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && applyFilters()}
-                />
-              </div>
-            </div>
           </div>
         </div>
       </header>
@@ -150,6 +138,20 @@ export default function PublicShowcasePage() {
               </div>
 
               <div className="space-y-12">
+                {/* Search */}
+                <div className="space-y-5">
+                   <h3 className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">Cihaz Arama</h3>
+                   <div className="relative">
+                      <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-300" />
+                      <input 
+                        placeholder="Model veya IMEI..." 
+                        className="w-full h-12 pl-12 pr-4 rounded-xl border border-slate-200 bg-slate-50/50 text-sm font-bold focus:bg-white focus:ring-2 focus:ring-indigo-600/10 outline-none transition-all"
+                        value={searchDraft}
+                        onChange={(e) => setSearchDraft(e.target.value)}
+                      />
+                   </div>
+                </div>
+
                 {/* Price Section */}
                 <div className="space-y-5">
                   <h3 className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em]">Fiyat Aralığı (TL)</h3>
@@ -241,6 +243,27 @@ export default function PublicShowcasePage() {
                   <span className="text-2xl font-black tracking-tight text-slate-900">ÜRÜN LİSTESİ</span>
                   <span className="px-2 py-0.5 bg-slate-100 text-slate-500 text-[10px] font-black rounded-md">{meta.total}</span>
                </div>
+               
+               <div className="flex bg-slate-100 p-1 rounded-xl gap-1">
+                  <button 
+                    onClick={() => setLayoutMode('grid')}
+                    className={cn(
+                      "px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
+                      layoutMode === 'grid' ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600"
+                    )}
+                  >
+                    Izgara
+                  </button>
+                  <button 
+                    onClick={() => setLayoutMode('list')}
+                    className={cn(
+                      "px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
+                      layoutMode === 'list' ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600"
+                    )}
+                  >
+                    Liste
+                  </button>
+               </div>
             </div>
 
             {isLoading ? (
@@ -257,7 +280,7 @@ export default function PublicShowcasePage() {
                 <p className="text-slate-500 font-medium max-w-md mb-10 leading-relaxed">Seçtiğiniz kriterlere uygun ürün şu an stoklarımızda bulunmuyor. Farklı seçenekleri deneyebilir veya filtreleri sıfırlayabilirsiniz.</p>
                 <Button onClick={clearFilters} variant="outline" className="h-14 px-8 rounded-2xl border-slate-200 font-black text-[10px] tracking-widest hover:bg-white">TÜM ÜRÜNLERE DÖN</Button>
               </div>
-            ) : (
+            ) : layoutMode === 'grid' ? (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-10">
                   {devices.map((device) => (
@@ -302,7 +325,7 @@ export default function PublicShowcasePage() {
                               <div className="flex flex-col">
                                   <span className="text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1">Peşin Fiyat</span>
                                   <span className="text-2xl font-black text-slate-900 tracking-tighter">
-                                      <Money amount={device.selling_price || 0} />
+                                      <Money amount={device.selling_price || 0} hideUsd />
                                   </span>
                               </div>
                               <div className="h-12 w-12 bg-slate-50 text-slate-900 rounded-2xl flex items-center justify-center transition-all group-hover:bg-indigo-600 group-hover:text-white group-hover:rotate-12">
@@ -328,6 +351,65 @@ export default function PublicShowcasePage() {
                   </div>
                 )}
               </>
+            ) : (
+              /* List Layout */
+              <div className="space-y-6">
+                {devices.map((device) => (
+                  <Link key={device.id} href={`/showcase/${device.id}`} className="group block">
+                    <div className="bg-white rounded-[24px] p-4 flex items-center gap-6 border border-slate-100 transition-all hover:shadow-xl hover:shadow-slate-100 hover:border-indigo-100">
+                      <div className="h-24 w-24 bg-slate-50 rounded-2xl overflow-hidden relative flex-shrink-0">
+                         {device.image_urls && (device.image_urls as string[]).length > 0 && (device.image_urls as string[])[0] ? (
+                            <Image 
+                              src={(device.image_urls as string[])[0].startsWith('http') ? (device.image_urls as string[])[0] : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}${(device.image_urls as string[])[0]}`}
+                              alt={device.name}
+                              fill
+                              className="object-cover"
+                            />
+                          ) : (
+                            <Smartphone className="h-10 w-10 text-slate-200 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+                          )}
+                      </div>
+                      
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                           <span className="text-[9px] font-black text-indigo-600 uppercase tracking-widest">AKSESUAR DÜNYASI</span>
+                           <span className="h-1 w-1 bg-slate-200 rounded-full" />
+                           <span className="text-[9px] font-bold text-slate-400 uppercase">{device.device_condition === 'NEW' ? 'SIFIR' : '2. EL'}</span>
+                        </div>
+                        <h3 className="text-xl font-black text-slate-900 group-hover:text-indigo-600 transition-colors">{device.name}</h3>
+                        <div className="flex gap-3 mt-1">
+                            {device.capacity && <span className="text-[10px] font-bold text-slate-400 uppercase">{device.capacity}</span>}
+                            {device.color && <span className="text-[10px] font-bold text-slate-400 uppercase">{device.color}</span>}
+                        </div>
+                      </div>
+
+                      <div className="text-right pr-6">
+                         <div className="text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1">Peşin Fiyat</div>
+                         <div className="text-xl font-black text-slate-900 tracking-tighter">
+                            <Money amount={device.selling_price || 0} hideUsd />
+                         </div>
+                      </div>
+
+                      <div className="h-12 w-12 bg-slate-50 text-slate-900 rounded-2xl flex items-center justify-center transition-all group-hover:bg-indigo-600 group-hover:text-white">
+                          <ChevronRight className="h-5 w-5" />
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+
+                {/* Pagination */}
+                {meta.totalPages > 1 && (
+                  <div className="mt-12 flex justify-center pt-8">
+                    <PaginationBar 
+                      page={page} 
+                      totalPages={meta.totalPages} 
+                      onPageChange={goToPage} 
+                      limit={limit} 
+                      onLimitChange={changeLimit} 
+                    />
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>

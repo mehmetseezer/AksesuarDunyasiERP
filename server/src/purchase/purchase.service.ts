@@ -63,6 +63,8 @@ export class PurchaseService {
           customer_id: dto.customer_id,
           total_amount: 0,
           paid_amount: totalReducedTlFromDebt,
+          paid_amount_usd: dto.payment_currency === 'USD' ? dto.paid_amount_usd : null,
+          payment_currency: dto.payment_currency || 'TL',
           description: dto.description,
           usd_rate: currentRate,
         },
@@ -260,6 +262,8 @@ export class PurchaseService {
             employee_id: targetEmployeeId,
             title: `Alım Gideri #${purchase.id}`,
             amount: totalPaidTlForRegister,
+            amount_usd: dto.payment_currency === 'USD' ? dto.paid_amount_usd : null,
+            usd_rate: currentRate,
             category: 'ALIM',
             description: `Tedarikçi ID: ${dto.supplier_id || 'Anonim'}${dto.payment_currency === 'USD' ? ` (${dto.paid_amount_usd} USD)` : ''}`,
           },
@@ -303,9 +307,6 @@ export class PurchaseService {
       limit,
       search,
       imei,
-      customerId,
-      supplierId,
-      employeeId,
       startDate,
       endDate,
       minAmount,
@@ -315,9 +316,14 @@ export class PurchaseService {
 
     const where: any = { company_id: companyId };
 
-    if (supplierId) where.supplier_id = supplierId;
-    if (customerId) where.customer_id = customerId;
-    if (employeeId) where.employee_id = employeeId;
+    // Support both camelCase and snake_case from various DTOs
+    const supplier_id = pagination.supplier_id || pagination.supplierId;
+    const customer_id = pagination.customer_id || pagination.customerId;
+    const employee_id = pagination.employee_id || pagination.employeeId;
+
+    if (supplier_id) where.supplier_id = supplier_id;
+    if (customer_id) where.customer_id = customer_id;
+    if (employee_id) where.employee_id = employee_id;
 
     if (startDate || endDate) {
       where.created_at = {};

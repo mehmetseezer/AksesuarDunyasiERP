@@ -7,7 +7,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateSingleDeviceDto } from './dto/create-single-device.dto';
 import { UpdateSingleDeviceDto } from './dto/update-single-device.dto';
-import { MovementType, DeviceStatus } from '@prisma/client';
+import { MovementType, DeviceStatus, Prisma } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { PaginatedResult } from '../../common/interfaces/pagination.interface';
 
@@ -56,32 +56,72 @@ export class SingleDeviceService {
     pagination: PaginationDto,
     search?: string,
   ): Promise<PaginatedResult<any>> {
-    const { page, limit } = pagination;
+    const {
+      page = 1,
+      limit = 10,
+      supplierId,
+      deviceCondition,
+      minBattery,
+      maxBattery,
+    } = pagination;
     const skip = (page - 1) * limit;
 
-    const where: any = {
+    const where: Prisma.SingleDeviceWhereInput = {
       company_id: companyId,
       deleted_at: null,
     };
 
+    if (deviceCondition) {
+      where.device_condition = deviceCondition as any;
+    }
+
+    if (minBattery !== undefined || maxBattery !== undefined) {
+      where.battery_health = {};
+      if (minBattery !== undefined) {
+        (where.battery_health as Prisma.IntFilter).gte = Number(minBattery);
+      }
+      if (maxBattery !== undefined) {
+        (where.battery_health as Prisma.IntFilter).lte = Number(maxBattery);
+      }
+    }
+
+    if (supplierId) {
+      where.purchaseItems = {
+        some: {
+          purchase: {
+            supplier_id: supplierId,
+          },
+        },
+      };
+    }
+
     if (search) {
       where.AND = [
-        { company_id: companyId },
-        { deleted_at: null },
         {
           OR: [{ name: { contains: search } }, { imei: { contains: search } }],
         },
       ];
-      delete where.company_id;
-      delete where.deleted_at;
     }
 
     const [data, total, statsData] = await Promise.all([
       this.prisma.singleDevice.findMany({
         where,
-        orderBy: { name: 'asc' },
+        orderBy: { created_at: 'desc' },
         skip,
         take: limit,
+        include: {
+          purchaseItems: {
+            include: {
+              purchase: {
+                include: {
+                  supplier: {
+                    select: { name: true, id: true },
+                  },
+                },
+              },
+            },
+          },
+        },
       }),
       this.prisma.singleDevice.count({
         where,
@@ -89,8 +129,17 @@ export class SingleDeviceService {
       this.calculateStats(companyId),
     ]);
 
+    // Tedarikçi bilgisini düzleştirelim (flatten)
+    const formattedData = data.map((device) => {
+      const supplier = device.purchaseItems?.[0]?.purchase?.supplier;
+      return {
+        ...device,
+        supplier: supplier || null,
+      };
+    });
+
     return {
-      data,
+      data: formattedData,
       meta: {
         total,
         page,
@@ -134,17 +183,48 @@ export class SingleDeviceService {
     pagination: PaginationDto,
     search?: string,
   ): Promise<PaginatedResult<any>> {
-    const { page, limit } = pagination;
+    const {
+      page = 1,
+      limit = 10,
+      supplierId,
+      deviceCondition,
+      minBattery,
+      maxBattery,
+    } = pagination;
     const skip = (page - 1) * limit;
 
-    const where: any = {
+    const where: Prisma.SingleDeviceWhereInput = {
       company_id: companyId,
       status,
       deleted_at: null,
     };
 
+    if (deviceCondition) {
+      where.device_condition = deviceCondition as any;
+    }
+
+    if (minBattery !== undefined || maxBattery !== undefined) {
+      where.battery_health = {};
+      if (minBattery !== undefined) {
+        (where.battery_health as Prisma.IntFilter).gte = Number(minBattery);
+      }
+      if (maxBattery !== undefined) {
+        (where.battery_health as Prisma.IntFilter).lte = Number(maxBattery);
+      }
+    }
+
+    if (supplierId) {
+      where.purchaseItems = {
+        some: {
+          purchase: {
+            supplier_id: supplierId,
+          },
+        },
+      };
+    }
+
     if (search) {
-      const orConditions: any[] = [
+      const orConditions: Prisma.SingleDeviceWhereInput[] = [
         { name: { contains: search } },
         { imei: { contains: search } },
       ];
@@ -159,24 +239,31 @@ export class SingleDeviceService {
       }
 
       where.AND = [
-        { company_id: companyId },
-        { status },
-        { deleted_at: null },
         {
           OR: orConditions,
         },
       ];
-      delete where.company_id;
-      delete where.status;
-      delete where.deleted_at;
     }
 
     const [data, total, statsData] = await Promise.all([
       this.prisma.singleDevice.findMany({
         where,
-        orderBy: { name: 'asc' },
+        orderBy: { created_at: 'desc' },
         skip,
         take: limit,
+        include: {
+          purchaseItems: {
+            include: {
+              purchase: {
+                include: {
+                  supplier: {
+                    select: { name: true, id: true },
+                  },
+                },
+              },
+            },
+          },
+        },
       }),
       this.prisma.singleDevice.count({
         where,
@@ -184,8 +271,16 @@ export class SingleDeviceService {
       this.calculateStats(companyId),
     ]);
 
+    const formattedData = data.map((device) => {
+      const supplier = device.purchaseItems?.[0]?.purchase?.supplier;
+      return {
+        ...device,
+        supplier: supplier || null,
+      };
+    });
+
     return {
-      data,
+      data: formattedData,
       meta: {
         total,
         page,

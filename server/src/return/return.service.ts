@@ -164,35 +164,34 @@ export class ReturnService {
 
       // d. Komisyon Güncelleme / İptali (Ledger Kaydı Dahil)
       const refundRatio = dto.refund_amount / totalReturnAmount;
-      const originalCommission = await tx.commission.findFirst({
+      const commissions = await tx.commission.findMany({
         where: { sale_id: sale.id },
       });
 
-      if (originalCommission) {
+      for (const commission of commissions) {
         const newCommissionAmount =
-          Number(originalCommission.amount) * (1 - refundRatio);
-        const commissionDiff =
-          Number(originalCommission.amount) - newCommissionAmount;
+          Number(commission.amount) * (1 - refundRatio);
+        const commissionDiff = Number(commission.amount) - newCommissionAmount;
 
         if (newCommissionAmount > 0) {
           await tx.commission.update({
-            where: { id: originalCommission.id },
+            where: { id: commission.id },
             data: { amount: newCommissionAmount },
           });
         } else {
-          await tx.commission.delete({ where: { id: originalCommission.id } });
+          await tx.commission.delete({ where: { id: commission.id } });
         }
 
         if (commissionDiff !== 0) {
           await tx.employee.update({
-            where: { id: sale.employee_id },
+            where: { id: commission.employee_id },
             data: { commission_balance: { decrement: commissionDiff } },
           });
 
           await tx.employeeLedger.create({
             data: {
               company_id: companyId,
-              employee_id: sale.employee_id,
+              employee_id: commission.employee_id,
               type: LedgerType.ADJUSTMENT,
               amount: -commissionDiff,
               reference_id: returnRecord.id,
@@ -304,8 +303,6 @@ export class ReturnService {
       limit,
       search,
       imei,
-      customerId,
-      employeeId,
       startDate,
       endDate,
       minAmount,
@@ -315,8 +312,12 @@ export class ReturnService {
 
     const where: any = { company_id: companyId };
 
-    if (customerId) where.customer_id = customerId;
-    if (employeeId) where.employee_id = employeeId;
+    // Support both camelCase and snake_case from various DTOs
+    const customer_id = pagination.customer_id || pagination.customerId;
+    const employee_id = pagination.employee_id || pagination.employeeId;
+
+    if (customer_id) where.customer_id = customer_id;
+    if (employee_id) where.employee_id = employee_id;
 
     if (startDate || endDate) {
       where.created_at = {};
@@ -553,7 +554,50 @@ export class ReturnService {
         });
       }
 
-      // 5. İade Durumunu Güncelle
+      // 5. Komisyon Düzeltmelerini Geri Al
+      const ledgerAdjustments = await tx.employeeLedger.findMany({
+        where: {
+          company_id: companyId,
+          reference_id: returnRecord.id,
+          type: LedgerType.ADJUSTMENT,
+          description: { contains: `İade #${returnRecord.id}` },
+        },
+      });
+
+      for (const adj of ledgerAdjustments) {
+        // Komisyon düzeltmeleri eksi bakiye olarak kaydedilmişti (-commissionDiff)
+        // Geri alırken bu miktarı pozitif olarak ekliyoruz.
+        const amountToRestore = -Number(adj.amount);
+
+        if (amountToRestore !== 0) {
+          await tx.employee.update({
+            where: { id: adj.employee_id },
+            data: {
+              commission_balance: { increment: amountToRestore },
+              balance: { increment: amountToRestore },
+            },
+          });
+
+          // Ledger kaydını tersle
+          await tx.employeeLedger.create({
+            data: {
+              company_id: companyId,
+              employee_id: adj.employee_id,
+              type: LedgerType.ADJUSTMENT,
+              amount: amountToRestore,
+              reference_id: returnRecord.id,
+              description: `İade İptali #${returnRecord.id} Komisyon Restorasyonu`,
+            },
+          });
+        }
+      }
+
+      // Not: Commission kayıtlarını tek tek eski haline döndürmek için
+      // orijinal miktarları saklamadığımızdan, iade iptalinde komisyon kayıtları
+      // iadeden önceki haline "amount" olarak tam dönmeyebilir (görsel olarak).
+      // Ancak personelin bakiyesi (ledger üzerinden) tam olarak düzelir.
+
+      // 6. İade Durumunu Güncelle
       const updatedReturn = await tx.return.update({
         where: { id },
         data: { status: TransactionStatus.CANCELLED },

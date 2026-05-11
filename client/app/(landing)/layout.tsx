@@ -43,15 +43,20 @@ export default function LandingLayout({
             </div>
             <div className="flex items-center gap-2">
               <Clock className="h-3 w-3 text-indigo-500" />
-              Pzt - Cmt: 09:00 - 20:00
+              Her Gün: 09:00 - 22:00
             </div>
           </div>
           <div className="flex items-center gap-4">
-            <a href="tel:+902160000000" className="transition-colors hover:text-indigo-600">0216 000 00 00</a>
+            <div className="flex items-center gap-3">
+              <a href="tel:+905374431233" className="transition-colors hover:text-indigo-600">0537 443 12 33</a>
+              <span className="text-slate-200">/</span>
+              <a href="tel:+905374437337" className="transition-colors hover:text-indigo-600">0537 443 73 37</a>
+            </div>
             <div className="h-3 w-px bg-slate-200" />
             <div className="flex items-center gap-3">
-              <svg className="h-3.5 w-3.5 cursor-pointer transition-colors hover:text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
-              <svg className="h-3.5 w-3.5 cursor-pointer transition-colors hover:text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+              <a href="https://www.instagram.com/aksesuardunyasikadikoy/" target="_blank" className="transition-colors hover:text-indigo-600">
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+              </a>
             </div>
           </div>
         </div>
@@ -61,7 +66,7 @@ export default function LandingLayout({
       <header
         className={cn(
           'sticky top-0 z-50 w-full transition-all duration-300',
-          scrolled ? 'border-b border-slate-200 bg-white/80 py-3 backdrop-blur-lg shadow-sm' : 'bg-transparent py-5'
+          (scrolled || isMenuOpen) ? 'border-b border-slate-200 bg-white py-3 shadow-sm' : 'bg-transparent py-5'
         )}
       >
         <div className="container mx-auto flex items-center justify-between px-4">
@@ -103,34 +108,34 @@ export default function LandingLayout({
             {isMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
-
-        {/* Mobile Nav */}
-        <div
-          className={cn(
-            'fixed inset-x-0 top-[73px] bottom-0 z-40 bg-white transition-transform duration-300 lg:hidden',
-            isMenuOpen ? 'translate-x-0' : 'translate-x-full'
-          )}
-        >
-          <nav className="flex flex-col gap-1 p-6">
-            {navLinks.map((link) => (
-              <Link
-                key={link.name}
-                href={link.href}
-                className="rounded-xl px-4 py-4 text-lg font-bold text-slate-900 transition-colors hover:bg-slate-50 hover:text-indigo-600"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                {link.name}
-              </Link>
-            ))}
-            <div className="my-4 h-px bg-slate-100" />
-            <Link href="/login" onClick={() => setIsMenuOpen(false)}>
-              <Button className="w-full rounded-xl py-6 text-sm font-bold uppercase tracking-widest">
-                Personel Girişi
-              </Button>
-            </Link>
-          </nav>
-        </div>
       </header>
+
+      {/* Mobile Nav */}
+      <div
+        className={cn(
+          'fixed inset-0 z-40 bg-white transition-transform duration-300 lg:hidden pt-24',
+          isMenuOpen ? 'translate-x-0' : 'translate-x-full'
+        )}
+      >
+        <nav className="flex flex-col gap-1 p-6">
+          {navLinks.map((link) => (
+            <Link
+              key={link.name}
+              href={link.href}
+              className="rounded-xl px-4 py-4 text-lg font-bold text-slate-900 transition-colors hover:bg-slate-50 hover:text-indigo-600"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              {link.name}
+            </Link>
+          ))}
+          <div className="my-4 h-px bg-slate-100" />
+          <Link href="/login" onClick={() => setIsMenuOpen(false)}>
+            <Button className="w-full rounded-xl py-6 text-sm font-bold uppercase tracking-widest">
+              Personel Girişi
+            </Button>
+          </Link>
+        </nav>
+      </div>
 
       {/* ── Content ── */}
       <main className="flex-1">{children}</main>
@@ -153,12 +158,9 @@ export default function LandingLayout({
                 Kadıköy'ün kalbinde, akıllı telefon aksesuarları ve teknik servis konusunda uzman kadromuzla yanınızdayız.
               </p>
               <div className="flex gap-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-50 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer">
+                <a href="https://www.instagram.com/aksesuardunyasikadikoy/" target="_blank" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-50 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600">
                   <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
-                </div>
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-50 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
-                </div>
+                </a>
               </div>
             </div>
 
@@ -190,11 +192,14 @@ export default function LandingLayout({
               <ul className="space-y-4">
                 <li className="flex items-start gap-3">
                   <MapPin className="mt-1 h-4 w-4 shrink-0 text-indigo-600" />
-                  <span className="text-sm font-medium text-slate-500">Osmanağa Mah. Söğütlüçeşme Cad. No:123 Kadıköy / İstanbul</span>
+                  <span className="text-sm font-medium text-slate-500">Osmanağa Mah. Söğütlüçeşme Cad. Şeyda Apt. No:160/A Kadıköy-İST</span>
                 </li>
-                <li className="flex items-center gap-3">
-                  <Phone className="h-4 w-4 shrink-0 text-indigo-600" />
-                  <span className="text-sm font-medium text-slate-500">0216 000 00 00</span>
+                <li className="flex items-start gap-3">
+                  <Phone className="mt-1 h-4 w-4 shrink-0 text-indigo-600" />
+                  <div className="flex flex-col gap-1">
+                    <span className="text-sm font-medium text-slate-500">0537 443 12 33</span>
+                    <span className="text-sm font-medium text-slate-500">0537 443 73 37</span>
+                  </div>
                 </li>
               </ul>
             </div>

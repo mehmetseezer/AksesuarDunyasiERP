@@ -1,4 +1,10 @@
-import { Controller, Get, Param, Query, NotFoundException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  NotFoundException,
+} from '@nestjs/common';
 import { SingleDeviceService } from './single-device.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DeviceStatus } from '@prisma/client';
@@ -107,6 +113,7 @@ export class ShowcaseController {
         id: parseInt(id),
         company_id: company.id,
         is_showcase: true,
+        status: DeviceStatus.IN_STOCK,
       },
     });
 

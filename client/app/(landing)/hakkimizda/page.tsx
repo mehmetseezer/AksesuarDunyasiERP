@@ -14,7 +14,7 @@ export default function AboutPage() {
             Hikayemiz ve <br /> <span className="text-indigo-600">Değerlerimiz</span>
           </h1>
           <p className="mx-auto max-w-2xl text-lg font-medium text-slate-500">
-            15 yılı aşkın süredir Kadıköy'de teknoloji tutkunlarına ve cihaz sahiplerine en kaliteli hizmeti sunmak için çalışıyoruz.
+            2024 yılından beri Kadıköy'de teknoloji tutkunlarına ve cihaz sahiplerine en kaliteli hizmeti sunmak için çalışıyoruz.
           </p>
         </div>
       </section>
@@ -32,7 +32,7 @@ export default function AboutPage() {
               </h2>
               <div className="space-y-4 text-slate-600 leading-relaxed">
                 <p>
-                  Aksesuar Dünyası Kadıköy, 2010 yılında küçük bir dükkanda teknolojiye olan tutkumuzla kuruldu. İlk günden itibaren amacımız, sadece telefon tamiri yapmak değil, müşterilerimizin dijital hayatlarını kesintisiz sürdürmelerini sağlamaktı.
+                  Aksesuar Dünyası Kadıköy, 2024 yılında teknolojiye olan tutkumuzla kuruldu. Amacımız, sadece telefon tamiri yapmak değil, müşterilerimizin dijital hayatlarını kesintisiz sürdürmelerini sağlamaktı.
                 </p>
                 <p>
                   Yıllar içinde gelişen teknolojiyle birlikte biz de geliştik. En yeni tamir ekipmanları, genişleyen aksesuar koleksiyonumuz ve büyüyen uzman ekibimizle bugün Kadıköy'ün en çok tercih edilen teknik servis noktalarından biri haline geldik.
@@ -40,13 +40,18 @@ export default function AboutPage() {
               </div>
             </div>
             
-            <div className="grid gap-6 grid-cols-2">
-              <div className="aspect-[3/4] rounded-[2.5rem] bg-slate-100 overflow-hidden relative">
-                 {/* Image Placeholder */}
-                 <div className="absolute inset-0 flex items-center justify-center text-slate-300 font-bold uppercase tracking-widest text-[10px]">Mağazamız</div>
+            <div className="relative">
+              <div className="aspect-[16/10] rounded-[3rem] bg-slate-100 overflow-hidden shadow-2xl ring-1 ring-slate-200">
+                <Image 
+                  src="/magaza.jpg" 
+                  alt="Aksesuar Dünyası Kadıköy Mağaza" 
+                  fill 
+                  className="object-cover transition-transform hover:scale-105 duration-700"
+                />
               </div>
-              <div className="aspect-[3/4] rounded-[2.5rem] bg-indigo-600 overflow-hidden relative mt-12">
-                 <div className="absolute inset-0 flex items-center justify-center text-white/20 font-bold uppercase tracking-widest text-[10px]">Ekibimiz</div>
+              <div className="absolute -bottom-6 -left-6 rounded-3xl bg-indigo-600 p-8 text-white shadow-xl hidden sm:block">
+                <div className="text-3xl font-black">2024'ten</div>
+                <div className="text-sm font-bold uppercase tracking-widest opacity-80 text-indigo-100">Beri Kadıköy'de</div>
               </div>
             </div>
           </div>

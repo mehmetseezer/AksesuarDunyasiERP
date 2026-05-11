@@ -50,6 +50,7 @@ interface Expense {
   id: number;
   title: string;
   amount: number | string;
+  amount_usd?: number | string | null;
   category: string;
   description: string | null;
   created_at: string;
@@ -123,7 +124,15 @@ export default function ExpensesPage() {
     {
       key: 'amount',
       header: 'Tutar',
-      render: (row) => <span className="font-bold text-destructive">- {<Money amount={row.amount} specificRate={row.usd_rate} />}</span>,
+      render: (row) => (
+        <span className="font-bold text-destructive">
+          - {<Money 
+              amount={row.amount_usd && Number(row.amount_usd) > 0 ? row.amount_usd : row.amount} 
+              currency={row.amount_usd && Number(row.amount_usd) > 0 ? 'USD' : 'TL'}
+              specificRate={row.usd_rate} 
+            />}
+        </span>
+      ),
     },
     {
       key: 'employee',

@@ -4,7 +4,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
-import { LedgerType } from '@prisma/client';
+import { LedgerType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -46,7 +46,7 @@ export class CustomerService {
     const { page, limit } = pagination;
     const skip = (page - 1) * limit;
 
-    const where: any = {
+    const where: Prisma.CustomerWhereInput = {
       company_id: companyId,
       deleted_at: null,
     };

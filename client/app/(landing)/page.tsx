@@ -13,13 +13,22 @@ import {
   Cpu,
   RotateCcw
 } from 'lucide-react';
+import LandingCarousel from '@/components/carousel/landing-carousel';
+import Image from 'next/image';
 
 export default function LandingPage() {
   return (
     <div className="overflow-hidden font-sans bg-white">
+      {/* ── Carousel Section ── */}
+      <section className="pt-24 md:pt-32 px-6">
+        <div className="container mx-auto">
+          <LandingCarousel />
+        </div>
+      </section>
+
       {/* ── Corporate Hero Section ── */}
       <section className="relative bg-slate-50 pt-32 pb-24 lg:pt-48 lg:pb-40 border-b border-slate-100">
-        <div className="absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:32px_32px] [mask-image:radial-gradient(ellipse_50%_50%_at_50%_50%,#000_70%,transparent_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] bg-[length:24px_24px] md:bg-[length:32px_32px] [mask-image:radial-gradient(circle_at_center,black_40%,transparent_100%)] md:[mask-image:radial-gradient(ellipse_50%_50%_at_50%_50%,black_70%,transparent_100%)]" />
         
         <div className="container relative mx-auto px-6">
           <div className="max-w-4xl mx-auto text-center space-y-10">
@@ -28,14 +37,14 @@ export default function LandingPage() {
                <span className="text-[10px] font-black text-slate-600 uppercase tracking-[0.3em]">Kurumsal Teknoloji Ortağınız</span>
             </div>
             
-            <h1 className="text-6xl md:text-8xl font-black tracking-tight text-slate-900 leading-[0.85] font-heading">
+            <h1 className="text-5xl sm:text-6xl md:text-8xl font-black tracking-tight text-slate-900 leading-[0.85] font-heading">
               GÜVENLİ. <br />
               ŞEFFAF. <br />
               <span className="text-indigo-600">PROFESYONEL.</span>
             </h1>
             
-            <p className="text-xl md:text-2xl font-medium text-slate-500 max-w-2xl mx-auto leading-relaxed">
-              Kadıköy'ün kalbinde, 15 yıllık tecrübemizle teknoloji ihtiyaçlarınıza kurumsal standartlarda çözümler üretiyoruz.
+            <p className="text-lg sm:text-xl md:text-2xl font-medium text-slate-500 max-w-2xl mx-auto leading-relaxed">
+              Kadıköy'ün kalbinde, uzman kadromuzla teknoloji ihtiyaçlarınıza kurumsal standartlarda çözümler üretiyoruz.
             </p>
             
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6">
@@ -53,8 +62,8 @@ export default function LandingPage() {
 
             <div className="flex items-center justify-center gap-12 pt-12 border-t border-slate-200/50">
                <div className="text-center">
-                  <div className="text-3xl font-black text-slate-900 font-heading">15+</div>
-                  <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Yıllık Tecrübe</div>
+                  <div className="text-3xl font-black text-slate-900 font-heading">2024</div>
+                  <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Kuruluş Yılı</div>
                </div>
                <div className="text-center">
                   <div className="text-3xl font-black text-slate-900 font-heading">25K+</div>
@@ -133,8 +142,13 @@ export default function LandingPage() {
             
             <div className="relative aspect-square rounded-[40px] bg-slate-800 border border-slate-700 p-2 overflow-hidden shadow-2xl rotate-3">
                <div className="w-full h-full rounded-[36px] bg-slate-900 flex items-center justify-center group overflow-hidden">
-                  <Smartphone className="h-40 w-40 text-slate-800 transition-transform duration-700 group-hover:scale-110 group-hover:rotate-12" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-indigo-600/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <Image 
+                    src="/phones.png" 
+                    alt="Phones Showcase" 
+                    fill 
+                    className="object-cover transition-transform duration-700 group-hover:scale-110"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/40 to-transparent" />
                </div>
             </div>
           </div>
@@ -159,7 +173,7 @@ export default function LandingPage() {
                     RANDEVU ALIN
                   </Button>
                 </Link>
-                <Link href="https://wa.me/902160000000" target="_blank" className="w-full sm:w-auto">
+                <Link href="https://wa.me/905374431233" target="_blank" className="w-full sm:w-auto">
                   <Button variant="outline" className="h-16 w-full px-12 rounded-2xl border-slate-200 bg-white text-slate-900 font-black text-xs uppercase tracking-widest hover:bg-slate-50">
                     WHATSAPP HATTI
                   </Button>

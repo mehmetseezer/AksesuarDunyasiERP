@@ -7,7 +7,11 @@ import { SingleDeviceService } from './single-device/single-device.service';
 import { ShowcaseController } from './single-device/showcase.controller';
 
 @Module({
-  controllers: [BulkProductController, SingleDeviceController, ShowcaseController],
+  controllers: [
+    BulkProductController,
+    SingleDeviceController,
+    ShowcaseController,
+  ],
   providers: [BulkProductService, SingleDeviceService],
 })
 export class ProductModule {}
