@@ -82,7 +82,7 @@ services:
     volumes:
       - certbot-etc:/etc/letsencrypt
       - certbot-var:/var/lib/letsencrypt
-    command: certonly --webroot --webroot-path=/var/lib/letsencrypt --email info@aksesuardunyasitr.com --agree-tos --no-eff-email --force-renewal -d aksesuardunyasitr.com -d www.aksesuardunyasitr.com -d api.aksesuardunyasitr.com
+    command: certonly --webroot --webroot-path=/var/lib/letsencrypt --email info@aksesuardunyasitr.com --agree-tos --no-eff-email -d aksesuardunyasitr.com -d www.aksesuardunyasitr.com -d api.aksesuardunyasitr.com
     networks:
       - nexus-network
 
