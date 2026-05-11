@@ -18,6 +18,9 @@ async function main() {
   await prisma.returnItem.deleteMany();
   await prisma.return.deleteMany();
   await prisma.trade.deleteMany();
+  await prisma.customerLedger.deleteMany();
+  await prisma.employeeLedger.deleteMany();
+  await prisma.carouselSlide.deleteMany();
   await prisma.commission.deleteMany();
   await prisma.saleItem.deleteMany();
   await prisma.purchaseItem.deleteMany();
