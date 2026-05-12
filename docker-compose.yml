@@ -71,33 +71,6 @@ services:
       - "traefik.http.routers.nexus-client.tls.certresolver=myresolver"
       - "traefik.http.services.nexus-client.loadbalancer.server.port=3000"
 
-  traefik:
-    image: traefik:v2.10
-    container_name: nexus-traefik
-    restart: unless-stopped
-    environment:
-      - DOCKER_API_VERSION=1.40
-    command:
-      - "--api.insecure=false"
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--entrypoints.web.address=:80"
-      - "--entrypoints.websecure.address=:443"
-      - "--entrypoints.web.http.redirections.entryPoint.to=websecure"
-      - "--entrypoints.web.http.redirections.entryPoint.scheme=https"
-      - "--certificatesresolvers.myresolver.acme.httpchallenge=true"
-      - "--certificatesresolvers.myresolver.acme.httpchallenge.entrypoint=web"
-      - "--certificatesresolvers.myresolver.acme.email=info@sezkon.com"
-      - "--certificatesresolvers.myresolver.acme.storage=/traefik/acme.json"
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - "/var/run/docker.sock:/var/run/docker.sock:ro"
-      - "./traefik/acme.json:/letsecnrypt/acme.json"
-    networks:
-      - nexus-network
-
 networks:
   nexus-network:
     driver: bridge
