@@ -75,6 +75,8 @@ services:
     image: traefik:v2.10
     container_name: nexus-traefik
     restart: unless-stopped
+    environment:
+      - DOCKER_API_VERSION=1.40
     command:
       - "--api.insecure=false"
       - "--providers.docker=true"
