@@ -1,0 +1,11 @@
+aksesuardunyasitr.com {
+    reverse_proxy nexus-client:3000
+}
+
+http://www.aksesuardunyasitr.com {
+    redir https://aksesuardunyasitr.com{uri} permanent
+}
+
+api.aksesuardunyasitr.com {
+    reverse_proxy nexus-server:5000
+}
