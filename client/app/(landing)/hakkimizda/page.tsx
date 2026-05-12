@@ -14,7 +14,7 @@ export default function AboutPage() {
             Hikayemiz ve <br /> <span className="text-indigo-600">Değerlerimiz</span>
           </h1>
           <p className="mx-auto max-w-2xl text-lg font-medium text-slate-500">
-            2024 yılından beri Kadıköy'de teknoloji tutkunlarına ve cihaz sahiplerine en kaliteli hizmeti sunmak için çalışıyoruz.
+            2021 yılından beri Kadıköy'de teknoloji tutkunlarına ve cihaz sahiplerine en kaliteli hizmeti sunmak için çalışıyoruz.
           </p>
         </div>
       </section>
@@ -32,7 +32,7 @@ export default function AboutPage() {
               </h2>
               <div className="space-y-4 text-slate-600 leading-relaxed">
                 <p>
-                  Aksesuar Dünyası Kadıköy, 2024 yılında teknolojiye olan tutkumuzla kuruldu. Amacımız, sadece telefon tamiri yapmak değil, müşterilerimizin dijital hayatlarını kesintisiz sürdürmelerini sağlamaktı.
+                  Aksesuar Dünyası Kadıköy, 2021 yılında teknolojiye olan tutkumuzla kuruldu. Amacımız, sadece telefon tamiri yapmak değil, müşterilerimizin dijital hayatlarını kesintisiz sürdürmelerini sağlamaktı.
                 </p>
                 <p>
                   Yıllar içinde gelişen teknolojiyle birlikte biz de geliştik. En yeni tamir ekipmanları, genişleyen aksesuar koleksiyonumuz ve büyüyen uzman ekibimizle bugün Kadıköy'ün en çok tercih edilen teknik servis noktalarından biri haline geldik.
@@ -50,7 +50,7 @@ export default function AboutPage() {
                 />
               </div>
               <div className="absolute -bottom-6 -left-6 rounded-3xl bg-indigo-600 p-8 text-white shadow-xl hidden sm:block">
-                <div className="text-3xl font-black">2024'ten</div>
+                <div className="text-3xl font-black">2021'den</div>
                 <div className="text-sm font-bold uppercase tracking-widest opacity-80 text-indigo-100">Beri Kadıköy'de</div>
               </div>
             </div>

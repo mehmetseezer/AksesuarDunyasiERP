@@ -32,8 +32,8 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       CORS_ORIGINS: ${CORS_ORIGINS}
-    ports:
-      - "${SERVER_PORT}:5000"
+    # ports: # Traefik will handle external traffic
+    #   - "${SERVER_PORT}:5000"
     volumes:
       - ./server/uploads:/app/uploads
     depends_on:
@@ -41,6 +41,12 @@ services:
         condition: service_healthy
     networks:
       - nexus-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.nexus-server.rule=Host(`api.aksesuardunyasitr.com`)"
+      - "traefik.http.routers.nexus-server.entrypoints=websecure"
+      - "traefik.http.routers.nexus-server.tls.certresolver=myresolver"
+      - "traefik.http.services.nexus-server.loadbalancer.server.port=5000"
 
   client:
     build:
@@ -50,39 +56,43 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     container_name: nexus-client
     restart: unless-stopped
-    ports:
-      - "${CLIENT_PORT}:3000"
+    # ports: # Traefik will handle external traffic
+    #   - "${CLIENT_PORT}:3000"
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     networks:
       - nexus-network
     depends_on:
       - server
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.nexus-client.rule=Host(`aksesuardunyasitr.com`) || Host(`www.aksesuardunyasitr.com`)"
+      - "traefik.http.routers.nexus-client.entrypoints=websecure"
+      - "traefik.http.routers.nexus-client.tls.certresolver=myresolver"
+      - "traefik.http.services.nexus-client.loadbalancer.server.port=3000"
 
-  nginx:
-    image: nginx:alpine
-    container_name: nexus-nginx
+  traefik:
+    image: traefik:v2.10
+    container_name: nexus-traefik
     restart: unless-stopped
+    command:
+      - "--api.insecure=false"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.web.http.redirections.entryPoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entryPoint.scheme=https"
+      - "--certificatesresolvers.myresolver.acme.httpchallenge=true"
+      - "--certificatesresolvers.myresolver.acme.httpchallenge.entrypoint=web"
+      - "--certificatesresolvers.myresolver.acme.email=info@aksesuardunyasitr.com"
+      - "--certificatesresolvers.myresolver.acme.storage=/letsecnrypt/acme.json"
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - certbot-etc:/etc/letsencrypt
-      - certbot-var:/var/lib/letsencrypt
-    networks:
-      - nexus-network
-    depends_on:
-      - client
-      - server
-
-  certbot:
-    image: certbot/certbot
-    container_name: nexus-certbot
-    volumes:
-      - certbot-etc:/etc/letsencrypt
-      - certbot-var:/var/lib/letsencrypt
-    command: certonly --webroot --webroot-path=/var/lib/letsencrypt --email info@aksesuardunyasitr.com --agree-tos --no-eff-email -d aksesuardunyasitr.com -d www.aksesuardunyasitr.com -d api.aksesuardunyasitr.com
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - "./traefik/acme.json:/letsecnrypt/acme.json"
     networks:
       - nexus-network
 
@@ -92,5 +102,3 @@ networks:
 
 volumes:
   db_data:
-  certbot-etc:
-  certbot-var:

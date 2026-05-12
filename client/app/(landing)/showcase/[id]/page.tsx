@@ -213,20 +213,13 @@ export default function PublicShowcaseDetailPage() {
 
             <div className="flex flex-col gap-4 mt-auto">
                 <Button 
-                  onClick={() => setIsPaymentModalOpen(true)}
+                  onClick={() => window.open(`https://wa.me/905374431233?text=${encodeURIComponent(`${device.name} ürünü hakkında bilgi almak ve sipariş vermek istiyorum.`)}`, '_blank')}
                   className="w-full h-16 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-lg gap-3 shadow-xl shadow-indigo-200 transition-all active:scale-95"
                 >
-                    <CreditCard className="h-6 w-6" /> HEMEN SATIN AL
+                    <MessageCircle className="h-6 w-6" /> WHATSAPP İLE SİPARİŞ VER
                 </Button>
                 
                 <div className="flex flex-col sm:flex-row gap-4">
-                    <Button 
-                      variant="outline" 
-                      className="flex-1 h-16 rounded-2xl border-slate-200 text-slate-900 font-bold text-lg gap-3 hover:bg-slate-50 transition-all active:scale-95"
-                      onClick={() => window.open(`https://wa.me/905374431233?text=${encodeURIComponent(`${device.name} ürünü hakkında bilgi almak istiyorum.`)}`, '_blank')}
-                    >
-                        <MessageCircle className="h-6 w-6 text-green-500" /> WHATSAPP
-                    </Button>
                     <Button 
                       variant="outline" 
                       className="flex-1 h-16 rounded-2xl border-slate-200 text-slate-900 font-bold text-lg gap-3 hover:bg-slate-50 transition-all active:scale-95"
@@ -235,73 +228,10 @@ export default function PublicShowcaseDetailPage() {
                         <Phone className="h-6 w-6 text-indigo-500" /> TELEFON İLE ARA
                     </Button>
                 </div>
-            </div>
-
-            <div className="mt-8 grid grid-cols-2 gap-4">
-                <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    <ShieldCheck className="h-4 w-4 text-emerald-500" /> 12 AY NEXUS GARANTİSİ
-                </div>
-                <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    <Truck className="h-4 w-4 text-blue-500" /> AYNI GÜN ÜCRETSİZ KARGO
                 </div>
             </div>
-          </div>
         </div>
-      </div>
-
-      {/* İş Bankası Payment Modal */}
-      <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
-        <DialogContent className="max-w-md rounded-[32px] p-0 overflow-hidden border-none">
-          <div className="bg-gradient-to-br from-indigo-600 to-blue-700 p-8 text-white">
-            <div className="flex justify-between items-start mb-8">
-              <div className="h-10 w-24 bg-white/20 backdrop-blur-md rounded-lg flex items-center justify-center font-bold text-xs">İŞ BANKASI</div>
-              <Lock className="h-5 w-5 text-white/50" />
-            </div>
-            <div className="mb-2 text-white/70 text-xs font-bold uppercase tracking-widest">ÖDENECEK TUTAR</div>
-            <div className="text-4xl font-black tracking-tighter">
-              <Money amount={device.selling_price || 0} hideUsd />
-            </div>
-          </div>
-
-          <div className="p-8 bg-white">
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">KART ÜZERİNDEKİ İSİM</label>
-                <Input placeholder="AD SOYAD" className="h-12 rounded-xl border-slate-100 bg-slate-50 focus:bg-white transition-all" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">KART NUMARASI</label>
-                <Input placeholder="0000 0000 0000 0000" className="h-12 rounded-xl border-slate-100 bg-slate-50 focus:bg-white transition-all font-mono" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">S.K.T</label>
-                  <Input placeholder="AA/YY" className="h-12 rounded-xl border-slate-100 bg-slate-50 focus:bg-white transition-all font-mono" />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">CVV</label>
-                  <Input placeholder="000" className="h-12 rounded-xl border-slate-100 bg-slate-50 focus:bg-white transition-all font-mono" />
-                </div>
-              </div>
-
-              <div className="pt-4">
-                <Button 
-                  className="w-full h-14 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-2"
-                  onClick={() => {
-                    toast.success('Ödeme işlemi başlatılıyor (İş Bankası Sanal POS)');
-                    setTimeout(() => setIsPaymentModalOpen(false), 2000);
-                  }}
-                >
-                  GÜVENLİ ÖDEME YAP <ChevronRight className="h-4 w-4" />
-                </Button>
-                <p className="text-center text-[10px] text-slate-400 mt-4 font-medium uppercase tracking-wider">
-                  256-BIT SSL İLE GÜVENLİ ÖDEME ALTYAPISI
-                </p>
-              </div>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
+</div>
   );
 }

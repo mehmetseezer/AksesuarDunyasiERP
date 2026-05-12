@@ -62,7 +62,7 @@ export default function LandingPage() {
 
             <div className="flex items-center justify-center gap-12 pt-12 border-t border-slate-200/50">
                <div className="text-center">
-                  <div className="text-3xl font-black text-slate-900 font-heading">2024</div>
+                  <div className="text-3xl font-black text-slate-900 font-heading">2021</div>
                   <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Kuruluş Yılı</div>
                </div>
                <div className="text-center">
