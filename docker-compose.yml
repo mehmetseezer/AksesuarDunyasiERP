@@ -39,6 +39,7 @@ services:
         condition: service_healthy
     networks:
       - nexus-network
+      - caddy-net
 
   client:
     build:
@@ -52,39 +53,15 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     networks:
       - nexus-network
+      - caddy-net
     depends_on:
       - server
-
-  nginx:
-    image: nginx:alpine
-    container_name: nexus-nginx
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
-      - ./certbot/conf:/etc/letsencrypt
-      - ./certbot/www:/var/www/certbot
-    networks:
-      - nexus-network
-    depends_on:
-      - client
-      - server
-
-  certbot:
-    image: certbot/certbot
-    container_name: nexus-certbot
-    volumes:
-      - ./certbot/conf:/etc/letsencrypt
-      - ./certbot/www:/var/www/certbot
-    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done'"
-    networks:
-      - nexus-network
 
 networks:
   nexus-network:
     driver: bridge
+  caddy-net:
+    external: true
 
 volumes:
   db_data:
