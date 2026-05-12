@@ -72,7 +72,7 @@ services:
       - "traefik.http.services.nexus-client.loadbalancer.server.port=3000"
 
   traefik:
-    image: traefik:v2.10
+    image: traefik:v2.5
     container_name: nexus-traefik
     restart: unless-stopped
     environment:
