@@ -72,11 +72,9 @@ services:
       - "traefik.http.services.nexus-client.loadbalancer.server.port=3000"
 
   traefik:
-    image: traefik:v2.5
+    image: traefik:v2.10
     container_name: nexus-traefik
     restart: unless-stopped
-    environment:
-      - DOCKER_API_VERSION=1.24
     command:
       - "--api.insecure=false"
       - "--providers.docker=true"
