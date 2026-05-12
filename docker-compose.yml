@@ -32,8 +32,6 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       CORS_ORIGINS: ${CORS_ORIGINS}
-    # ports: # Traefik will handle external traffic
-    #   - "${SERVER_PORT}:5000"
     volumes:
       - ./server/uploads:/app/uploads
     depends_on:
@@ -41,11 +39,13 @@ services:
         condition: service_healthy
     networks:
       - nexus-network
+      - traefik-public
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=traefik-public"
       - "traefik.http.routers.nexus-server.rule=Host(`api.aksesuardunyasitr.com`)"
       - "traefik.http.routers.nexus-server.entrypoints=websecure"
-      - "traefik.http.routers.nexus-server.tls.certresolver=myresolver"
+      - "traefik.http.routers.nexus-server.tls.certresolver=letsencrypt"
       - "traefik.http.services.nexus-server.loadbalancer.server.port=5000"
 
   client:
@@ -56,24 +56,26 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     container_name: nexus-client
     restart: unless-stopped
-    # ports: # Traefik will handle external traffic
-    #   - "${CLIENT_PORT}:3000"
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     networks:
       - nexus-network
+      - traefik-public
     depends_on:
       - server
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=traefik-public"
       - "traefik.http.routers.nexus-client.rule=Host(`aksesuardunyasitr.com`) || Host(`www.aksesuardunyasitr.com`)"
       - "traefik.http.routers.nexus-client.entrypoints=websecure"
-      - "traefik.http.routers.nexus-client.tls.certresolver=myresolver"
+      - "traefik.http.routers.nexus-client.tls.certresolver=letsencrypt"
       - "traefik.http.services.nexus-client.loadbalancer.server.port=3000"
 
 networks:
   nexus-network:
     driver: bridge
+  traefik-public:
+    external: true
 
 volumes:
   db_data:
