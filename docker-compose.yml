@@ -39,14 +39,7 @@ services:
         condition: service_healthy
     networks:
       - nexus-network
-      - traefik-proxy
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=traefik-proxy"
-      - "traefik.http.routers.nexus-server.rule=Host(`api.aksesuardunyasitr.com`)"
-      - "traefik.http.routers.nexus-server.entrypoints=websecure"
-      - "traefik.http.routers.nexus-server.tls.certresolver=letsencrypt"
-      - "traefik.http.services.nexus-server.loadbalancer.server.port=5000"
+      - caddy-net
 
   client:
     build:
@@ -60,21 +53,14 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     networks:
       - nexus-network
-      - traefik-proxy
+      - caddy-net
     depends_on:
       - server
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=traefik-proxy"
-      - "traefik.http.routers.nexus-client.rule=Host(`aksesuardunyasitr.com`) || Host(`www.aksesuardunyasitr.com`)"
-      - "traefik.http.routers.nexus-client.entrypoints=websecure"
-      - "traefik.http.routers.nexus-client.tls.certresolver=letsencrypt"
-      - "traefik.http.services.nexus-client.loadbalancer.server.port=3000"
 
 networks:
   nexus-network:
     driver: bridge
-  traefik-proxy:
+  caddy-net:
     external: true
 
 volumes:
