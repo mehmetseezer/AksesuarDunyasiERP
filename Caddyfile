@@ -1,9 +1,14 @@
-aksesuardunyasitr.com {
-    reverse_proxy nexus-client:3000
-}
+aksesuardunyasitr.com, www.aksesuardunyasitr.com {
+    # Redir non-www to www securely
+    @non-www host aksesuardunyasitr.com
+    handle @non-www {
+        redir https://www.aksesuardunyasitr.com{uri} permanent
+    }
 
-http://www.aksesuardunyasitr.com {
-    redir https://aksesuardunyasitr.com{uri} permanent
+    # Proxy to client
+    handle {
+        reverse_proxy nexus-client:3000
+    }
 }
 
 api.aksesuardunyasitr.com {
