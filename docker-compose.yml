@@ -39,7 +39,6 @@ services:
         condition: service_healthy
     networks:
       - nexus-network
-      - caddy-net
 
   client:
     build:
@@ -53,15 +52,31 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     networks:
       - nexus-network
-      - caddy-net
     depends_on:
+      - server
+
+  caddy:
+    image: caddy:latest
+    container_name: nexus-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - nexus-network
+    depends_on:
+      - client
       - server
 
 networks:
   nexus-network:
     driver: bridge
-  caddy-net:
-    external: true
 
 volumes:
   db_data:
+  caddy_data:
+  caddy_config:
