@@ -520,7 +520,11 @@ export class SingleDeviceService {
 
     return this.prisma.singleDevice.update({
       where: { id },
-      data: { deleted_at: new Date(), status: DeviceStatus.SOLD }, // SOLD veya başka bir pasif durum
+      data: { 
+        deleted_at: new Date(), 
+        status: DeviceStatus.SOLD,
+        imei: product.imei ? `${product.imei}_deleted_${Date.now()}` : null
+      },
     });
   }
 

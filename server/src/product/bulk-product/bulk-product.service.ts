@@ -286,7 +286,10 @@ export class BulkProductService {
 
     return this.prisma.bulkProduct.update({
       where: { id },
-      data: { deleted_at: new Date() },
+      data: { 
+        deleted_at: new Date(),
+        barcode: `${product.barcode}_deleted_${Date.now()}`
+      },
     });
   }
 }

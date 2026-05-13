@@ -250,7 +250,10 @@ export class CustomerService {
 
     return this.prisma.customer.update({
       where: { id },
-      data: { deleted_at: new Date() },
+      data: { 
+        deleted_at: new Date(),
+        phone: `${customer.phone}_deleted_${Date.now()}`
+      },
     });
   }
 

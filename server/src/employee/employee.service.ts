@@ -351,7 +351,10 @@ export class EmployeeService {
 
     const deleted = await this.prisma.employee.update({
       where: { id },
-      data: { deleted_at: new Date() },
+      data: { 
+        deleted_at: new Date(),
+        email: `${employee.email}_deleted_${Date.now()}`
+      },
     });
 
     // ? Audit log ekle
