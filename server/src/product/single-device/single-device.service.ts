@@ -7,7 +7,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateSingleDeviceDto } from './dto/create-single-device.dto';
 import { UpdateSingleDeviceDto } from './dto/update-single-device.dto';
-import { MovementType, DeviceStatus, Prisma } from '@prisma/client';
+import { MovementType, DeviceStatus, Prisma, TransactionStatus } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { PaginatedResult } from '../../common/interfaces/pagination.interface';
 
@@ -334,7 +334,13 @@ export class SingleDeviceService {
     const [purchaseItems, saleItems, returnItems, supplierReturnItems] =
       await Promise.all([
         this.prisma.purchaseItem.findMany({
-          where: { single_device_id: id, purchase: { company_id: companyId } },
+          where: {
+            single_device_id: id,
+            purchase: {
+              company_id: companyId,
+              status: { not: TransactionStatus.CANCELLED },
+            },
+          },
           include: {
             purchase: {
               include: { supplier: true, customer: true, employee: true },
@@ -342,17 +348,32 @@ export class SingleDeviceService {
           },
         }),
         this.prisma.saleItem.findMany({
-          where: { single_device_id: id, sale: { company_id: companyId } },
+          where: {
+            single_device_id: id,
+            sale: {
+              company_id: companyId,
+              status: { not: TransactionStatus.CANCELLED },
+            },
+          },
           include: { sale: { include: { customer: true, employee: true } } },
         }),
         this.prisma.returnItem.findMany({
-          where: { single_device_id: id, return: { company_id: companyId } },
+          where: {
+            single_device_id: id,
+            return: {
+              company_id: companyId,
+              status: { not: TransactionStatus.CANCELLED },
+            },
+          },
           include: { return: { include: { customer: true, employee: true } } },
         }),
         this.prisma.supplierReturnItem.findMany({
           where: {
             single_device_id: id,
-            supplierReturn: { company_id: companyId },
+            supplierReturn: {
+              company_id: companyId,
+              status: { not: TransactionStatus.CANCELLED },
+            },
           },
           include: {
             supplierReturn: { include: { supplier: true, employee: true } },
