@@ -52,7 +52,7 @@ export class TradeService {
         where: { id: companyId },
         select: { usd_rate: true },
       });
-      const currentUsdRate = company?.usd_rate || 0;
+      const currentUsdRate = Number(company?.usd_rate || 0);
 
       // ========== A. ALIM (PURCHASE) İŞLEMİ ==========
       const purchase = await tx.purchase.create({
@@ -164,19 +164,6 @@ export class TradeService {
           });
         }
       }
-
-      // ========== A2. GİDER KAYDI (TAKAS ALIM) ==========
-      await tx.expense.create({
-        data: {
-          company_id: companyId,
-          employee_id: targetEmployeeId,
-          title: `Takas Alım Bedeli #${purchase.id}`,
-          amount: tradeInValue,
-          category: 'ALIM',
-          description: `Müşteri: ${customer.name} üzerinden yapılan takas alımı`,
-          usd_rate: currentUsdRate,
-        },
-      });
 
       // ========== B. SATIŞ (SALE) İŞLEMİ ==========
       const bulkProductIds = dto.sale_items
@@ -424,6 +411,19 @@ export class TradeService {
             description: `Takas Satış #${sale.id}`,
           },
         });
+
+        // Gelir Kaydı Ekle (Takas Satış Geliri)
+        await tx.income.create({
+          data: {
+            company_id: companyId,
+            employee_id: targetEmployeeId,
+            title: `Takas Satış Geliri #${sale.id}`,
+            amount: paidAmount,
+            usd_rate: currentUsdRate,
+            category: 'SATIŞ',
+            description: `Müşteri: ${customer.name} - Takas farkı peşinatı`,
+          },
+        });
       }
 
       if (remainingAmount < 0) {
@@ -444,6 +444,19 @@ export class TradeService {
                 amount: cashRefund,
                 reference_id: trade.id,
                 description: `Takas Para Üstü #${trade.id}`,
+              },
+            });
+
+            // Gider Kaydı Ekle (Takas Para Üstü Gideri)
+            await tx.expense.create({
+              data: {
+                company_id: companyId,
+                employee_id: targetEmployeeId,
+                title: `Takas Para Üstü Gideri #${trade.id}`,
+                amount: cashRefund,
+                category: 'ALIM',
+                description: `Müşteri: ${customer.name} - Takas para üstü ödemesi`,
+                usd_rate: currentUsdRate,
               },
             });
           }
@@ -762,7 +775,10 @@ export class TradeService {
         await tx.expense.deleteMany({
           where: {
             company_id: companyId,
-            title: { contains: `Takas Alım Bedeli #${trade.purchase_id}` },
+            OR: [
+              { title: { contains: `Takas Alım Bedeli #${trade.purchase_id}` } },
+              { title: { contains: `Takas Para Üstü Gideri #${trade.id}` } },
+            ],
           },
         });
         await tx.income.deleteMany({
