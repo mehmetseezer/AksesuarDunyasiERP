@@ -47,6 +47,7 @@ import { Supplier, Purchase, PurchaseItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useRole } from '@/hooks/useRole';
 import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
@@ -135,15 +136,35 @@ export default function SupplierDetailPage() {
       header: 'Ürünler',
       render: (row) => (
         <div className="flex flex-col gap-0.5">
-          {(row.items ?? []).slice(0, 2).map((item, i) => (
-            <span key={i} className="text-sm">
-              {item.bulkProduct
-                ? `${item.bulkProduct.brand} ${item.bulkProduct.model} ×${item.quantity}`
-                : item.singleDevice
-                ? `${item.singleDevice.name} (${item.singleDevice.imei})`
-                : '—'}
-            </span>
-          ))}
+          {(row.items ?? []).slice(0, 2).map((item, i) => {
+            const isBulk = !!item.bulkProduct;
+            const linkHref = isBulk ? `/devices/bulk/${item.bulk_product_id}` : `/devices/${item.single_device_id}`;
+            const name = item.bulkProduct
+              ? `${item.bulkProduct.brand} ${item.bulkProduct.model} ×${item.quantity}`
+              : item.singleDevice
+              ? `${item.singleDevice.name} (${item.singleDevice.imei})`
+              : '—';
+
+            if (!item.bulkProduct && !item.singleDevice) return <span key={i}>—</span>;
+
+            return (
+              <TooltipProvider key={i}>
+                <Tooltip delayDuration={100}>
+                  <TooltipTrigger asChild>
+                    <Link
+                      href={linkHref}
+                      className="text-sm font-semibold hover:text-primary transition-colors cursor-pointer block underline decoration-dotted decoration-border hover:decoration-primary"
+                    >
+                      {name}
+                    </Link>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="text-xs">
+                    {isBulk ? 'Toptan Ürün Detayına Git' : 'Tekil Cihaz Detayına Git'}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            );
+          })}
           {(row.items?.length ?? 0) > 2 && (
             <span className="text-xs text-muted-foreground">+{row.items!.length - 2} daha</span>
           )}
@@ -176,7 +197,23 @@ export default function SupplierDetailPage() {
     {
       key: 'employee',
       header: 'Personel',
-      render: (row) => <span className="text-sm text-muted-foreground">{row.employee?.name ?? '—'}</span>,
+      render: (row) => (
+        <TooltipProvider>
+          <Tooltip delayDuration={100}>
+            <TooltipTrigger asChild>
+              <Link
+                href={`/employees/${row.employee_id}`}
+                className="text-sm font-semibold hover:text-primary transition-colors cursor-pointer underline decoration-dotted decoration-border hover:decoration-primary"
+              >
+                {row.employee?.name ?? '—'}
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="text-xs">
+              Personel Detayına Git
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      ),
     },
     {
       key: 'status',
