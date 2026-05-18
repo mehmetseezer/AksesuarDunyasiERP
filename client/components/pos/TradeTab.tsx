@@ -11,6 +11,7 @@ import {
   Plus, 
   X, 
   ChevronRight,
+  ChevronLeft,
   BadgeCheck,
   Loader2,
   Trash2,
@@ -31,6 +32,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { BulkProduct, SingleDevice, Customer, Employee, DeviceCondition } from '@/lib/types';
 import { BarcodeScanner } from '@/components/barcode-scanner';
 import { ProductCatalog } from './ProductCatalog';
+import { CustomerSearchInline } from '@/components/customer-search-inline';
 
 interface TradeInItem {
   imei: string;
@@ -51,7 +53,9 @@ interface TradeSaleItem {
 }
 
 export function TradeTab() {
+  const [currentStep, setCurrentStep] = useState(1);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [customerId, setCustomerId] = useState('');
   const [description, setDescription] = useState('');
   const [search, setSearch] = useState('');
@@ -190,6 +194,8 @@ export function TradeTab() {
       });
       toast.success('Takas işlemi başarıyla tamamlandı!');
       setTradeInItems([]); setSaleItems([]); setCustomerId(''); setPaidAmount(''); setDescription('');
+      setSelectedCustomer(null);
+      setCurrentStep(1);
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? 'Hata oluştu');
     } finally {
@@ -198,226 +204,433 @@ export function TradeTab() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_400px] animate-fade-in-up">
-      <div className="flex flex-col gap-6">
-        {/* Trade In - Customer Device */}
-        <Card className="border-border/60 shadow-sm overflow-hidden">
-          <CardHeader className="pb-4 border-b border-border/60 bg-muted/5">
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              <ArrowRightLeft className="h-5 w-5 text-warning" />
-              Alınan Cihaz (Müşteriden Gelen)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6 flex flex-col gap-5">
-            <div className="grid grid-cols-1 gap-4">
-              <div className="form-field">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">IMEI / Seri No *</Label>
-                <Input placeholder="IMEI Girin" value={tradeInImei} onChange={(e) => setTradeInImei(e.target.value)} className="h-11 font-mono font-bold" />
+    <div className="flex flex-col gap-6 max-w-6xl mx-auto font-sans">
+      <div className="flex items-center justify-between p-1 bg-slate-100/80 rounded-2xl border border-slate-200/50 backdrop-blur-sm max-w-3xl mx-auto w-full mb-4">
+        {[
+          { step: 1, label: 'Alınan Cihaz', desc: 'Müşteriden Gelen', icon: ArrowRightLeft },
+          { step: 2, label: 'Verilen Ürün', desc: 'Stoktan Giden', icon: ShoppingCart },
+          { step: 3, label: 'Özet & Onay', desc: 'Son Durum ve Ödeme', icon: BadgeCheck }
+        ].map((item) => {
+          const Icon = item.icon;
+          const isActive = currentStep === item.step;
+          const isDone = currentStep > item.step;
+          return (
+            <button
+              key={item.step}
+              onClick={() => setCurrentStep(item.step)}
+              className={cn(
+                'flex-1 flex items-center justify-center gap-3 py-3 px-2 sm:px-4 rounded-xl transition-all duration-300',
+                isActive 
+                  ? 'bg-white text-primary shadow-sm border border-slate-200/50 font-bold scale-[1.02]' 
+                  : isDone
+                    ? 'text-emerald-600 hover:text-emerald-700 hover:bg-white/40 font-semibold'
+                    : 'text-slate-500 hover:text-slate-900 hover:bg-white/40 font-semibold'
+              )}
+            >
+              <div className={cn(
+                'h-8 w-8 rounded-lg flex items-center justify-center text-xs font-black transition-colors',
+                isActive
+                  ? 'bg-primary/10 text-primary'
+                  : isDone
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-slate-200/60 text-slate-600'
+              )}>
+                {isDone ? '✓' : item.step}
               </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="form-field">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cihaz Adı *</Label>
-                <Input placeholder="iPhone 12 Pro..." value={tradeInName} onChange={(e) => setTradeInName(e.target.value)} className="h-11 font-bold" />
+              <div className="hidden sm:flex flex-col text-left">
+                <span className="text-xs font-black leading-none">{item.label}</span>
+                <span className="text-[10px] opacity-60 leading-none mt-1 font-bold">{item.desc}</span>
               </div>
-              <div className="form-field">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Hafıza</Label>
-                <Select value={tradeInCapacity} onValueChange={setTradeInCapacity}>
-                  <SelectTrigger className="h-11 font-bold bg-white"><SelectValue placeholder="Seç" /></SelectTrigger>
-                  <SelectContent>
-                    {['64GB', '128GB', '256GB', '512GB', '1TB'].map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="form-field">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Batarya (%)</Label>
-                <Input type="number" placeholder="87" value={tradeInBatteryHealth} onChange={(e) => setTradeInBatteryHealth(e.target.value)} className="h-11 font-bold" />
-              </div>
-              <div className="form-field">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Garanti</Label>
-                <Input placeholder="12 Ay" value={tradeInWarranty} onChange={(e) => setTradeInWarranty(e.target.value)} className="h-11 font-bold" />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="form-field">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Kozmetik Durum</Label>
-                <Select value={tradeInCondition} onValueChange={(val) => setTradeInCondition(val as DeviceCondition)}>
-                  <SelectTrigger className="h-11 font-bold bg-white"><SelectValue placeholder="Seç" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="NEW">Sıfır</SelectItem>
-                    <SelectItem value="USED">İkinci El</SelectItem>
-                    <SelectItem value="DISPLAY">Teşhir</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="form-field">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Durum Notu</Label>
-                <Input placeholder="Örn: Çizik yok, tamirsiz..." value={tradeInConditionNote} onChange={(e) => setTradeInConditionNote(e.target.value)} className="h-11 font-bold" />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-               <div className="form-field">
-                 <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Alış Fiyatı (₺) *</Label>
-                 <Input type="number" placeholder="0.00" value={tradeInCost} onChange={(e) => setTradeInCost(e.target.value)} className="h-11 font-bold" />
-               </div>
-               <div className="form-field flex items-end">
-                 <Button onClick={addTradeIn} className="w-full h-11 font-bold gap-2" variant="secondary"><Plus className="h-4 w-4" /> LİSTEYE EKLE</Button>
-               </div>
-            </div>
-
-            {tradeInItems.length > 0 && (
-              <div className="mt-4 border rounded-2xl overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-muted/50 border-b">
-                    <tr>
-                      <th className="px-4 py-3 font-bold text-[10px] uppercase tracking-widest">Cihaz</th>
-                      <th className="px-4 py-3 font-bold text-[10px] uppercase tracking-widest">IMEI</th>
-                      <th className="px-4 py-3 font-bold text-[10px] uppercase tracking-widest">Tutar</th>
-                      <th className="px-4 py-3 w-10"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/40">
-                    {tradeInItems.map((item, i) => (
-                      <tr key={i} className="hover:bg-muted/20 transition-colors">
-                        <td className="px-4 py-3 font-bold">
-                          <div>{item.name}</div>
-                          {(item.capacity || item.device_condition || item.battery_health) ? (
-                            <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 mt-1 font-medium">
-                              {item.capacity && <Badge variant="secondary" className="px-1 py-0 text-[9px] font-bold h-4 bg-slate-100 text-slate-800 border-none">{item.capacity}</Badge>}
-                              {item.device_condition && <Badge variant="outline" className="px-1 py-0 text-[9px] font-bold h-4 border-slate-200 text-slate-700">{item.device_condition === 'NEW' ? 'Sıfır' : item.device_condition === 'USED' ? 'İkinci El' : 'Teşhir'}</Badge>}
-                              {item.battery_health && <span className="opacity-75">Pil: %{item.battery_health}</span>}
-                            </div>
-                          ) : null}
-                        </td>
-                        <td className="px-4 py-3 font-mono opacity-60">{item.imei}</td>
-                        <td className="px-4 py-3 font-bold"><Money amount={item.unit_cost} /></td>
-                        <td className="px-4 py-3"><button onClick={() => setTradeInItems(prev => prev.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Trade Out - Shop Inventory */}
-        <Card className="border-border/60 shadow-sm overflow-hidden">
-          <CardHeader className="pb-4 border-b border-border/60 bg-muted/5">
-            <CardTitle className="flex items-center gap-2 text-base font-bold">
-              <ShoppingCart className="h-5 w-5 text-primary" />
-              Verilen Ürün (Stoktan Giden)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6 flex flex-col gap-6">
-            <ProductCatalog 
-              search={search}
-              setSearch={setSearch}
-              productView={saleTab}
-              setProductView={setSaleTab}
-              isLoading={isLoadingBulk || isLoadingSingle}
-              bulkProducts={bulkProducts}
-              bulkMeta={bulkMeta}
-              bulkPage={bulkPage}
-              goBulkToPage={goBulkToPage}
-              singleDevices={singleDevices}
-              singleMeta={singleMeta}
-              singlePage={singlePage}
-              goSingleToPage={goSingleToPage}
-              onAddBulk={(p) => addSaleItem(p, 'bulk')}
-              onAddSingle={(p) => addSaleItem(p, 'single')}
-              onSearchKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  if (saleTab === 'bulk' && bulkProducts.length === 1) {
-                    addSaleItem(bulkProducts[0], 'bulk');
-                    setSearch('');
-                  } else if (saleTab === 'single' && singleDevices.length === 1) {
-                    addSaleItem(singleDevices[0], 'single');
-                    setSearch('');
-                  }
-                }
-              }}
-              onOpenScanner={() => setIsScannerOpen(true)}
-              cartItems={saleItems}
-            />
-
-            {saleItems.length > 0 && (
-              <div className="space-y-3 mt-4 border-t pt-6">
-                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Gidecek Ürünler</Label>
-                 <div className="divide-y border rounded-2xl overflow-hidden bg-white">
-                   {saleItems.map((item, i) => (
-                     <div key={i} className="flex items-center justify-between p-3">
-                       <div className="min-w-0 flex-1">
-                         <p className="text-xs font-bold truncate">{item.type === 'bulk' ? `${(item.product as BulkProduct).brand} ${(item.product as BulkProduct).model}` : (item.product as SingleDevice).name}</p>
-                         <Money amount={item.unit_price} valueClassName="text-[10px] font-bold text-primary" />
-                       </div>
-                       <div className="flex items-center gap-3">
-                         <Input 
-                           type="number" 
-                           value={item.unit_price} 
-                           onChange={(e) => {
-                             const val = parseFloat(e.target.value) || 0;
-                             setSaleItems(prev => prev.map((it, idx) => idx === i ? { ...it, unit_price: val } : it));
-                           }} 
-                           className="h-8 w-24 text-xs font-bold text-right" 
-                         />
-                         <button onClick={() => setSaleItems(prev => prev.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><X className="h-4 w-4" /></button>
-                       </div>
-                     </div>
-                   ))}
-                 </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="flex flex-col gap-4">
-        <Card className="border-border/60 shadow-sm bg-primary/5 border-primary/20">
-          <CardContent className="p-5 flex flex-col gap-4">
-             <div className="flex flex-col gap-1 border-b border-primary/10 pb-3">
-                <div className="flex justify-between items-baseline">
-                  <span className="text-[10px] font-black text-muted-foreground uppercase">Verilenler</span>
-                  <Money amount={totalOut} valueClassName="text-sm font-bold" />
-                </div>
-                <div className="flex justify-between items-baseline">
-                  <span className="text-[10px] font-black text-muted-foreground uppercase">Alınanlar</span>
-                  <Money amount={totalIn} valueClassName="text-sm font-bold text-warning" />
-                </div>
-                <div className="flex justify-between items-baseline mt-2 pt-2 border-t border-primary/10">
-                  <span className="text-[10px] font-bold text-primary uppercase">Fark (Müşteriden Alınacak)</span>
-                  <span className="font-bold text-2xl text-primary tracking-tighter"><Money amount={difference} /></span>
-                </div>
-             </div>
-
-             <div className="space-y-4">
-                <div className="form-field"><Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Müşteri Seçin *</Label>
-                  <Select value={customerId} onValueChange={setCustomerId}>
-                    <SelectTrigger className="h-11 font-bold rounded-xl bg-white"><SelectValue placeholder="Müşteri Seçin" /></SelectTrigger>
-                    <SelectContent>{customers.map(c => <SelectItem key={c.id} value={String(c.id)}>{c.name} ({c.phone})</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>
-                <div className="form-field">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Alınan Nakit (₺)</Label>
-                    <Button variant="link" size="sm" className="h-auto text-[10px] font-bold p-0 text-primary" onClick={() => setPaidAmount(Math.max(0, difference).toFixed(2))}>TAMAMINI ÖDE</Button>
+      <div className="animate-fade-in-up">
+        {currentStep === 1 && (
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6">
+            <Card className="border-border/60 shadow-sm overflow-hidden">
+              <CardHeader className="pb-4 border-b border-border/60 bg-muted/5">
+                <CardTitle className="flex items-center gap-2 text-base font-bold">
+                  <ArrowRightLeft className="h-5 w-5 text-warning" />
+                  Alınan Cihaz Bilgileri (Müşteriden Gelen)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-6 flex flex-col gap-5">
+                <div className="grid grid-cols-1 gap-4">
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">IMEI / Seri No *</Label>
+                    <Input placeholder="IMEI Girin" value={tradeInImei} onChange={(e) => setTradeInImei(e.target.value)} className="h-11 font-mono font-bold mt-1" />
                   </div>
-                  <Input type="number" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} className="h-11 text-right font-bold text-lg bg-white rounded-xl" placeholder="0.00" />
                 </div>
-                <div className="form-field"><Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Personel</Label>
-                  <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
-                    <SelectTrigger className="h-10 font-bold rounded-xl bg-white"><SelectValue placeholder="Personel" /></SelectTrigger>
-                    <SelectContent>{employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}</SelectContent>
-                  </Select>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Cihaz Adı / Model *</Label>
+                    <Input placeholder="iPhone 12 Pro..." value={tradeInName} onChange={(e) => setTradeInName(e.target.value)} className="h-11 font-bold mt-1" />
+                  </div>
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Hafıza</Label>
+                    <Select value={tradeInCapacity} onValueChange={setTradeInCapacity}>
+                      <SelectTrigger className="h-11 font-bold bg-white mt-1"><SelectValue placeholder="Seç" /></SelectTrigger>
+                      <SelectContent>
+                        {['64GB', '128GB', '256GB', '512GB', '1TB'].map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-                <Button className="w-full h-14 text-sm font-bold shadow-lg shadow-primary/20 rounded-xl" onClick={handleSubmit} disabled={isSubmitting}>
-                   {isSubmitting ? <Loader2 className="h-6 w-6 animate-spin" /> : <div className="flex items-center gap-2"><BadgeCheck className="h-6 w-6" /> TAKASI TAMAMLA</div>}
-                </Button>
-             </div>
-          </CardContent>
-        </Card>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Batarya (%)</Label>
+                    <Input type="number" placeholder="87" value={tradeInBatteryHealth} onChange={(e) => setTradeInBatteryHealth(e.target.value)} className="h-11 font-bold mt-1" />
+                  </div>
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Garanti</Label>
+                    <Input placeholder="12 Ay" value={tradeInWarranty} onChange={(e) => setTradeInWarranty(e.target.value)} className="h-11 font-bold mt-1" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Kozmetik Durum</Label>
+                    <Select value={tradeInCondition} onValueChange={(val) => setTradeInCondition(val as DeviceCondition)}>
+                      <SelectTrigger className="h-11 font-bold bg-white mt-1"><SelectValue placeholder="Seç" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="NEW">Sıfır</SelectItem>
+                        <SelectItem value="USED">İkinci El</SelectItem>
+                        <SelectItem value="DISPLAY">Teşhir</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Durum Notu</Label>
+                    <Input placeholder="Örn: Çizik yok, tamirsiz..." value={tradeInConditionNote} onChange={(e) => setTradeInConditionNote(e.target.value)} className="h-11 font-bold mt-1" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Müşteriye Ödenecek / Alış Fiyatı (₺) *</Label>
+                    <Input type="number" placeholder="0.00" value={tradeInCost} onChange={(e) => setTradeInCost(e.target.value)} className="h-11 font-black mt-1" />
+                  </div>
+                  <div className="form-field flex items-end">
+                    <Button onClick={addTradeIn} className="w-full h-11 font-black gap-2 shadow-sm rounded-xl" variant="secondary">
+                      <Plus className="h-4 w-4" /> LİSTEYE EKLE
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/60 shadow-sm overflow-hidden bg-slate-50/40">
+              <CardHeader className="py-4 border-b border-border/60 bg-white">
+                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-800 flex items-center gap-2">
+                  <Smartphone className="h-4 w-4 text-warning" />
+                  Alınan Cihazlar Listesi
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 flex flex-col gap-4">
+                {tradeInItems.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+                    <div className="h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                      <Smartphone className="h-6 w-6" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-800">Cihaz Eklenmedi</p>
+                    <p className="text-[11px] text-slate-400 mt-1 max-w-[200px] leading-normal font-semibold">Takas için alınan cihaz bilgilerini sol taraftaki formdan doldurup ekleyin.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                    {tradeInItems.map((item, i) => (
+                      <div key={i} className="bg-white border border-slate-200/80 rounded-2xl p-4 flex justify-between items-start shadow-sm relative group">
+                        <div className="min-w-0 pr-6">
+                          <p className="text-xs font-bold text-slate-800 truncate">{item.name}</p>
+                          <p className="text-[10px] font-mono text-slate-400 mt-0.5">IMEI: {item.imei}</p>
+                          {(item.capacity || item.device_condition || item.battery_health) && (
+                            <div className="flex flex-wrap gap-1 mt-2">
+                              {item.capacity && <Badge variant="secondary" className="px-1.5 py-0 text-[8px] font-bold h-4 bg-slate-100 text-slate-600 border-none">{item.capacity}</Badge>}
+                              {item.device_condition && <Badge variant="outline" className="px-1.5 py-0 text-[8px] font-bold h-4 border-slate-200 text-slate-500">{item.device_condition === 'NEW' ? 'Sıfır' : item.device_condition === 'USED' ? 'İkinci El' : 'Teşhir'}</Badge>}
+                              {item.battery_health && <span className="text-[9px] font-bold text-emerald-600">🔋 %{item.battery_health}</span>}
+                            </div>
+                          )}
+                          <div className="mt-2 text-xs font-bold text-warning"><Money amount={item.unit_cost} /></div>
+                        </div>
+                        <button onClick={() => setTradeInItems(prev => prev.filter((_, idx) => idx !== i))} className="text-slate-400 hover:text-destructive absolute top-4 right-4 transition-colors">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                
+                <div className="border-t border-slate-200/60 pt-4 mt-auto">
+                  <div className="flex justify-between items-center mb-4">
+                    <span className="text-[10px] font-black uppercase text-slate-400">Toplam Gelen</span>
+                    <span className="font-bold text-lg text-warning"><Money amount={totalIn} /></span>
+                  </div>
+                  <Button 
+                    onClick={() => setCurrentStep(2)} 
+                    className="w-full h-12 font-black rounded-xl gap-2 shadow-lg shadow-primary/20"
+                  >
+                    Verilen Ürün Seçimi <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {currentStep === 2 && (
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6">
+            <Card className="border-border/60 shadow-sm overflow-hidden">
+              <CardHeader className="pb-4 border-b border-border/60 bg-muted/5">
+                <CardTitle className="flex items-center gap-2 text-base font-bold">
+                  <ShoppingCart className="h-5 w-5 text-primary" />
+                  Verilen Ürün (Stoktan Giden)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-6 flex flex-col gap-6">
+                <ProductCatalog 
+                  search={search}
+                  setSearch={setSearch}
+                  productView={saleTab}
+                  setProductView={setSaleTab}
+                  isLoading={isLoadingBulk || isLoadingSingle}
+                  bulkProducts={bulkProducts}
+                  bulkMeta={bulkMeta}
+                  bulkPage={bulkPage}
+                  goBulkToPage={goBulkToPage}
+                  singleDevices={singleDevices}
+                  singleMeta={singleMeta}
+                  singlePage={singlePage}
+                  goSingleToPage={goSingleToPage}
+                  onAddBulk={(p) => addSaleItem(p, 'bulk')}
+                  onAddSingle={(p) => addSaleItem(p, 'single')}
+                  onSearchKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      if (saleTab === 'bulk' && bulkProducts.length === 1) {
+                        addSaleItem(bulkProducts[0], 'bulk');
+                        setSearch('');
+                      } else if (saleTab === 'single' && singleDevices.length === 1) {
+                        addSaleItem(singleDevices[0], 'single');
+                        setSearch('');
+                      }
+                    }
+                  }}
+                  onOpenScanner={() => setIsScannerOpen(true)}
+                  cartItems={saleItems}
+                />
+              </CardContent>
+            </Card>
+
+            <Card className="border-border/60 shadow-sm overflow-hidden bg-slate-50/40">
+              <CardHeader className="py-4 border-b border-border/60 bg-white">
+                <CardTitle className="text-xs font-black uppercase tracking-widest text-slate-800 flex items-center gap-2">
+                  <ShoppingCart className="h-4 w-4 text-primary" />
+                  Giden Ürünler (Sepet)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 flex flex-col gap-4">
+                {saleItems.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
+                    <div className="h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                      <ShoppingCart className="h-6 w-6" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-800">Ürün Seçilmedi</p>
+                    <p className="text-[11px] text-slate-400 mt-1 max-w-[200px] leading-normal font-semibold">Müşteriye verilecek ürünleri sol taraftaki katalogdan seçerek ekleyin.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                    {saleItems.map((item, i) => (
+                      <div key={i} className="bg-white border border-slate-200/80 rounded-2xl p-4 flex justify-between items-start shadow-sm relative">
+                        <div className="min-w-0 pr-6 flex-1">
+                          <p className="text-xs font-bold text-slate-800 truncate">{item.type === 'bulk' ? `${(item.product as BulkProduct).brand} ${(item.product as BulkProduct).model}` : (item.product as SingleDevice).name}</p>
+                          <div className="mt-3 flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-slate-400 font-black uppercase">Satış Fiyatı (₺):</span>
+                            <Input 
+                              type="number" 
+                              value={item.unit_price} 
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value) || 0;
+                                setSaleItems(prev => prev.map((it, idx) => idx === i ? { ...it, unit_price: val } : it));
+                              }} 
+                              className="h-8 w-24 text-xs font-bold text-right bg-slate-50 border-slate-200" 
+                            />
+                          </div>
+                        </div>
+                        <button onClick={() => setSaleItems(prev => prev.filter((_, idx) => idx !== i))} className="text-slate-400 hover:text-destructive absolute top-4 right-4 transition-colors">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                
+                <div className="border-t border-slate-200/60 pt-4 mt-auto">
+                  <div className="flex justify-between items-center mb-4">
+                    <span className="text-[10px] font-black uppercase text-slate-400">Toplam Giden</span>
+                    <span className="font-bold text-lg text-primary"><Money amount={totalOut} /></span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Button onClick={() => setCurrentStep(1)} variant="outline" className="h-12 font-bold rounded-xl gap-1">
+                      <ChevronLeft className="h-4 w-4" /> Alınan Cihaz
+                    </Button>
+                    <Button 
+                      onClick={() => setCurrentStep(3)} 
+                      className="h-12 font-black rounded-xl gap-1 shadow-lg shadow-primary/20"
+                    >
+                      Özet & Onay <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {currentStep === 3 && (
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-6">
+            <div className="flex flex-col gap-6">
+              <Card className="border-border/60 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="py-4 border-b border-border/60 bg-amber-50/10">
+                  <CardTitle className="text-xs font-black uppercase tracking-widest text-amber-700 flex items-center gap-2">
+                    <ArrowRightLeft className="h-4 w-4" /> Müşteriden Alınan Cihazlar
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4">
+                  {tradeInItems.length === 0 ? (
+                    <p className="text-xs font-semibold text-slate-400 italic py-2">Alınan cihaz bilgisi girilmedi.</p>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {tradeInItems.map((item, i) => (
+                        <div key={i} className="py-3 flex justify-between items-center text-xs">
+                          <div>
+                            <p className="font-bold text-slate-800">{item.name}</p>
+                            <p className="text-[10px] font-mono text-slate-400 mt-0.5">IMEI: {item.imei}</p>
+                          </div>
+                          <span className="font-bold text-warning"><Money amount={item.unit_cost} /></span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/60 shadow-sm overflow-hidden bg-white">
+                <CardHeader className="py-4 border-b border-border/60 bg-primary/5">
+                  <CardTitle className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                    <ShoppingCart className="h-4 w-4" /> Stoktan Verilen Ürünler
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4">
+                  {saleItems.length === 0 ? (
+                    <p className="text-xs font-semibold text-slate-400 italic py-2">Verilen ürün seçilmedi.</p>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {saleItems.map((item, i) => (
+                        <div key={i} className="py-3 flex justify-between items-center text-xs">
+                          <div>
+                            <p className="font-bold text-slate-800">{item.type === 'bulk' ? `${(item.product as BulkProduct).brand} ${(item.product as BulkProduct).model}` : (item.product as SingleDevice).name}</p>
+                            <p className="text-[10px] text-slate-400 mt-0.5 font-semibold">{item.type === 'bulk' ? 'Toptan Ürün' : 'Tekil Cihaz'}</p>
+                          </div>
+                          <span className="font-bold text-primary"><Money amount={item.unit_price} /></span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+              
+              <Button onClick={() => setCurrentStep(2)} variant="outline" className="h-12 font-bold rounded-xl w-fit gap-1 mr-auto">
+                <ChevronLeft className="h-4 w-4" /> Ürün Seçimini Düzenle
+              </Button>
+            </div>
+
+            <Card className="border-border/60 shadow-sm bg-primary/5 border-primary/20">
+              <CardContent className="p-6 flex flex-col gap-5">
+                <div className="flex flex-col gap-2 border-b border-primary/10 pb-4">
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="font-black uppercase text-slate-400">Verilenler (Giden)</span>
+                    <span className="font-bold text-slate-700"><Money amount={totalOut} /></span>
+                  </div>
+                  <div className="flex justify-between items-center text-xs mt-1">
+                    <span className="font-black uppercase text-slate-400">Alınanlar (Gelen)</span>
+                    <span className="font-bold text-warning"><Money amount={totalIn} /></span>
+                  </div>
+                  
+                  <div className="border-t border-primary/10 mt-3 pt-3 flex flex-col gap-1">
+                    <span className="text-[10px] font-black uppercase text-primary">Hesaplanan Bakiye</span>
+                    {difference > 0 ? (
+                      <div className="flex flex-col">
+                        <span className="font-black text-2xl text-primary tracking-tighter"><Money amount={difference} /></span>
+                        <span className="text-[9px] font-bold text-primary uppercase mt-0.5">Müşteriden Alınacak Fark</span>
+                      </div>
+                    ) : difference < 0 ? (
+                      <div className="flex flex-col">
+                        <span className="font-black text-2xl text-emerald-600 tracking-tighter"><Money amount={Math.abs(difference)} /></span>
+                        <span className="text-[9px] font-bold text-emerald-600 uppercase mt-0.5">Müşteriye Ödenecek Fark</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col">
+                        <span className="font-black text-2xl text-slate-800 tracking-tighter">₺0,00</span>
+                        <span className="text-[9px] font-bold text-slate-400 uppercase mt-0.5">Kafa Kafaya Takas (Fark Yok)</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1 block">Müşteri Seçin *</Label>
+                    <CustomerSearchInline 
+                      selectedCustomer={selectedCustomer} 
+                      onSelect={(c) => {
+                        setSelectedCustomer(c);
+                        setCustomerId(c ? String(c.id) : '');
+                      }} 
+                    />
+                  </div>
+                  
+                  <div className="form-field">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Alınan/Ödenen Nakit (₺)</Label>
+                      <Button 
+                        variant="link" 
+                        size="sm" 
+                        className="h-auto text-[10px] font-bold p-0 text-primary hover:no-underline" 
+                        onClick={() => setPaidAmount(Math.max(0, difference).toFixed(2))}
+                      >
+                        TAMAMINI HESAPLA
+                      </Button>
+                    </div>
+                    <Input type="number" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} className="h-11 text-right font-black text-lg bg-white rounded-xl mt-1" placeholder="0.00" />
+                  </div>
+                  
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Personel</Label>
+                    <Select value={selectedEmployeeId} onValueChange={setSelectedEmployeeId}>
+                      <SelectTrigger className="h-10 font-bold rounded-xl bg-white mt-1"><SelectValue placeholder="Personel" /></SelectTrigger>
+                      <SelectContent>
+                        {employees.map(e => <SelectItem key={e.id} value={String(e.id)}>{e.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="form-field">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">İşlem Notu / Açıklama</Label>
+                    <Input placeholder="İşlem detayları..." value={description} onChange={(e) => setDescription(e.target.value)} className="h-11 font-semibold rounded-xl bg-white mt-1" />
+                  </div>
+
+                  <Button className="w-full h-14 text-sm font-black shadow-lg shadow-primary/20 rounded-xl mt-4 gap-2" onClick={handleSubmit} disabled={isSubmitting}>
+                    {isSubmitting ? (
+                      <Loader2 className="h-6 w-6 animate-spin" />
+                    ) : (
+                      <>
+                        <BadgeCheck className="h-6 w-6" /> TAKASI TAMAMLA
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </div>
 
       <BarcodeScanner open={isScannerOpen} onClose={() => setIsScannerOpen(false)} onScan={handleBarcodeScan} />

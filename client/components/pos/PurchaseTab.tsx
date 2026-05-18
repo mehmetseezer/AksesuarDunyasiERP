@@ -30,6 +30,8 @@ import { BulkProduct, SingleDevice, Customer, Supplier, Employee } from '@/lib/t
 import { BarcodeScanner } from '@/components/barcode-scanner';
 import { SupplierFormModal } from '@/components/supplier-form-modal';
 import { CustomerFormModal } from '@/components/customer-form-modal';
+import { CustomerSearchInline } from '@/components/customer-search-inline';
+import { SupplierSearchInline } from '@/components/supplier-search-inline';
 
 export function PurchaseTab() {
   const { usdRate } = useSettings();
@@ -37,6 +39,8 @@ export function PurchaseTab() {
   const [sourceType, setSourceType] = useState<'supplier' | 'customer' | ''>('');
   const [supplierId, setSupplierId] = useState('');
   const [customerId, setCustomerId] = useState('');
+  const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [search, setSearch] = useState('');
@@ -67,8 +71,6 @@ export function PurchaseTab() {
   const [costCurrency, setCostCurrency] = useState<'TL' | 'USD'>('TL');
   const [description, setDescription] = useState('');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
-  const [showSupplierModal, setShowSupplierModal] = useState(false);
-  const [showCustomerModal, setShowCustomerModal] = useState(false);
 
   const {
     data: bulkProducts,
@@ -97,8 +99,13 @@ export function PurchaseTab() {
 
   const handleSourceType = (t: 'supplier' | 'customer') => {
     setSourceType(t);
-    if (t === 'supplier') setCustomerId('');
-    else setSupplierId('');
+    if (t === 'supplier') {
+      setCustomerId('');
+      setSelectedCustomer(null);
+    } else {
+      setSupplierId('');
+      setSelectedSupplier(null);
+    }
   };
 
   const currentTotal = purchaseType === 'single' ? (parseFloat(unitCost) || 0) : (parseFloat(newUnitCost) || 0) * (parseInt(newQty) || 1);
@@ -175,6 +182,10 @@ export function PurchaseTab() {
       setSelectedBulkProductId(''); setNewQty('1'); setNewUnitCost('');
       setNewBulkBrand(''); setNewBulkModel(''); setNewBulkCategory(''); setIsNewBulk(false);
       setDescription('');
+      setSelectedCustomer(null);
+      setSelectedSupplier(null);
+      setCustomerId('');
+      setSupplierId('');
       reloadLists();
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? 'Alım oluşturulamadı');
@@ -305,29 +316,25 @@ export function PurchaseTab() {
                 <button onClick={() => handleSourceType('supplier')} className={cn('flex-1 py-2 text-xs font-medium transition-colors', sourceType === 'supplier' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>Tedarikçi</button>
                 <button onClick={() => handleSourceType('customer')} className={cn('flex-1 py-2 text-xs font-medium transition-colors', sourceType === 'customer' ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:bg-muted')}>Müşteri</button>
               </div>
-              <div className="mt-2 flex items-center gap-2">
+              <div className="mt-2">
                 {sourceType === 'supplier' ? (
-                  <>
-                    <Select value={supplierId} onValueChange={setSupplierId}>
-                      <SelectTrigger className="flex-1"><SelectValue placeholder="Tedarikçi Seç" /></SelectTrigger>
-                      <SelectContent>{suppliers.map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}</SelectContent>
-                    </Select>
-                    <Button variant="outline" size="sm" className="h-10 px-3 border-dashed" onClick={() => setShowSupplierModal(true)}>
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </>
+                  <SupplierSearchInline
+                    selectedSupplier={selectedSupplier}
+                    onSelect={(s) => {
+                      setSelectedSupplier(s);
+                      setSupplierId(s ? String(s.id) : '');
+                    }}
+                  />
                 ) : sourceType === 'customer' ? (
-                  <>
-                    <Select value={customerId} onValueChange={setCustomerId}>
-                      <SelectTrigger className="flex-1"><SelectValue placeholder="Müşteri Seç" /></SelectTrigger>
-                      <SelectContent>{customers.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
-                    </Select>
-                    <Button variant="outline" size="sm" className="h-10 px-3 border-dashed" onClick={() => setShowCustomerModal(true)}>
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </>
+                  <CustomerSearchInline
+                    selectedCustomer={selectedCustomer}
+                    onSelect={(c) => {
+                      setSelectedCustomer(c);
+                      setCustomerId(c ? String(c.id) : '');
+                    }}
+                  />
                 ) : null}
-            </div>
+              </div>
           </div>
         </div>
 
@@ -404,28 +411,6 @@ export function PurchaseTab() {
           toast.error('Barkod bulunamadı');
         } catch (e) { toast.error('Hata oluştu'); }
       }} />
-
-      {showSupplierModal && (
-        <SupplierFormModal
-          supplier={null}
-          onClose={() => setShowSupplierModal(false)}
-          onSuccess={() => {
-            setShowSupplierModal(false);
-            reloadLists();
-          }}
-        />
-      )}
-
-      {showCustomerModal && (
-        <CustomerFormModal
-          customer={null}
-          onClose={() => setShowCustomerModal(false)}
-          onSuccess={() => {
-            setShowCustomerModal(false);
-            reloadLists();
-          }}
-        />
-      )}
     </div>
   );
 }
