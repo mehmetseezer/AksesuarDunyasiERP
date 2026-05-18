@@ -54,6 +54,19 @@ export class PurchaseService {
         totalPaidTlForRegister = dto.paid_amount || 0;
       }
 
+      let sourceName = 'Bilinmiyor';
+      if (dto.supplier_id) {
+        const supplier = await tx.supplier.findUnique({
+          where: { id: dto.supplier_id },
+        });
+        if (supplier) sourceName = supplier.name;
+      } else if (dto.customer_id) {
+        const customer = await tx.customer.findUnique({
+          where: { id: dto.customer_id },
+        });
+        if (customer) sourceName = customer.name;
+      }
+
       let totalAmount = 0;
 
       const purchase = await tx.purchase.create({
@@ -186,18 +199,6 @@ export class PurchaseService {
             where: { id: singleDeviceId },
             data: { status: DeviceStatus.IN_STOCK },
           });
-          let sourceName = 'Bilinmiyor';
-          if (dto.supplier_id) {
-            const supplier = await tx.supplier.findUnique({
-              where: { id: dto.supplier_id },
-            });
-            if (supplier) sourceName = supplier.name;
-          } else if (dto.customer_id) {
-            const customer = await tx.customer.findUnique({
-              where: { id: dto.customer_id },
-            });
-            if (customer) sourceName = customer.name;
-          }
           await tx.stockMovement.create({
             data: {
               company_id: companyId,
