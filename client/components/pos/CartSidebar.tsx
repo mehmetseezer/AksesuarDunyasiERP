@@ -58,6 +58,7 @@ export function CartSidebar({
 }: CartSidebarProps) {
   const paid = parseFloat(paidAmount) || 0;
   const remaining = total - paid;
+  const isOverpaid = paid > total;
 
   return (
     <div className="flex flex-col gap-3">
@@ -92,32 +93,40 @@ export function CartSidebar({
                         {item.product.imei}
                       </p>
                     )}
-                    <div className="flex items-center gap-2 mt-2">
+                    <div className="flex items-center gap-4 mt-2.5">
                       {item.type === 'bulk' && (
-                        <div className="flex items-center gap-1 bg-white border rounded-lg p-0.5 shadow-sm">
-                          <button 
-                            onClick={() => onUpdateQty(idx, -1)} 
-                            className="h-6 w-6 rounded-md hover:bg-muted flex items-center justify-center transition-colors"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span className="text-xs font-bold w-6 text-center">{item.quantity}</span>
-                          <button 
-                            onClick={() => onUpdateQty(idx, 1)} 
-                            className="h-6 w-6 rounded-md hover:bg-muted flex items-center justify-center transition-colors"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Adet</span>
+                          <div className="flex items-center gap-1 bg-white border rounded-lg p-0.5 shadow-sm h-8">
+                            <button 
+                              onClick={() => onUpdateQty(idx, -1)} 
+                              className="h-6 w-6 rounded-md hover:bg-muted flex items-center justify-center transition-colors"
+                              type="button"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="text-xs font-bold w-6 text-center">{item.quantity}</span>
+                            <button 
+                              onClick={() => onUpdateQty(idx, 1)} 
+                              className="h-6 w-6 rounded-md hover:bg-muted flex items-center justify-center transition-colors"
+                              type="button"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
                         </div>
                       )}
-                      <div className="relative flex-1 max-w-[100px]">
-                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-bold">₺</span>
-                        <Input
-                          type="number"
-                          value={item.unit_price}
-                          onChange={(e) => onUpdatePrice(idx, e.target.value)}
-                          className="h-7 pl-5 pr-1 text-xs font-bold bg-white"
-                        />
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Birim Fiyatı</span>
+                        <div className="relative w-[110px]">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-bold">₺</span>
+                          <Input
+                            type="number"
+                            value={item.unit_price}
+                            onChange={(e) => onUpdatePrice(idx, e.target.value)}
+                            className="h-8 pl-5 pr-2 text-xs font-black bg-white rounded-lg border-slate-200"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -200,12 +209,21 @@ export function CartSidebar({
             </div>
           </div>
 
-          {paid > 0 && (
+          {isOverpaid && (
+            <div className="flex flex-col gap-1 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-3">
+              <span className="text-[10px] font-black uppercase tracking-wider">Hata: Fazla Ödeme Girişi</span>
+              <span className="text-xs font-bold leading-normal">
+                Alınan ödeme tutarı (<span className="font-mono">{paidAmount} ₺</span>), genel toplam tutarından (<span className="font-mono">{total.toFixed(2)} ₺</span>) daha büyük olamaz. Lütfen ödeme tutarını düzeltin.
+              </span>
+            </div>
+          )}
+
+          {!isOverpaid && paid > 0 && (
             <div className={cn(
               'flex justify-between items-center text-sm font-semibold rounded-xl p-3 border ', 
               remaining > 0 ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
             )}>
-              <span className="text-[10px] uppercase ">{remaining > 0 ? 'Kalan Borç' : 'Para Üstü'}</span>
+              <span className="text-[10px] uppercase ">{remaining > 0 ? 'Kalan Borç' : 'Tamamen Ödendi'}</span>
               <span className="text-lg tabular-nums "><Money amount={Math.abs(remaining)} /></span>
             </div>
           )}
@@ -224,13 +242,22 @@ export function CartSidebar({
           </div>
 
           <Button
-            className="w-full h-14 text-base font-semibold shadow-primary/20 rounded-xl transition-all"
+            className={cn(
+              "w-full h-14 text-base font-semibold rounded-xl transition-all shadow-lg",
+              isOverpaid 
+                ? "bg-rose-600 hover:bg-rose-700 text-white shadow-rose-200" 
+                : "shadow-primary/20"
+            )}
             size="lg"
             onClick={onSubmit}
-            disabled={isSubmitting || cart.length === 0}
+            disabled={isSubmitting || cart.length === 0 || isOverpaid}
           >
             {isSubmitting ? (
               <Loader2 className="h-6 w-6 animate-spin" />
+            ) : isOverpaid ? (
+              <div className="flex items-center gap-2">
+                Hatalı Ödeme Tutarı
+              </div>
             ) : (
               <div className="flex items-center gap-2">
                 <CreditCard className="h-6 w-6" /> 

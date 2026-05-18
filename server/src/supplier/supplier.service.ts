@@ -61,7 +61,7 @@ export class SupplierService {
         where,
         include: {
           purchases: {
-            where: { status: 'COMPLETED' },
+            where: { status: { not: 'CANCELLED' } },
             select: { total_amount: true, paid_amount: true, usd_rate: true },
           },
           supplierReturns: {
@@ -122,7 +122,7 @@ export class SupplierService {
     const allPurchases = await this.prisma.purchase.findMany({
       where: {
         company_id: companyId,
-        status: 'COMPLETED',
+        status: { not: 'CANCELLED' },
         supplier_id: { not: null },
       },
       select: { total_amount: true, paid_amount: true, usd_rate: true },
@@ -193,7 +193,7 @@ export class SupplierService {
       },
       include: {
         purchases: {
-          where: { status: 'COMPLETED' },
+          where: { status: { not: 'CANCELLED' } },
           select: { total_amount: true, paid_amount: true, usd_rate: true },
         },
         supplierReturns: {
