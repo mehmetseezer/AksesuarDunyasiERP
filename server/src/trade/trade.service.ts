@@ -228,7 +228,7 @@ export class TradeService {
           employee_id: targetEmployeeId,
           customer_id: customer.id,
           total_amount: saleTotal,
-          paid_amount: remainingAmount > 0 ? paidAmount : saleTotal,
+          paid_amount: remainingAmount > 0 ? tradeInValue + paidAmount : saleTotal,
           profit: 0,
           trade_id: uuidv4(),
           usd_rate: currentUsdRate,
