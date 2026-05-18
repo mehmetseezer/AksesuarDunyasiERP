@@ -173,7 +173,7 @@ export class TradeService {
           title: `Takas Alım Bedeli #${purchase.id}`,
           amount: tradeInValue,
           category: 'ALIM',
-          description: `Müşteri ID: ${customer.id} üzerinden yapılan takas alımı`,
+          description: `Müşteri: ${customer.name} üzerinden yapılan takas alımı`,
           usd_rate: currentUsdRate,
         },
       });

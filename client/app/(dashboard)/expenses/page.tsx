@@ -147,7 +147,7 @@ export default function ExpensesPage() {
     {
       key: 'description',
       header: 'Açıklama',
-      render: (row) => <span className="text-xs text-muted-foreground line-clamp-1 max-w-[200px]">{row.description || '—'}</span>,
+      render: (row) => <span className="text-xs text-muted-foreground max-w-[300px] break-words block">{row.description || '—'}</span>,
     },
     {
       key: 'actions',

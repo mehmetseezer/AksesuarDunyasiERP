@@ -201,7 +201,7 @@ export class SupplierReturnService {
             title: `Tedarikçi İadesi #${supplierReturn.id}`,
             amount: receivedAmountTl,
             category: 'ALIM İADESİ',
-            description: `Tedarikçi ID: ${dto.supplier_id}${receivedCurrency === 'USD' ? ` (${dto.received_amount} USD)` : ''}`,
+            description: `Tedarikçi: ${supplier.name}${receivedCurrency === 'USD' ? ` (${dto.received_amount} USD)` : ''}`,
           },
         });
       }

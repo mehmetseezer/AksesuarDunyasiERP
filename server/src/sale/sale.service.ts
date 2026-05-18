@@ -236,7 +236,7 @@ export class SaleService {
           amount_usd: dto.payment_currency === 'USD' ? paidUsd : null,
           usd_rate: currentUsdRate,
           category: 'SATIŞ',
-          description: `Müşteri ID: ${dto.customer_id || 'Anonim'}${dto.payment_currency === 'USD' ? ` (${paidUsd} USD)` : ''}`,
+          description: `Müşteri: ${customerName}${dto.payment_currency === 'USD' ? ` (${paidUsd} USD)` : ''}`,
         },
       });
 

@@ -23,7 +23,7 @@ export class ReturnService {
   async create(companyId: number, employeeId: number, dto: CreateReturnDto) {
     const sale = await this.prisma.sale.findFirst({
       where: { id: dto.sale_id, company_id: companyId },
-      include: { items: true },
+      include: { items: true, customer: true },
     });
 
     if (!sale) throw new NotFoundException('Satış bulunamadı');
@@ -294,7 +294,7 @@ export class ReturnService {
             title: `Müşteri İade Ödemesi #${returnRecord.id}`,
             amount: dto.refund_amount,
             category: 'SATIŞ İADESİ',
-            description: `Müşteri ID: ${sale.customer_id} için #${sale.id} numaralı satışın iadesi`,
+            description: `Müşteri: ${sale.customer?.name || 'Anonim'} için #${sale.id} numaralı satışın iadesi`,
           },
         });
       }

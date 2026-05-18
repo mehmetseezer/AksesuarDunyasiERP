@@ -292,7 +292,7 @@ export class PurchaseService {
             amount_usd: dto.payment_currency === 'USD' ? dto.paid_amount_usd : null,
             usd_rate: currentRate,
             category: 'ALIM',
-            description: `Tedarikçi ID: ${dto.supplier_id || 'Anonim'}${dto.payment_currency === 'USD' ? ` (${dto.paid_amount_usd} USD)` : ''}`,
+            description: `${dto.supplier_id ? 'Tedarikçi' : 'Müşteri'}: ${sourceName}${dto.payment_currency === 'USD' ? ` (${dto.paid_amount_usd} USD)` : ''}`,
           },
         });
       }
