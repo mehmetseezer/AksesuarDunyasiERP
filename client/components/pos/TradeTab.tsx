@@ -30,6 +30,7 @@ import { usePagination } from '@/hooks/usePagination';
 import { useDebounce } from '@/hooks/useDebounce';
 import { BulkProduct, SingleDevice, Customer, Employee, DeviceCondition } from '@/lib/types';
 import { BarcodeScanner } from '@/components/barcode-scanner';
+import { ProductCatalog } from './ProductCatalog';
 
 interface TradeInItem {
   imei: string;
@@ -310,63 +311,65 @@ export function TradeTab() {
               Verilen Ürün (Stoktan Giden)
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-6 flex flex-col gap-5">
-             <div className="flex p-1 bg-muted/30 rounded-2xl border border-border/40 backdrop-blur-sm">
-                <button onClick={() => setSaleTab('bulk')} className={cn('flex-1 py-2.5 text-[11px] font-bold uppercase tracking-widest transition-all rounded-xl', saleTab === 'bulk' ? 'bg-white text-primary shadow-sm border border-border/50' : 'text-muted-foreground hover:text-foreground')}>TOPTAN ÜRÜN</button>
-                <button onClick={() => setSaleTab('single')} className={cn('flex-1 py-2.5 text-[11px] font-bold uppercase tracking-widest transition-all rounded-xl', saleTab === 'single' ? 'bg-white text-primary shadow-sm border border-border/50' : 'text-muted-foreground hover:text-foreground')}>TEKİL CİHAZ</button>
-             </div>
+          <CardContent className="p-6 flex flex-col gap-6">
+            <ProductCatalog 
+              search={search}
+              setSearch={setSearch}
+              productView={saleTab}
+              setProductView={setSaleTab}
+              isLoading={isLoadingBulk || isLoadingSingle}
+              bulkProducts={bulkProducts}
+              bulkMeta={bulkMeta}
+              bulkPage={bulkPage}
+              goBulkToPage={goBulkToPage}
+              singleDevices={singleDevices}
+              singleMeta={singleMeta}
+              singlePage={singlePage}
+              goSingleToPage={goSingleToPage}
+              onAddBulk={(p) => addSaleItem(p, 'bulk')}
+              onAddSingle={(p) => addSaleItem(p, 'single')}
+              onSearchKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  if (saleTab === 'bulk' && bulkProducts.length === 1) {
+                    addSaleItem(bulkProducts[0], 'bulk');
+                    setSearch('');
+                  } else if (saleTab === 'single' && singleDevices.length === 1) {
+                    addSaleItem(singleDevices[0], 'single');
+                    setSearch('');
+                  }
+                }
+              }}
+              onOpenScanner={() => setIsScannerOpen(true)}
+              cartItems={saleItems}
+            />
 
-             <div className="space-y-4">
-                <div className="relative group">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input placeholder="Ürün ara..." className="pl-9 h-11 font-bold rounded-xl" value={search} onChange={(e) => setSearch(e.target.value)} />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[240px] overflow-y-auto p-2 border rounded-2xl bg-muted/10">
-                  {saleTab === 'bulk' ? (
-                    bulkProducts.map(p => (
-                      <button key={p.id} onClick={() => addSaleItem(p, 'bulk')} className="text-left p-3 rounded-xl border bg-white hover:border-primary/40 transition-all">
-                        <p className="font-black text-xs truncate">{p.brand} {p.model}</p>
-                        <Money amount={p.selling_price} valueClassName="text-xs font-bold text-primary" />
-                      </button>
-                    ))
-                  ) : (
-                    singleDevices.map(p => (
-                      <button key={p.id} onClick={() => addSaleItem(p, 'single')} className="text-left p-3 rounded-xl border bg-white hover:border-primary/40 transition-all">
-                        <p className="font-black text-xs truncate">{p.name}</p>
-                        <p className="text-[10px] font-mono opacity-60">{p.imei}</p>
-                      </button>
-                    ))
-                  )}
-                </div>
-             </div>
-
-             {saleItems.length > 0 && (
-               <div className="space-y-3">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Gidecek Ürünler</Label>
-                  <div className="divide-y border rounded-2xl overflow-hidden bg-white">
-                    {saleItems.map((item, i) => (
-                      <div key={i} className="flex items-center justify-between p-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold truncate">{item.type === 'bulk' ? `${(item.product as BulkProduct).brand} ${(item.product as BulkProduct).model}` : (item.product as SingleDevice).name}</p>
-                          <Money amount={item.unit_price} valueClassName="text-[10px] font-bold text-primary" />
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <Input 
-                            type="number" 
-                            value={item.unit_price} 
-                            onChange={(e) => {
-                              const val = parseFloat(e.target.value) || 0;
-                              setSaleItems(prev => prev.map((it, idx) => idx === i ? { ...it, unit_price: val } : it));
-                            }} 
-                            className="h-8 w-24 text-xs font-bold text-right" 
-                          />
-                          <button onClick={() => setSaleItems(prev => prev.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><X className="h-4 w-4" /></button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-               </div>
-             )}
+            {saleItems.length > 0 && (
+              <div className="space-y-3 mt-4 border-t pt-6">
+                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Gidecek Ürünler</Label>
+                 <div className="divide-y border rounded-2xl overflow-hidden bg-white">
+                   {saleItems.map((item, i) => (
+                     <div key={i} className="flex items-center justify-between p-3">
+                       <div className="min-w-0 flex-1">
+                         <p className="text-xs font-bold truncate">{item.type === 'bulk' ? `${(item.product as BulkProduct).brand} ${(item.product as BulkProduct).model}` : (item.product as SingleDevice).name}</p>
+                         <Money amount={item.unit_price} valueClassName="text-[10px] font-bold text-primary" />
+                       </div>
+                       <div className="flex items-center gap-3">
+                         <Input 
+                           type="number" 
+                           value={item.unit_price} 
+                           onChange={(e) => {
+                             const val = parseFloat(e.target.value) || 0;
+                             setSaleItems(prev => prev.map((it, idx) => idx === i ? { ...it, unit_price: val } : it));
+                           }} 
+                           className="h-8 w-24 text-xs font-bold text-right" 
+                         />
+                         <button onClick={() => setSaleItems(prev => prev.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><X className="h-4 w-4" /></button>
+                       </div>
+                     </div>
+                   ))}
+                 </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
