@@ -201,7 +201,7 @@ export class ReturnService {
         }
       }
 
-      // e. Customer Ledger Kaydı
+      // e. Customer Ledger Kaydı ve Bakiye Güncellemesi
       if (sale.customer_id) {
         // İade Tutarı (Borç Azalır)
         await tx.customerLedger.create({
@@ -226,6 +226,15 @@ export class ReturnService {
               reference_id: returnRecord.id,
               description: `İade #${returnRecord.id} Nakit İade`,
             },
+          });
+        }
+
+        // Bakiye Güncellemesi: İade ile borç azalır (-totalReturnAmount), nakit iade yapıldıysa borç o kadar geri artar (+refund_amount)
+        const balanceChange = dto.refund_amount - totalReturnAmount;
+        if (balanceChange !== 0) {
+          await tx.customer.update({
+            where: { id: sale.customer_id },
+            data: { balance: { increment: balanceChange } },
           });
         }
       }
@@ -592,10 +601,43 @@ export class ReturnService {
         }
       }
 
-      // Not: Commission kayıtlarını tek tek eski haline döndürmek için
-      // orijinal miktarları saklamadığımızdan, iade iptalinde komisyon kayıtları
-      // iadeden önceki haline "amount" olarak tam dönmeyebilir (görsel olarak).
-      // Ancak personelin bakiyesi (ledger üzerinden) tam olarak düzelir.
+      // 5.5 Müşteri Bakiyesi ve Ledger Kayıtlarını Geri Al
+      if (returnRecord.customer_id) {
+        // İade Tutarı Reversali (Borç tekrar artar)
+        await tx.customerLedger.create({
+          data: {
+            company_id: companyId,
+            customer_id: returnRecord.customer_id,
+            type: LedgerType.ADJUSTMENT,
+            amount: returnRecord.total_amount,
+            reference_id: returnRecord.id,
+            description: `İade İptali #${returnRecord.id} (İade Geri Alındı)`,
+          },
+        });
+
+        // Nakit İade Reversali (Müşteri aldığı nakdi geri vermiş gibi borcu tekrar azalır)
+        if (Number(returnRecord.refund_amount) > 0) {
+          await tx.customerLedger.create({
+            data: {
+              company_id: companyId,
+              customer_id: returnRecord.customer_id,
+              type: LedgerType.ADJUSTMENT,
+              amount: -Number(returnRecord.refund_amount),
+              reference_id: returnRecord.id,
+              description: `İade İptali #${returnRecord.id} (Ödeme Geri Alındı)`,
+            },
+          });
+        }
+
+        // Bakiye Geri Alma: İade iptali ile borç artar (+total_amount), nakit iade iptali ile borç azalır (-refund_amount)
+        const balanceChange = Number(returnRecord.total_amount) - Number(returnRecord.refund_amount);
+        if (balanceChange !== 0) {
+          await tx.customer.update({
+            where: { id: returnRecord.customer_id },
+            data: { balance: { increment: balanceChange } },
+          });
+        }
+      }
 
       // 6. İade Durumunu Güncelle
       const updatedReturn = await tx.return.update({

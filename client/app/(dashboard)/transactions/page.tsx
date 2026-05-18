@@ -63,7 +63,7 @@ import CreateSupplierReturnModal from '@/components/supplier-return/CreateSuppli
 
 
 
-function ItemStatusBadge({ status, returnedQty, totalQty }: { status: string; returnedQty: number; totalQty: number }) {
+export function ItemStatusBadge({ status, returnedQty, totalQty }: { status: string; returnedQty: number; totalQty: number }) {
   if (status === 'NORMAL') return null;
   if (status === 'RETURNED') {
     return (
@@ -82,7 +82,7 @@ function ItemStatusBadge({ status, returnedQty, totalQty }: { status: string; re
   return null;
 }
 
-function TransactionStatusBadge({ status }: { status: string }) {
+export function TransactionStatusBadge({ status }: { status: string }) {
   const cls: Record<string, string> = {
     COMPLETED: 'badge-emerald',
     RETURNED: 'badge-rose',
@@ -877,7 +877,7 @@ function TradesTab({ employees, customers }: { employees: FilterBarOption[]; cus
 
 // ─── Sale Detail Modal ────────────────────────────────────────
 // ─── Sale Detail Modal ────────────────────────────────────────
-function SaleDetailModal({
+export function SaleDetailModal({
   sale,
   onClose,
   onUpdate,
@@ -1106,7 +1106,7 @@ function SaleDetailModal({
 }
 
 // ─── Purchase Detail Modal ────────────────────────────────────
-function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purchase; onClose: () => void; onUpdate?: () => void }) {
+export function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purchase; onClose: () => void; onUpdate?: () => void }) {
   const { isAdmin, isManager } = useRole();
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1226,7 +1226,7 @@ function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase: Purcha
 }
 
 // ─── Return Detail Modal ──────────────────────────────────────
-function ReturnDetailModal({ data, onClose }: { data: Return; onClose: () => void }) {
+export function ReturnDetailModal({ data, onClose }: { data: Return; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-lg">
@@ -1642,7 +1642,7 @@ function SupplierReturnsTab({ employees, suppliers }: { employees: FilterBarOpti
   );
 }
 
-function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; onClose: () => void }) {
+export function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-xl">
@@ -1741,7 +1741,7 @@ function SupplierReturnDetailModal({ data, onClose }: { data: SupplierReturn; on
   );
 }
 
-function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => void }) {
+export function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">

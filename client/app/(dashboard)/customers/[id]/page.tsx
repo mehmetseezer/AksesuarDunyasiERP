@@ -21,6 +21,7 @@ import {
   Info,
   Edit2,
   ChevronRight,
+  Eye,
 } from 'lucide-react';
 import { CustomerFormModal } from '@/components/customer-form-modal';
 import { CustomerPaymentModal } from '@/components/customer-payment-modal';
@@ -38,6 +39,12 @@ import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
 import { Customer, Sale, Purchase, Trade, Return, CashTransaction, Ledger } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import {
+  SaleDetailModal,
+  PurchaseDetailModal,
+  ReturnDetailModal,
+  TradeDetailModal
+} from '../../transactions/page';
 
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
@@ -88,6 +95,10 @@ export default function CustomerDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
+  const [selectedPurchase, setSelectedPurchase] = useState<Purchase | null>(null);
+  const [selectedReturn, setSelectedReturn] = useState<Return | null>(null);
+  const [selectedTrade, setSelectedTrade] = useState<Trade | null>(null);
 
   const fetchCustomer = () => {
     if (!id) return;
@@ -136,6 +147,16 @@ export default function CustomerDetailPage() {
         </span>
       ),
     },
+    {
+      key: 'actions',
+      header: 'İşlemler',
+      headerClassName: 'w-20',
+      render: (row) => (
+        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="İncele" onClick={() => setSelectedSale(row)}>
+          <Eye className="h-3.5 w-3.5" />
+        </Button>
+      ),
+    },
   ];
 
   const returnColumns: ColumnDef<Return>[] = [
@@ -154,6 +175,16 @@ export default function CustomerDetailPage() {
       header: 'İade Tutarı',
       render: (row) => <span className="font-bold text-rose-600"><Money amount={row.total_amount} /></span>,
     },
+    {
+      key: 'actions',
+      header: 'İşlemler',
+      headerClassName: 'w-20',
+      render: (row) => (
+        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="İncele" onClick={() => setSelectedReturn(row)}>
+          <Eye className="h-3.5 w-3.5" />
+        </Button>
+      ),
+    },
   ];
 
   const purchaseColumns: ColumnDef<Purchase>[] = [
@@ -171,6 +202,16 @@ export default function CustomerDetailPage() {
       key: 'total_amount',
       header: 'Tutar',
       render: (row) => <span className="font-bold text-success"><Money amount={row.total_amount} /></span>,
+    },
+    {
+      key: 'actions',
+      header: 'İşlemler',
+      headerClassName: 'w-20',
+      render: (row) => (
+        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="İncele" onClick={() => setSelectedPurchase(row)}>
+          <Eye className="h-3.5 w-3.5" />
+        </Button>
+      ),
     },
   ];
 
@@ -401,6 +442,9 @@ export default function CustomerDetailPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
+                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="İncele" onClick={() => setSelectedTrade(trade)}>
+                        <Eye className="h-3.5 w-3.5" />
+                      </Button>
                       <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Durum:</span>
                       <span className="badge-emerald py-0.5 px-2 text-[10px]">Tamamlandı</span>
                     </div>
@@ -542,6 +586,32 @@ export default function CustomerDetailPage() {
             setShowPaymentModal(false);
             fetchCustomer();
           }}
+        />
+      )}
+      {selectedSale && (
+        <SaleDetailModal
+          sale={selectedSale}
+          onClose={() => setSelectedSale(null)}
+          onUpdate={() => { salesP.refetch(); fetchCustomer(); }}
+        />
+      )}
+      {selectedPurchase && (
+        <PurchaseDetailModal
+          purchase={selectedPurchase}
+          onClose={() => setSelectedPurchase(null)}
+          onUpdate={() => { purchasesP.refetch(); fetchCustomer(); }}
+        />
+      )}
+      {selectedReturn && (
+        <ReturnDetailModal
+          data={selectedReturn}
+          onClose={() => setSelectedReturn(null)}
+        />
+      )}
+      {selectedTrade && (
+        <TradeDetailModal
+          trade={selectedTrade}
+          onClose={() => setSelectedTrade(null)}
         />
       )}
     </div>

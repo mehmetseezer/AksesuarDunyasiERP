@@ -12,6 +12,7 @@ import {
   ItemStatus,
   CashTransactionType,
   TransactionStatus,
+  LedgerType,
 } from '@prisma/client';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -330,7 +331,65 @@ export class TradeService {
         },
       });
 
-      // ========== D. MÜŞTERİ BAKİYESİ ==========
+      // ========== D. MÜŞTERİ BAKİYESİ VE LEDGER ==========
+      // D1. Takas Satış Tutarı (Müşterinin borcu arttı)
+      await tx.customerLedger.create({
+        data: {
+          company_id: companyId,
+          customer_id: customer.id,
+          type: LedgerType.SALE,
+          amount: saleTotal,
+          reference_id: sale.id,
+          description: `Takas Satış #${sale.id}`,
+        },
+      });
+
+      // D2. Takas Alım Tutarı (Müşterinin borcu azaldı)
+      await tx.customerLedger.create({
+        data: {
+          company_id: companyId,
+          customer_id: customer.id,
+          type: LedgerType.RETURN,
+          amount: -tradeInValue,
+          reference_id: purchase.id,
+          description: `Takas Alım #${purchase.id}`,
+        },
+      });
+
+      // D3. Peşin Ödenen Tutar (Müşterinin borcu azaldı)
+      if (paidAmount > 0) {
+        await tx.customerLedger.create({
+          data: {
+            company_id: companyId,
+            customer_id: customer.id,
+            type: LedgerType.CUSTOMER_PAYMENT,
+            amount: -paidAmount,
+            reference_id: sale.id,
+            description: `Takas Peşinat #${sale.id}`,
+          },
+        });
+      }
+
+      // D4. Para Üstü Nakit Olarak Verildiyse (Müşterinin borcu arttı)
+      if (remainingAmount < 0) {
+        const refundAmount = -remainingAmount;
+        if (Number(customer.balance) < refundAmount) {
+          const cashRefund = refundAmount - Number(customer.balance);
+          if (cashRefund > 0) {
+            await tx.customerLedger.create({
+              data: {
+                company_id: companyId,
+                customer_id: customer.id,
+                type: LedgerType.CUSTOMER_PAYMENT,
+                amount: cashRefund,
+                reference_id: trade.id,
+                description: `Takas Para Üstü #${trade.id}`,
+              },
+            });
+          }
+        }
+      }
+
       const balanceChange =
         remainingAmount > 0
           ? remainingAmount - paidAmount
@@ -715,6 +774,64 @@ export class TradeService {
       }
 
       // 4. Müşteri Bakiyesini Geri Al
+      // Ledger Reversalleri
+      await tx.customerLedger.create({
+        data: {
+          company_id: companyId,
+          customer_id: trade.customer_id,
+          type: LedgerType.ADJUSTMENT,
+          amount: -Number(trade.sale_total),
+          reference_id: trade.id,
+          description: `Takas İptali #${trade.id} (Satış İptali)`,
+        },
+      });
+
+      await tx.customerLedger.create({
+        data: {
+          company_id: companyId,
+          customer_id: trade.customer_id,
+          type: LedgerType.ADJUSTMENT,
+          amount: Number(trade.trade_in_value),
+          reference_id: trade.id,
+          description: `Takas İptali #${trade.id} (Alım İptali)`,
+        },
+      });
+
+      if (Number(trade.paid_amount) > 0) {
+        await tx.customerLedger.create({
+          data: {
+            company_id: companyId,
+            customer_id: trade.customer_id,
+            type: LedgerType.ADJUSTMENT,
+            amount: Number(trade.paid_amount),
+            reference_id: trade.id,
+            description: `Takas İptali #${trade.id} (Ödeme İptali)`,
+          },
+        });
+      }
+
+      // Revert cash refund (para üstü) if it was given
+      const refundTransactions = await tx.cashTransaction.findMany({
+        where: {
+          company_id: companyId,
+          reference_id: trade.id,
+          type: CashTransactionType.REFUND_OUT,
+          description: { contains: 'Takas Para Üstü' },
+        },
+      });
+      for (const t of refundTransactions) {
+        await tx.customerLedger.create({
+          data: {
+            company_id: companyId,
+            customer_id: trade.customer_id,
+            type: LedgerType.ADJUSTMENT,
+            amount: -t.amount,
+            reference_id: trade.id,
+            description: `Takas İptali #${trade.id} (Para Üstü İptali)`,
+          },
+        });
+      }
+
       // Bakiye Etkisi = (Satış Tutarı - Alım Tutarı) - Ödenen Nakit
       const balanceImpact =
         Number(trade.sale_total) -

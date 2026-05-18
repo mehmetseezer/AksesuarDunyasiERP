@@ -15,6 +15,7 @@ import {
   ItemStatus,
   AuditAction,
   TransactionStatus,
+  LedgerType,
 } from '@prisma/client';
 
 @Injectable()
@@ -224,6 +225,32 @@ export class PurchaseService {
       }
 
       if (dto.customer_id) {
+        // Alım Kaydı (Müşteri bize mal verdi, borcu azaldı)
+        await tx.customerLedger.create({
+          data: {
+            company_id: companyId,
+            customer_id: dto.customer_id,
+            type: LedgerType.RETURN,
+            amount: -totalAmount,
+            reference_id: purchase.id,
+            description: `Alım #${purchase.id}`,
+          },
+        });
+
+        // Ödeme Kaydı (Biz müşteriye ödeme yaptık, borcu arttı)
+        if (totalReducedTlFromDebt > 0) {
+          await tx.customerLedger.create({
+            data: {
+              company_id: companyId,
+              customer_id: dto.customer_id,
+              type: LedgerType.CUSTOMER_PAYMENT,
+              amount: totalReducedTlFromDebt,
+              reference_id: purchase.id,
+              description: `Alım #${purchase.id} Ödemesi`,
+            },
+          });
+        }
+
         const balanceChange = totalReducedTlFromDebt - totalAmount;
         if (balanceChange !== 0) {
           await tx.customer.update({
@@ -585,12 +612,38 @@ export class PurchaseService {
           data: { total_debt: { decrement: debt } },
         });
       } else if (purchase.customer_id) {
+        // Alım İptal Kaydı (Ürün iade alındı, borç arttı)
+        await tx.customerLedger.create({
+          data: {
+            company_id: companyId,
+            customer_id: purchase.customer_id,
+            type: LedgerType.ADJUSTMENT,
+            amount: Number(purchase.total_amount),
+            reference_id: purchase.id,
+            description: `Alım İptali #${purchase.id} (Ürün Geri Alındı)`,
+          },
+        });
+
+        // Ödeme İptal Kaydı (Ödenen nakit geri alındı, borç azaldı)
+        if (Number(purchase.paid_amount) > 0) {
+          await tx.customerLedger.create({
+            data: {
+              company_id: companyId,
+              customer_id: purchase.customer_id,
+              type: LedgerType.ADJUSTMENT,
+              amount: -Number(purchase.paid_amount),
+              reference_id: purchase.id,
+              description: `Alım İptali #${purchase.id} (Ödeme Geri Alındı)`,
+            },
+          });
+        }
+
         const balanceChange =
           Number(purchase.total_amount) - Number(purchase.paid_amount);
         if (balanceChange !== 0) {
           await tx.customer.update({
             where: { id: purchase.customer_id },
-            data: { balance: { decrement: balanceChange } },
+            data: { balance: { increment: balanceChange } },
           });
         }
       }
