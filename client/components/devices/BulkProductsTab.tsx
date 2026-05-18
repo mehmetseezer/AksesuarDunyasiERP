@@ -87,7 +87,9 @@ export function BulkProductsTab({
       header: 'Ürün',
       render: (row) => (
         <div className="animate-fade-in-up">
-          <p className="font-bold text-sm tracking-tight">{row.brand} {row.model}</p>
+          <Link href={`/devices/bulk/${row.id}`} className="font-bold text-sm tracking-tight hover:text-primary transition-colors cursor-pointer">
+            {row.brand} {row.model}
+          </Link>
           <div className="flex flex-wrap gap-2 mt-1">
             {row.category && <span className="text-[10px] font-black uppercase text-primary/60 tracking-widest">{row.category}</span>}
             {row.barcode && <span className="text-[10px] font-mono text-muted-foreground bg-muted px-1 rounded">#{row.barcode}</span>}
@@ -131,7 +133,7 @@ export function BulkProductsTab({
       header: 'İşlemler',
       headerClassName: 'w-20',
       render: (row) => canEdit ? (
-        <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 justify-end">
           <Link href={`/devices/bulk/${row.id}`}>
             <Button size="sm" variant="ghost" className="h-8 w-8 p-0 hover:text-primary hover:bg-primary/5">
               <BarChart3 className="h-4 w-4" />

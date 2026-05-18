@@ -96,7 +96,9 @@ export function SingleDevicesTab({
       render: (row) => (
         <div className="animate-fade-in-up">
           <div className="flex items-center gap-2">
-            <p className="font-bold text-sm tracking-tight">{row.name}</p>
+            <Link href={`/devices/${row.id}`} className="font-bold text-sm tracking-tight hover:text-primary transition-colors cursor-pointer">
+              {row.name}
+            </Link>
             {row.device_condition === 'NEW' && <span className="badge-emerald text-[9px] font-black uppercase px-1.5 py-0">Sıfır</span>}
             {row.device_condition === 'USED' && <span className="badge-slate text-[9px] font-black uppercase px-1.5 py-0">İkinci El</span>}
             {row.device_condition === 'DISPLAY' && <span className="badge-amber text-[9px] font-black uppercase px-1.5 py-0">Teşhir</span>}
@@ -142,7 +144,7 @@ export function SingleDevicesTab({
       header: 'İşlemler',
       headerClassName: 'w-24',
       render: (row) => (
-        <div className="flex items-center gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 justify-end">
           <Link href={`/devices/${row.id}`}>
             <Button size="sm" variant="ghost" className="h-8 w-8 p-0 hover:text-primary hover:bg-primary/5">
               <BarChart3 className="h-4 w-4" />

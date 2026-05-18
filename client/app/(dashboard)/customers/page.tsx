@@ -75,8 +75,8 @@ export default function CustomersPage() {
       key: 'name',
       header: 'Müşteri',
       render: (row) => (
-        <Link href={`/customers/${row.id}`} className="flex flex-col hover:text-primary transition-colors">
-          <span className="font-semibold text-foreground">{row.name}</span>
+        <Link href={`/customers/${row.id}`} className="flex flex-col group">
+          <span className="font-semibold text-foreground group-hover:text-primary transition-colors">{row.name}</span>
           {row.identity_no && <span className="text-xs text-muted-foreground">TC: {row.identity_no}</span>}
         </Link>
       ),
