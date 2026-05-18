@@ -88,7 +88,7 @@ export function PriceCardPrintModal({ open, onClose, device }: PriceCardPrintMod
                       </div>
                       <div className="flex flex-col">
                         <span className="text-[9px] font-bold text-slate-400 uppercase">Pil Sağlığı</span>
-                        <span className="text-sm font-bold text-slate-700">%{device.battery_health}</span>
+                        <span className="text-base font-extrabold text-slate-900">%{device.battery_health}</span>
                       </div>
                     </div>
                   )}

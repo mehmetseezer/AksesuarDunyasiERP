@@ -49,7 +49,7 @@ export const BarcodeLabel = React.forwardRef<HTMLDivElement, BarcodeLabelProps>(
           
           <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', justifyContent: 'center', fontSize: '7px', fontWeight: '600' }}>
             {condition && <span style={{ border: '0.5px solid black', padding: '0 2px' }}>{condition}</span>}
-            {batteryHealth && <span>🔋%{batteryHealth}</span>}
+            {batteryHealth && <span style={{ fontSize: '8.5px', fontWeight: 'bold' }}>🔋%{batteryHealth}</span>}
             {warranty && <span style={{ border: '0.5px solid black', padding: '0 2px' }}>🛡️{warranty}</span>}
           </div>
           
