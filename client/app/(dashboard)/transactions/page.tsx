@@ -272,7 +272,14 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
     {
       key: 'status',
       header: 'Durum',
-      render: (row) => <TransactionStatusBadge status={row.status} />,
+      render: (row) => (
+        <div className="flex items-center gap-1.5">
+          <TransactionStatusBadge status={row.status} />
+          {row.trade_id && (
+            <span className="badge-indigo bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 text-[10px] px-1.5 py-0.5 font-semibold">Takas</span>
+          )}
+        </div>
+      ),
     },
     {
       key: 'actions',
@@ -431,7 +438,14 @@ function PurchasesTab({ employees, customers, suppliers }: { employees: FilterBa
     {
       key: 'status',
       header: 'Durum',
-      render: (row) => <TransactionStatusBadge status={row.status} />,
+      render: (row) => (
+        <div className="flex items-center gap-1.5">
+          <TransactionStatusBadge status={row.status} />
+          {row.trade_id && (
+            <span className="badge-indigo bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[10px] px-1.5 py-0.5 font-semibold">Takas Alımı</span>
+          )}
+        </div>
+      ),
     },
     {
       key: 'remaining',
@@ -942,6 +956,14 @@ export function SaleDetailModal({
           </div>
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">
+          {sale.trade_id && (
+            <div className="bg-purple-500/10 text-purple-600 dark:text-purple-400 p-3.5 rounded-xl border border-purple-500/20 text-xs leading-relaxed">
+              <span className="font-semibold text-purple-700 dark:text-purple-300 flex items-center gap-1.5 mb-0.5">
+                ⚡ Takas Entegrasyonu
+              </span>
+              Bu satış işlemi bir <strong>Takas Anlaşması</strong> kapsamında otomatik olarak oluşturulmuştur. İşlemi iptal etmek için lütfen <strong>Takas</strong> sekmesini kullanın.
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(sale.created_at)}</p></div>
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Müşteri</p><p className="font-medium">{sale.customer?.name ?? 'Anonim'}</p></div>
@@ -1094,8 +1116,15 @@ export function SaleDetailModal({
               </Button>
             )}
             {(isAdmin || isManager) && sale.status !== 'CANCELLED' && (
-              <Button variant="destructive" className="gap-2" onClick={handleCancel} disabled={isUpdating}>
-                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} Satışı İptal Et
+              <Button 
+                variant="destructive" 
+                className="gap-2" 
+                onClick={sale.trade_id ? undefined : handleCancel} 
+                disabled={isUpdating || !!sale.trade_id}
+                title={sale.trade_id ? "Takas işlemlerine bağlı satışlar doğrudan iptal edilemez." : ""}
+              >
+                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} 
+                {sale.trade_id ? "Takas Satışı İptal Edilemez" : "Satışı İptal Et"}
               </Button>
             )}
           </div>
@@ -1137,6 +1166,14 @@ export function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase:
           </div>
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">
+          {purchase.trade_id && (
+            <div className="bg-purple-500/10 text-purple-600 dark:text-purple-400 p-3.5 rounded-xl border border-purple-500/20 text-xs leading-relaxed">
+              <span className="font-semibold text-purple-700 dark:text-purple-300 flex items-center gap-1.5 mb-0.5">
+                ⚡ Takas Entegrasyonu
+              </span>
+              Bu alım işlemi bir <strong>Takas Anlaşması</strong> kapsamında otomatik olarak oluşturulmuştur. İşlemi iptal etmek için lütfen <strong>Takas</strong> sekmesini kullanın.
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Tarih</p><p className="font-medium">{dateStr(purchase.created_at)}</p></div>
             <div><p className="text-muted-foreground text-[10px] uppercase font-bold tracking-tight">Kaynak</p><p className="font-medium">{purchase.supplier?.name ?? purchase.customer?.name ?? '—'}</p></div>
@@ -1213,8 +1250,15 @@ export function PurchaseDetailModal({ purchase, onClose, onUpdate }: { purchase:
 
           {(isAdmin || isManager) && purchase.status !== 'CANCELLED' && (
             <div className="mt-2">
-              <Button variant="destructive" className="w-full gap-2" onClick={handleCancel} disabled={isUpdating}>
-                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} Alımı İptal Et
+              <Button 
+                variant="destructive" 
+                className="w-full gap-2" 
+                onClick={purchase.trade_id ? undefined : handleCancel} 
+                disabled={isUpdating || !!purchase.trade_id}
+                title={purchase.trade_id ? "Takas işlemlerine bağlı alımlar doğrudan iptal edilemez." : ""}
+              >
+                {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} 
+                {purchase.trade_id ? "Takas Alımı İptal Edilemez" : "Alımı İptal Et"}
               </Button>
               {error && <p className="text-[10px] text-destructive font-bold text-right mt-1 animate-pulse">{error}</p>}
             </div>

@@ -566,6 +566,11 @@ export class PurchaseService {
     if (!purchase) throw new NotFoundException('Alım bulunamadı');
     if (purchase.status === TransactionStatus.CANCELLED)
       throw new BadRequestException('Bu alım zaten iptal edilmiş');
+    if (purchase.trade_id) {
+      throw new BadRequestException(
+        'Bu alım bir takas işlemine bağlıdır. Lütfen işlemi iptal etmek için Takas ekranını kullanın.',
+      );
+    }
     if ((purchase as any).supplierReturns.length > 0) {
       throw new BadRequestException(
         'Bu alımın aktif tedarikçi iadeleri var. Önce iadeleri iptal etmelisiniz.',

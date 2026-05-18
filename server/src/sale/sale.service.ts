@@ -692,6 +692,11 @@ export class SaleService {
     if (!sale) throw new NotFoundException('Satış bulunamadı');
     if (sale.status === TransactionStatus.CANCELLED)
       throw new BadRequestException('Bu satış zaten iptal edilmiş');
+    if (sale.trade_id) {
+      throw new BadRequestException(
+        'Bu satış bir takas işlemine bağlıdır. Lütfen işlemi iptal etmek için Takas ekranını kullanın.',
+      );
+    }
     if ((sale as any).returns.length > 0) {
       throw new BadRequestException(
         'Bu satışın aktif iadeleri var. Önce iadeleri iptal etmelisiniz.',
