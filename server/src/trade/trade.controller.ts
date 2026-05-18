@@ -34,7 +34,7 @@ export class TradeController {
   constructor(private readonly tradeService: TradeService) {}
 
   @Post()
-  @Roles(Role.ADMIN, Role.MANAGER)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.STAFF)
   @ApiOperation({ summary: 'Takas işlemi oluştur' })
   @ApiResponse({ status: 201, description: 'Takas başarıyla gerçekleştirildi' })
   @ApiResponse({ status: 400, description: 'Geçersiz veri veya yetersiz stok' })

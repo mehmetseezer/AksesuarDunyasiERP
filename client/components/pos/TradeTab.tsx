@@ -39,6 +39,7 @@ interface TradeInItem {
   condition_note?: string;
   capacity?: string;
   warranty?: string;
+  battery_health?: number;
 }
 
 interface TradeSaleItem {
@@ -59,6 +60,10 @@ export function TradeTab() {
   const [tradeInName, setTradeInName] = useState('');
   const [tradeInCost, setTradeInCost] = useState('');
   const [tradeInCondition, setTradeInCondition] = useState<DeviceCondition>('USED');
+  const [tradeInCapacity, setTradeInCapacity] = useState('');
+  const [tradeInBatteryHealth, setTradeInBatteryHealth] = useState('');
+  const [tradeInWarranty, setTradeInWarranty] = useState('');
+  const [tradeInConditionNote, setTradeInConditionNote] = useState('');
   const [tradeInItems, setTradeInItems] = useState<TradeInItem[]>([]);
 
   const [saleTab, setSaleTab] = useState<'bulk' | 'single'>('bulk');
@@ -109,8 +114,14 @@ export function TradeTab() {
       name: tradeInName,
       unit_cost: parseFloat(tradeInCost),
       device_condition: tradeInCondition,
+      capacity: tradeInCapacity || undefined,
+      battery_health: tradeInBatteryHealth ? parseInt(tradeInBatteryHealth) : undefined,
+      warranty: tradeInWarranty || undefined,
+      condition_note: tradeInConditionNote || undefined,
     }]);
     setTradeInImei(''); setTradeInName(''); setTradeInCost('');
+    setTradeInCapacity(''); setTradeInBatteryHealth(''); setTradeInWarranty(''); setTradeInConditionNote('');
+    setTradeInCondition('USED');
   };
 
   const addSaleItem = (product: BulkProduct | SingleDevice, type: 'bulk' | 'single') => {
@@ -153,10 +164,20 @@ export function TradeTab() {
     
     setIsSubmitting(true);
     try {
-      await api.post('/sales/trade', {
+      await api.post('/trades', {
         customer_id: parseInt(customerId),
         employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
-        trade_in_items: tradeInItems,
+        trade_in_items: tradeInItems.map(i => ({
+          single_device_imei: i.imei,
+          name: i.name,
+          unit_cost: i.unit_cost,
+          device_condition: i.device_condition,
+          condition_note: i.condition_note || undefined,
+          capacity: i.capacity || undefined,
+          warranty: i.warranty || undefined,
+          battery_health: i.battery_health ? parseInt(String(i.battery_health)) : undefined,
+          quantity: 1
+        })),
         sale_items: saleItems.map(i => ({
           bulk_product_id: i.type === 'bulk' ? i.product.id : undefined,
           single_device_id: i.type === 'single' ? i.product.id : undefined,
@@ -187,13 +208,62 @@ export function TradeTab() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-6 flex flex-col gap-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="form-field"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">IMEI / Seri No</Label><Input placeholder="IMEI Girin" value={tradeInImei} onChange={(e) => setTradeInImei(e.target.value)} className="h-11 font-mono font-bold" /></div>
-              <div className="form-field"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cihaz Adı</Label><Input placeholder="iPhone 12 Pro..." value={tradeInName} onChange={(e) => setTradeInName(e.target.value)} className="h-11 font-bold" /></div>
+            <div className="grid grid-cols-1 gap-4">
+              <div className="form-field">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">IMEI / Seri No *</Label>
+                <Input placeholder="IMEI Girin" value={tradeInImei} onChange={(e) => setTradeInImei(e.target.value)} className="h-11 font-mono font-bold" />
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
-               <div className="form-field"><Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Alış Fiyatı (₺)</Label><Input type="number" placeholder="0.00" value={tradeInCost} onChange={(e) => setTradeInCost(e.target.value)} className="h-11 font-bold" /></div>
-               <div className="form-field flex items-end"><Button onClick={addTradeIn} className="w-full h-11 font-bold gap-2" variant="secondary"><Plus className="h-4 w-4" /> LİSTEYE EKLE</Button></div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="form-field">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Cihaz Adı *</Label>
+                <Input placeholder="iPhone 12 Pro..." value={tradeInName} onChange={(e) => setTradeInName(e.target.value)} className="h-11 font-bold" />
+              </div>
+              <div className="form-field">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Hafıza</Label>
+                <Select value={tradeInCapacity} onValueChange={setTradeInCapacity}>
+                  <SelectTrigger className="h-11 font-bold bg-white"><SelectValue placeholder="Seç" /></SelectTrigger>
+                  <SelectContent>
+                    {['64GB', '128GB', '256GB', '512GB', '1TB'].map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="form-field">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Batarya (%)</Label>
+                <Input type="number" placeholder="87" value={tradeInBatteryHealth} onChange={(e) => setTradeInBatteryHealth(e.target.value)} className="h-11 font-bold" />
+              </div>
+              <div className="form-field">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Garanti</Label>
+                <Input placeholder="12 Ay" value={tradeInWarranty} onChange={(e) => setTradeInWarranty(e.target.value)} className="h-11 font-bold" />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="form-field">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Kozmetik Durum</Label>
+                <Select value={tradeInCondition} onValueChange={(val) => setTradeInCondition(val as DeviceCondition)}>
+                  <SelectTrigger className="h-11 font-bold bg-white"><SelectValue placeholder="Seç" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="NEW">Sıfır</SelectItem>
+                    <SelectItem value="USED">İkinci El</SelectItem>
+                    <SelectItem value="DISPLAY">Teşhir</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="form-field">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Durum Notu</Label>
+                <Input placeholder="Örn: Çizik yok, tamirsiz..." value={tradeInConditionNote} onChange={(e) => setTradeInConditionNote(e.target.value)} className="h-11 font-bold" />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+               <div className="form-field">
+                 <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Alış Fiyatı (₺) *</Label>
+                 <Input type="number" placeholder="0.00" value={tradeInCost} onChange={(e) => setTradeInCost(e.target.value)} className="h-11 font-bold" />
+               </div>
+               <div className="form-field flex items-end">
+                 <Button onClick={addTradeIn} className="w-full h-11 font-bold gap-2" variant="secondary"><Plus className="h-4 w-4" /> LİSTEYE EKLE</Button>
+               </div>
             </div>
 
             {tradeInItems.length > 0 && (
@@ -210,7 +280,16 @@ export function TradeTab() {
                   <tbody className="divide-y divide-border/40">
                     {tradeInItems.map((item, i) => (
                       <tr key={i} className="hover:bg-muted/20 transition-colors">
-                        <td className="px-4 py-3 font-bold">{item.name}</td>
+                        <td className="px-4 py-3 font-bold">
+                          <div>{item.name}</div>
+                          {(item.capacity || item.device_condition || item.battery_health) ? (
+                            <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 mt-1 font-medium">
+                              {item.capacity && <Badge variant="secondary" className="px-1 py-0 text-[9px] font-bold h-4 bg-slate-100 text-slate-800 border-none">{item.capacity}</Badge>}
+                              {item.device_condition && <Badge variant="outline" className="px-1 py-0 text-[9px] font-bold h-4 border-slate-200 text-slate-700">{item.device_condition === 'NEW' ? 'Sıfır' : item.device_condition === 'USED' ? 'İkinci El' : 'Teşhir'}</Badge>}
+                              {item.battery_health && <span className="opacity-75">Pil: %{item.battery_health}</span>}
+                            </div>
+                          ) : null}
+                        </td>
                         <td className="px-4 py-3 font-mono opacity-60">{item.imei}</td>
                         <td className="px-4 py-3 font-bold"><Money amount={item.unit_cost} /></td>
                         <td className="px-4 py-3"><button onClick={() => setTradeInItems(prev => prev.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button></td>

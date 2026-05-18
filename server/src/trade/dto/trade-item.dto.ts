@@ -73,4 +73,10 @@ export class TradeItemDto {
   @IsOptional()
   @IsString()
   warranty?: string;
+
+  @ApiPropertyOptional({ example: 85 })
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  battery_health?: number;
 }

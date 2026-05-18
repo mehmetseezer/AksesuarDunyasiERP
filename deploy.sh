@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Configuration
-PROJECT_DIR="/home/ubuntu/Nexus" # Update this to your project path on the server
+PROJECT_DIR="/root/AksesuarDunyasiERP"
 BRANCH="main"
 
 echo "🚀 Starting deployment..."
@@ -13,9 +13,15 @@ cd $PROJECT_DIR || { echo "❌ Project directory not found!"; exit 1; }
 echo "📥 Pulling latest changes from $BRANCH..."
 git pull origin $BRANCH
 
+# Gerekli klasörleri oluştur ve yetkilendir (Carousel ve Ürün görselleri için)
+echo "📁 Preparing upload directories..."
+mkdir -p server/uploads/carousel
+mkdir -p server/uploads/products
+chmod -R 777 server/uploads/
+
 # Rebuild and restart containers
 echo "🏗️ Building and starting containers..."
-docker compose -f docker-compose.yml up -d --build
+docker compose up -d --build
 
 # Optional: Clean up old images
 echo "🧹 Cleaning up unused Docker images..."

@@ -108,6 +108,7 @@ export class TradeService {
                 condition_note: item.condition_note || existing.condition_note,
                 capacity: (item as any).capacity,
                 warranty: (item as any).warranty,
+                battery_health: (item as any).battery_health,
               },
             });
             singleDeviceId = updated.id;
@@ -123,6 +124,7 @@ export class TradeService {
                 condition_note: item.condition_note,
                 capacity: (item as any).capacity,
                 warranty: (item as any).warranty,
+                battery_health: (item as any).battery_health,
               } as any,
             });
             singleDeviceId = newUsed.id;
