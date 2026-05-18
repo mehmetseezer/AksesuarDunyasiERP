@@ -211,9 +211,35 @@ export class PurchaseService {
         }
       }
 
+      let absorbedCredit = 0;
+      let finalPaidAmount = totalReducedTlFromDebt;
+      let finalPaidAmountUsd = dto.payment_currency === 'USD' ? dto.paid_amount_usd : null;
+
+      if (dto.supplier_id) {
+        const supplier = await tx.supplier.findUnique({
+          where: { id: dto.supplier_id },
+        });
+        if (supplier && Number(supplier.total_debt) < 0) {
+          const creditAmount = Math.abs(Number(supplier.total_debt));
+          const remainingPurchaseDebt = totalAmount - totalReducedTlFromDebt;
+          absorbedCredit = Math.min(creditAmount, remainingPurchaseDebt);
+
+          if (absorbedCredit > 0) {
+            finalPaidAmount = totalReducedTlFromDebt + absorbedCredit;
+            if (dto.payment_currency === 'USD' && currentRate > 0) {
+              finalPaidAmountUsd = finalPaidAmount / currentRate;
+            }
+          }
+        }
+      }
+
       await tx.purchase.update({
         where: { id: purchase.id },
-        data: { total_amount: totalAmount },
+        data: {
+          total_amount: totalAmount,
+          paid_amount: finalPaidAmount,
+          paid_amount_usd: finalPaidAmountUsd,
+        },
       });
 
       const remaining = totalAmount - totalReducedTlFromDebt;

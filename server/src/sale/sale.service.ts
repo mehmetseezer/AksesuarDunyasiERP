@@ -92,6 +92,28 @@ export class SaleService {
         totalPaidTl = paidUsd * currentUsdRate;
       }
 
+      let absorbedCredit = 0;
+      let finalPaidTl = totalPaidTl;
+      let finalPaidUsd = dto.payment_currency === 'USD' ? paidUsd : null;
+
+      if (dto.customer_id) {
+        const customer = await tx.customer.findUnique({
+          where: { id: dto.customer_id },
+        });
+        if (customer && Number(customer.balance) < 0) {
+          const creditAmount = Math.abs(Number(customer.balance));
+          const remainingSaleDebt = totalAmount - totalPaidTl;
+          absorbedCredit = Math.min(creditAmount, remainingSaleDebt);
+
+          if (absorbedCredit > 0) {
+            finalPaidTl = totalPaidTl + absorbedCredit;
+            if (dto.payment_currency === 'USD' && currentUsdRate > 0) {
+              finalPaidUsd = finalPaidTl / currentUsdRate;
+            }
+          }
+        }
+      }
+
       // 2. Satış Kaydını Oluştur
       const sale = await tx.sale.create({
         data: {
@@ -99,8 +121,8 @@ export class SaleService {
           employee_id: targetEmployeeId,
           customer_id: dto.customer_id,
           total_amount: totalAmount,
-          paid_amount: totalPaidTl,
-          paid_amount_usd: dto.payment_currency === 'USD' ? paidUsd : null,
+          paid_amount: finalPaidTl,
+          paid_amount_usd: finalPaidUsd,
           payment_currency: dto.payment_currency || 'TL',
           profit: profit,
           description: dto.description,
@@ -194,7 +216,21 @@ export class SaleService {
           });
         }
 
-        const remaining = totalAmount - dto.paid_amount;
+        // Alacaktan Mahsup Kaydı
+        if (absorbedCredit > 0) {
+          await tx.customerLedger.create({
+            data: {
+              company_id: companyId,
+              customer_id: dto.customer_id,
+              type: LedgerType.CUSTOMER_PAYMENT,
+              amount: -absorbedCredit,
+              reference_id: sale.id,
+              description: `Satış #${sale.id} (Alacaktan Mahsup)`,
+            },
+          });
+        }
+
+        const remaining = totalAmount - totalPaidTl;
         if (remaining !== 0) {
           await tx.customer.update({
             where: { id: dto.customer_id },
