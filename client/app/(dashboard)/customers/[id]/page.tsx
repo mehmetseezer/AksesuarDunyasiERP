@@ -380,13 +380,13 @@ export default function CustomerDetailPage() {
       </div>
 
       <div className="grid gap-6">
-        <Tabs defaultValue="ledger" className="w-full">
+        <Tabs defaultValue="sales" className="w-full">
           <div className="flex items-center justify-between border-b border-border/60 mb-4">
             <TabsList className="bg-transparent h-auto p-0 gap-6">
               <TabsTrigger value="sales" className="tab-trigger"><ShoppingCart className="h-4 w-4" /> Satışlar</TabsTrigger>
               <TabsTrigger value="purchases" className="tab-trigger"><Package className="h-4 w-4" /> Alımlar</TabsTrigger>
               <TabsTrigger value="trades" className="tab-trigger"><Repeat className="h-4 w-4" /> Takaslar</TabsTrigger>
-              <TabsTrigger value="ledger" className="tab-trigger font-bold text-primary"><CreditCard className="h-4 w-4" /> Defter</TabsTrigger>
+              <TabsTrigger value="ledger" className="tab-trigger"><CreditCard className="h-4 w-4" /> Defter</TabsTrigger>
               <TabsTrigger value="returns" className="tab-trigger"><RotateCcw className="h-4 w-4" /> İadeler</TabsTrigger>
             </TabsList>
           </div>
