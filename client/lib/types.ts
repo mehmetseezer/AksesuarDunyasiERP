@@ -154,6 +154,8 @@ export interface Sale {
   customer_id: number | null;
   total_amount: string;
   paid_amount: string;
+  cash_amount?: string;
+  card_amount?: string;
   paid_amount_usd?: string | number | null;
   payment_currency?: string | null;
   profit: string;
@@ -170,6 +172,7 @@ export interface Sale {
   items?: SaleItem[];
   commissions?: Commission[];
   supplierReturns?: SupplierReturn[];
+  trade?: any;
 }
 
 export interface PurchaseItem {
@@ -250,6 +253,8 @@ export interface Trade {
   sale_total: string;
   remaining_amount: string;
   paid_amount: string;
+  cash_amount?: string;
+  card_amount?: string;
   trade_id: string | null;
   description: string | null;
   status: TransactionStatus;

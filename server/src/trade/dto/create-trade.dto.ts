@@ -40,12 +40,32 @@ export class CreateTradeDto {
 
   @ApiProperty({
     example: 1000.0,
-    description: 'Fark için alınan nakit ödeme tutarı',
+    description: 'Fark için alınan toplam ödeme tutarı',
   })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Type(() => Number)
   paid_amount: number;
+
+  @ApiPropertyOptional({
+    example: 500.0,
+    description: 'Nakit ödeme tutarı',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Type(() => Number)
+  cash_amount?: number;
+
+  @ApiPropertyOptional({
+    example: 500.0,
+    description: 'Kredi kartı ödeme tutarı',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Type(() => Number)
+  card_amount?: number;
 
   @ApiPropertyOptional({
     example: 'iPhone 11 takas ile iPhone 15 alımı',

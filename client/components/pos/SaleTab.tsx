@@ -31,7 +31,8 @@ export function SaleTab({ activeTab }: { activeTab: string }) {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [paidAmount, setPaidAmount] = useState('');
+  const [cashAmount, setCashAmount] = useState('');
+  const [cardAmount, setCardAmount] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [productView, setProductView] = useState<'bulk' | 'single'>('bulk');
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -41,7 +42,8 @@ export function SaleTab({ activeTab }: { activeTab: string }) {
   const [description, setDescription] = useState('');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [shouldPrintReceipt, setShouldPrintReceipt] = useState(false);
-  const [paymentCurrency, setPaymentCurrency] = useState<'TL' | 'USD'>('TL');
+
+  const paidAmount = ((parseFloat(cashAmount) || 0) + (parseFloat(cardAmount) || 0)).toFixed(2);
   
   const barcodeBuffer = useRef<string>('');
   const lastKeyTime = useRef<number>(0);
@@ -109,11 +111,9 @@ export function SaleTab({ activeTab }: { activeTab: string }) {
 
   // Otomatik ödeme tutarı güncellemesi
   useEffect(() => {
-    if (parseFloat(paidAmount) === prevTotalRef.current || paidAmount === '') {
-      setPaidAmount(total.toFixed(2));
-    }
-    prevTotalRef.current = total;
-  }, [total, paidAmount, prevTotalRef]);
+    setCashAmount(total.toFixed(2));
+    setCardAmount('');
+  }, [total]);
 
   const handleBarcodeScan = async (code: string) => {
     try {
@@ -243,13 +243,18 @@ export function SaleTab({ activeTab }: { activeTab: string }) {
         quantity: i.quantity,
         unit_price: i.unit_price,
       }));
+
+      const parsedCash = parseFloat(cashAmount) || 0;
+      const parsedCard = parseFloat(cardAmount) || 0;
+
       await api.post('/sales', {
         items,
         customer_id: customer?.id ?? null,
         employee_id: selectedEmployeeId ? parseInt(selectedEmployeeId) : undefined,
-        paid_amount: paymentCurrency === 'TL' ? parseFloat(paidAmount) || 0 : 0,
-        paid_amount_usd: paymentCurrency === 'USD' ? parseFloat(paidAmount) || 0 : undefined,
-        payment_currency: paymentCurrency,
+        paid_amount: parsedCash + parsedCard,
+        cash_amount: parsedCash,
+        card_amount: parsedCard,
+        payment_currency: 'TL',
         description: description,
         supplier_id: sId,
         supplier_amount: sAmount,
@@ -262,7 +267,8 @@ export function SaleTab({ activeTab }: { activeTab: string }) {
       toast.success('Satış başarıyla tamamlandı!');
       clearCart();
       setCustomer(null);
-      setPaidAmount('');
+      setCashAmount('');
+      setCardAmount('');
       setDescription('');
       setRedirectSupplierId('');
       setRedirectAmount('');
@@ -303,8 +309,10 @@ export function SaleTab({ activeTab }: { activeTab: string }) {
       <CartSidebar 
         cart={cart}
         total={total}
-        paidAmount={paidAmount}
-        setPaidAmount={setPaidAmount}
+        cashAmount={cashAmount}
+        setCashAmount={setCashAmount}
+        cardAmount={cardAmount}
+        setCardAmount={setCardAmount}
         customer={customer}
         setCustomer={setCustomer}
         employees={employees}
@@ -319,8 +327,6 @@ export function SaleTab({ activeTab }: { activeTab: string }) {
         onUpdatePrice={updatePrice}
         shouldPrintReceipt={shouldPrintReceipt}
         setShouldPrintReceipt={setShouldPrintReceipt}
-        paymentCurrency={paymentCurrency}
-        setPaymentCurrency={setPaymentCurrency}
       />
 
       <BarcodeScanner

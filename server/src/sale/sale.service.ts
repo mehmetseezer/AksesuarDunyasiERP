@@ -114,6 +114,12 @@ export class SaleService {
         }
       }
 
+      let cashAmount = Number(dto.cash_amount || 0);
+      let cardAmount = Number(dto.card_amount || 0);
+      if (cashAmount === 0 && cardAmount === 0 && totalPaidTl > 0) {
+        cashAmount = totalPaidTl;
+      }
+
       // 2. Satış Kaydını Oluştur
       const sale = await tx.sale.create({
         data: {
@@ -122,6 +128,8 @@ export class SaleService {
           customer_id: dto.customer_id,
           total_amount: totalAmount,
           paid_amount: finalPaidTl,
+          cash_amount: cashAmount,
+          card_amount: cardAmount,
           paid_amount_usd: finalPaidUsd,
           payment_currency: dto.payment_currency || 'TL',
           profit: profit,
@@ -492,65 +500,152 @@ export class SaleService {
     const customer_id = pagination.customer_id || pagination.customerId;
     const employee_id = pagination.employee_id || pagination.employeeId;
     const supplier_id = pagination.supplier_id || pagination.supplierId;
+    const deviceCondition = pagination.deviceCondition;
+    const minBattery = pagination.minBattery;
+    const maxBattery = pagination.maxBattery;
+    const type = pagination.type;
+
+    const andConditions: Prisma.SaleWhereInput[] = [];
+
+    if (customer_id) {
+      andConditions.push({ customer_id: Number(customer_id) });
+    }
+
+    if (employee_id) {
+      andConditions.push({ employee_id: Number(employee_id) });
+    }
 
     if (supplier_id) {
-      where.items = {
-        some: {
-          OR: [
-            {
-              singleDevice: {
-                purchaseItems: {
-                  some: {
-                    purchase: { supplier_id: Number(supplier_id) },
+      andConditions.push({
+        items: {
+          some: {
+            OR: [
+              {
+                singleDevice: {
+                  purchaseItems: {
+                    some: {
+                      purchase: { supplier_id: Number(supplier_id) },
+                    },
                   },
                 },
               },
-            },
-            {
-              bulkProduct: {
-                purchaseItems: {
-                  some: {
-                    purchase: { supplier_id: Number(supplier_id) },
+              {
+                bulkProduct: {
+                  purchaseItems: {
+                    some: {
+                      purchase: { supplier_id: Number(supplier_id) },
+                    },
                   },
                 },
               },
-            },
-          ],
+            ],
+          },
         },
-      };
+      });
     }
 
     if (startDate || endDate) {
-      where.created_at = {};
-      if (startDate) where.created_at.gte = new Date(startDate);
+      const dateFilter: Prisma.DateTimeFilter = {};
+      if (startDate) dateFilter.gte = new Date(startDate);
       if (endDate) {
         const end = new Date(endDate);
         end.setHours(23, 59, 59, 999);
-        where.created_at.lte = end;
+        dateFilter.lte = end;
       }
+      andConditions.push({ created_at: dateFilter });
     }
 
     if (minAmount !== undefined || maxAmount !== undefined) {
-      where.total_amount = {};
-      if (minAmount !== undefined) where.total_amount.gte = minAmount;
-      if (maxAmount !== undefined) where.total_amount.lte = maxAmount;
+      const amtFilter: Prisma.DecimalFilter = {};
+      if (minAmount !== undefined) amtFilter.gte = minAmount;
+      if (maxAmount !== undefined) amtFilter.lte = maxAmount;
+      andConditions.push({ total_amount: amtFilter });
     }
 
     if (search) {
-      where.OR = [
-        { customer: { name: { contains: search } } },
-        { employee: { name: { contains: search } } },
-      ];
+      andConditions.push({
+        OR: [
+          { customer: { name: { contains: search } } },
+          { employee: { name: { contains: search } } },
+          {
+            items: {
+              some: {
+                OR: [
+                  {
+                    singleDevice: {
+                      OR: [
+                        { name: { contains: search } },
+                        { imei: { contains: search } },
+                      ],
+                    },
+                  },
+                  {
+                    bulkProduct: {
+                      OR: [
+                        { brand: { contains: search } },
+                        { model: { contains: search } },
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      });
     }
 
     if (imei) {
-      where.items = {
-        some: {
-          singleDevice: {
-            imei: { contains: imei },
+      andConditions.push({
+        items: {
+          some: {
+            singleDevice: {
+              imei: { contains: imei },
+            },
           },
         },
-      };
+      });
+    }
+
+    if (deviceCondition) {
+      andConditions.push({
+        items: {
+          some: {
+            singleDevice: {
+              device_condition: deviceCondition as any,
+            },
+          },
+        },
+      });
+    }
+
+    if (minBattery !== undefined || maxBattery !== undefined) {
+      const batteryFilter: Prisma.IntFilter = {};
+      if (minBattery !== undefined) batteryFilter.gte = Number(minBattery);
+      if (maxBattery !== undefined) batteryFilter.lte = Number(maxBattery);
+      andConditions.push({
+        items: {
+          some: {
+            singleDevice: {
+              battery_health: batteryFilter,
+            },
+          },
+        },
+      });
+    }
+
+    if (type === 'device') {
+      andConditions.push({
+        items: {
+          some: {
+            single_device_id: { not: null },
+          },
+        },
+      });
+    }
+
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
 
     const [data, total] = await Promise.all([
@@ -573,6 +668,7 @@ export class SaleService {
                       purchase: {
                         include: {
                           supplier: { select: { name: true, id: true } },
+                          customer: { select: { name: true, id: true } },
                         },
                       },
                     },
@@ -587,6 +683,44 @@ export class SaleService {
       this.prisma.sale.count({ where }),
     ]);
 
+    let stats: any = null;
+    if (type === 'device') {
+      // Calculate total single devices sold and total profit for them in the filtered range
+      const saleItems = await this.prisma.saleItem.findMany({
+        where: {
+          single_device_id: { not: null },
+          sale: where,
+        },
+        select: {
+          quantity: true,
+          unit_price: true,
+          singleDevice: {
+            select: {
+              purchase_price: true,
+            },
+          },
+        },
+      });
+
+      let totalSold = 0;
+      let totalProfit = 0;
+
+      for (const item of saleItems) {
+        if (item.singleDevice) {
+          const purchasePrice = Number(item.singleDevice.purchase_price);
+          const salePrice = Number(item.unit_price);
+          const qty = item.quantity || 1;
+          totalSold += qty;
+          totalProfit += (salePrice - purchasePrice) * qty;
+        }
+      }
+
+      stats = {
+        totalSold,
+        totalProfit,
+      };
+    }
+
     return {
       data,
       meta: {
@@ -595,6 +729,7 @@ export class SaleService {
         limit,
         totalPages: Math.ceil(total / limit),
       },
+      stats,
     };
   }
 
@@ -641,7 +776,11 @@ export class SaleService {
       // 1. Satışı güncelle
       const updatedSale = await tx.sale.update({
         where: { id },
-        data: { paid_amount: newAmount },
+        data: { 
+          paid_amount: newAmount,
+          cash_amount: newAmount,
+          card_amount: 0,
+        },
       });
 
       // 2. Kasayı güncelle

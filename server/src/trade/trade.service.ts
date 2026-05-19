@@ -43,7 +43,18 @@ export class TradeService {
     }
 
     const remainingAmount = saleTotal - tradeInValue;
-    const paidAmount = dto.paid_amount;
+
+    // Determine cash and card amounts
+    let cashAmount = Number(dto.cash_amount ?? 0);
+    let cardAmount = Number(dto.card_amount ?? 0);
+
+    // Backwards compatibility if cash_amount and card_amount are not specified but paid_amount is:
+    if (dto.cash_amount === undefined && dto.card_amount === undefined && dto.paid_amount > 0) {
+      cashAmount = dto.paid_amount;
+      cardAmount = 0;
+    }
+
+    const paidAmount = cashAmount + cardAmount;
 
     // 4. Transaction başlat
     return this.prisma.$transaction(async (tx) => {
@@ -229,6 +240,8 @@ export class TradeService {
           customer_id: customer.id,
           total_amount: saleTotal,
           paid_amount: remainingAmount > 0 ? tradeInValue + paidAmount : saleTotal,
+          cash_amount: remainingAmount > 0 ? cashAmount : 0,
+          card_amount: remainingAmount > 0 ? cardAmount : 0,
           profit: 0,
           trade_id: uuidv4(),
           usd_rate: currentUsdRate,
@@ -312,6 +325,8 @@ export class TradeService {
           sale_total: saleTotal,
           remaining_amount: remainingAmount,
           paid_amount: paidAmount,
+          cash_amount: cashAmount,
+          card_amount: cardAmount,
           trade_id: uuidv4(),
           description: dto.description,
           usd_rate: currentUsdRate,
@@ -408,7 +423,7 @@ export class TradeService {
             type: CashTransactionType.SALE_INCOME,
             amount: paidAmount,
             reference_id: sale.id,
-            description: `Takas Satış #${sale.id}`,
+            description: `Takas Satış #${sale.id}${cardAmount > 0 ? ` (Nakit: ${cashAmount}, Kart: ${cardAmount})` : ''}`,
           },
         });
 
@@ -421,7 +436,7 @@ export class TradeService {
             amount: paidAmount,
             usd_rate: currentUsdRate,
             category: 'SATIŞ',
-            description: `Müşteri: ${customer.name} - Takas farkı peşinatı`,
+            description: `Müşteri: ${customer.name} - Takas farkı peşinatı${cardAmount > 0 ? ` (Nakit: ${cashAmount}, Kart: ${cardAmount})` : ''}`,
           },
         });
       }
@@ -737,7 +752,7 @@ export class TradeService {
         where: { company_id: companyId },
       });
       if (cashRegister) {
-        // Ödenen nakit tutarı kasadan düş (Müşteri bize para vermişti, şimdi geri veriyoruz)
+        // Ödenen tutarı kasadan düş (Müşteri bize para vermişti, şimdi geri veriyoruz)
         if (Number(trade.paid_amount) > 0) {
           await tx.cashRegister.update({
             where: { id: cashRegister.id },
@@ -750,7 +765,7 @@ export class TradeService {
               type: CashTransactionType.REFUND_OUT,
               amount: trade.paid_amount,
               reference_id: trade.id,
-              description: `Takas İptali #${trade.id} (Nakit İadesi)`,
+              description: `Takas İptali #${trade.id} (Ödeme İadesi)${Number(trade.card_amount) > 0 ? ` (Nakit: ${trade.cash_amount}, Kart: ${trade.card_amount})` : ''}`,
             },
           });
         }

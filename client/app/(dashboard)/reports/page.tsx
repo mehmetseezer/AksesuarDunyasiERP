@@ -58,6 +58,7 @@ import api from '@/lib/axios';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import { InventoryFilterBar, FilterOption } from '@/components/inventory/InventoryFilterBar';
 
 
 
@@ -340,7 +341,7 @@ export default function ReportsPage() {
         </TabsList>
 
         <TabsContent value="end-of-day" className="mt-4"><EndOfDayTab /></TabsContent>
-        <TabsContent value="detailed-sales" className="mt-4"><DetailedSalesTab /></TabsContent>
+        <TabsContent value="detailed-sales" className="mt-4"><DetailedSalesTab startDate={startDate} endDate={endDate} /></TabsContent>
         <TabsContent value="sales" className="mt-4"><SalesReportTab startDate={startDate} endDate={endDate} /></TabsContent>
         <TabsContent value="productivity" className="mt-4"><EmployeeProductivityTab startDate={startDate} endDate={endDate} /></TabsContent>
         <TabsContent value="top" className="mt-4"><TopProductsTab startDate={startDate} endDate={endDate} /></TabsContent>
@@ -415,6 +416,17 @@ function EndOfDayTab() {
               <CardContent className="p-4 text-center">
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Satış Toplamı</p>
                 <Money amount={data.summary.totalSales} layout="vertical" valueClassName="text-xl sm:text-2xl font-black text-primary" className="mx-auto" />
+                <div className="flex flex-wrap justify-center gap-2 mt-2 text-[10px] font-bold text-muted-foreground border-t border-primary/10 pt-2">
+                  <span>Nakit: <Money amount={data.details.sales.reduce((acc: number, s: any) => acc + Number(s.cash_amount || 0), 0)} /></span>
+                  <span className="text-muted-foreground/30">|</span>
+                  <span>Kart: <Money amount={data.details.sales.reduce((acc: number, s: any) => acc + Number(s.card_amount || 0), 0)} /></span>
+                  {data.details.sales.some((s: any) => s.trade) && (
+                    <>
+                      <span className="text-muted-foreground/30">|</span>
+                      <span className="text-amber-600">Takas: <Money amount={data.details.sales.reduce((acc: number, s: any) => acc + (s.trade ? Math.min(Number(s.total_amount), Number(s.trade.trade_in_value)) : 0), 0)} /></span>
+                    </>
+                  )}
+                </div>
               </CardContent>
             </Card>
             <Card className="bg-success/5 border-success/20 shadow-sm overflow-hidden group hover:border-success/40 transition-all">
@@ -488,7 +500,12 @@ function EndOfDayTab() {
                           <td className="px-6 py-4">
                             <div className="flex flex-col">
                               <span className="font-bold">{s.customer?.name || 'Genel Müşteri'}</span>
-                              <span className="text-[10px] text-muted-foreground">{s.employee?.name} tarafından</span>
+                              <span className="text-[10px] text-muted-foreground mb-1">{s.employee?.name} tarafından</span>
+                              <div className="flex flex-wrap gap-1.5 mt-1">
+                                {Number(s.cash_amount) > 0 && <span className="text-[9px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-black border border-emerald-100">Nakit: ₺{Number(s.cash_amount).toLocaleString('tr-TR')}</span>}
+                                {Number(s.card_amount) > 0 && <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded font-black border border-blue-100">Kart: ₺{Number(s.card_amount).toLocaleString('tr-TR')}</span>}
+                                {s.trade && <span className="text-[9px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded font-black border border-amber-100">Takas: ₺{Math.min(Number(s.total_amount), Number(s.trade.trade_in_value)).toLocaleString('tr-TR')}</span>}
+                              </div>
                             </div>
                           </td>
                           <td className="px-6 py-4">
@@ -630,7 +647,12 @@ async function exportToPDF(data: any, date: string, companyName: string) {
   doc.setTextColor(100); 
   doc.text(`${tr('Tarih')}: ${tr(formattedDate)}`, 14, 39);
 
-  (doc as any).lastAutoTable = { finalY: 40 };
+  const totalCashSales = data.details.sales.reduce((acc: number, s: any) => acc + Number(s.cash_amount || 0), 0);
+  const totalCardSales = data.details.sales.reduce((acc: number, s: any) => acc + Number(s.card_amount || 0), 0);
+  const totalTradeSales = data.details.sales.reduce((acc: number, s: any) => acc + (s.trade ? Math.min(Number(s.total_amount), Number(s.trade.trade_in_value)) : 0), 0);
+  doc.text(`Nakit Toplami: TL ${totalCashSales.toLocaleString('tr-TR')}  /  Kart Toplami: TL ${totalCardSales.toLocaleString('tr-TR')}${totalTradeSales > 0 ? `  /  Takas Toplami: TL ${totalTradeSales.toLocaleString('tr-TR')}` : ''}`, 14, 44);
+
+  (doc as any).lastAutoTable = { finalY: 46 };
 
   // Sales Table (Satilan Cihazlar)
   doc.setFontSize(12);
@@ -654,7 +676,7 @@ async function exportToPDF(data: any, date: string, companyName: string) {
       `${tr(s.customer?.name || 'Genel Musteri')}\nTC: ${s.customer?.identity_no || '—'}\nTel: ${s.customer?.phone || '—'}`,
       tr(formatItems(s.items)),
       tr(s.employee?.name || '—'),
-      `TL ${Number(s.total_amount).toLocaleString('tr-TR')}`
+      `TL ${Number(s.total_amount).toLocaleString('tr-TR')}\n(Nakit: ${Number(s.cash_amount || 0).toLocaleString('tr-TR')}\nKart: ${Number(s.card_amount || 0).toLocaleString('tr-TR')}${s.trade ? `\nTakas: ${Math.min(Number(s.total_amount), Number(s.trade.trade_in_value)).toLocaleString('tr-TR')}` : ''})`
     ]);
 
   autoTable(doc, {
@@ -1095,20 +1117,20 @@ function StockReportTab() {
   );
 }
 
-
 // ─── Detailed Sales List (Phone-by-Phone Profit) ──────────────
-function DetailedSalesTab() {
-  const [search, setSearch] = useState('');
-  const [supplierId, setSupplierId] = useState<string>('all');
+function DetailedSalesTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {
   const [suppliers, setSuppliers] = useState<any[]>([]);
-  
-  // Default to today for both start and end to show "Bugünkü Satışlar"
-  const [startDate, setStartDate] = useState(format(new Date(), 'yyyy-MM-dd'));
-  const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [filters, setFilters] = useState<Record<string, string | number | undefined>>({
+    search: '',
+    imei: '',
+    deviceCondition: 'all',
+    supplierId: 'all',
+    minBattery: '',
+    maxBattery: '',
+  });
 
   useEffect(() => {
-    api.get('/suppliers').then(res => {
-      // res.data is a paginated response: { data: Supplier[], meta: ... }
+    api.get('/suppliers?limit=1000').then(res => {
       if (res.data && Array.isArray(res.data.data)) {
         setSuppliers(res.data.data);
       } else if (Array.isArray(res.data)) {
@@ -1117,12 +1139,24 @@ function DetailedSalesTab() {
     }).catch(() => {});
   }, []);
 
-  const { data: sales, meta, page, isLoading, goToPage, limit, changeLimit } = 
-    usePagination<any>('/sales', { 
-      search: search || undefined,
-      supplierId: supplierId === 'all' ? undefined : supplierId,
-      startDate: startDate || undefined,
-      endDate: endDate || undefined
+  const suppliersOptions: FilterOption[] = useMemo(() => {
+    return suppliers.map((s: any) => ({
+      value: String(s.id),
+      label: s.name,
+    }));
+  }, [suppliers]);
+
+  const { data: sales, meta, page, isLoading, goToPage, limit, changeLimit, stats } = 
+    usePagination<any, { totalSold: number; totalProfit: number }>('/sales', { 
+      type: 'device',
+      startDate,
+      endDate,
+      search: filters.search || undefined,
+      imei: filters.imei || undefined,
+      deviceCondition: filters.deviceCondition === 'all' ? undefined : filters.deviceCondition,
+      supplierId: filters.supplierId === 'all' ? undefined : filters.supplierId,
+      minBattery: filters.minBattery || undefined,
+      maxBattery: filters.maxBattery || undefined,
     }, { initialLimit: 15 });
 
   // Flatten sales into individual items for "Phone-by-Phone" view
@@ -1135,38 +1169,50 @@ function DetailedSalesTab() {
         .map((it: any) => {
           const purchase = it.singleDevice?.purchaseItems?.[0]?.purchase;
           
-          // Müşteriden alınanlar (trade-in) görünmesin denmişti
-          // Eğer alım kaydı bir tedarikçiye bağlı değilse (supplier_id null ise) gizle
-          if (!purchase?.supplier_id) return null;
-
-          const purchasePrice = Number(it.bulkProduct?.purchase_price ?? it.singleDevice?.purchase_price ?? 0);
+          const purchasePrice = Number(it.singleDevice?.purchase_price ?? 0);
           const salePrice = Number(it.unit_price || 0);
           const profit = salePrice - purchasePrice;
-          const supplierName = purchase?.supplier?.name || 'Bilinmiyor';
+          
+          let sourceName = 'Bilinmiyor';
+          let sourceLink = '';
+          if (purchase) {
+            if (purchase.supplier) {
+              sourceName = purchase.supplier.name;
+              sourceLink = `/suppliers/${purchase.supplier.id}`;
+            } else if (purchase.customer) {
+              sourceName = `${purchase.customer.name} (Müşteri)`;
+              sourceLink = `/customers/${purchase.customer.id}`;
+            }
+          }
 
           return {
             id: `${sale.id}-${it.id}`,
             deviceId: it.singleDevice?.id,
-            supplierId: purchase?.supplier_id,
             date: sale.created_at,
             customer: sale.customer?.name || 'Genel Müşteri',
-            productName: it.bulkProduct ? `${it.bulkProduct.brand} ${it.bulkProduct.model}` : (it.singleDevice?.name || 'Bilinmeyen'),
+            productName: it.singleDevice?.name || 'Bilinmeyen',
             imei: it.singleDevice?.imei || '-',
             purchasePrice,
             salePrice,
             profit,
-            supplierName,
+            sourceName,
+            sourceLink,
             quantity: it.quantity || 1
           };
-        }).filter(Boolean); // null olanları temizle
+        });
     });
   }, [sales]);
 
-  const [supplierSearch, setSupplierSearch] = useState('');
-  const filteredSuppliers = suppliers.filter(s => 
-    s.name?.toLowerCase().includes(supplierSearch.toLowerCase())
-  );
-  const selectedSupplierLabel = suppliers.find(s => String(s.id) === supplierId)?.name || 'Tüm Tedarikçiler';
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (filters.search) count++;
+    if (filters.imei) count++;
+    if (filters.deviceCondition && filters.deviceCondition !== 'all') count++;
+    if (filters.supplierId && filters.supplierId !== 'all') count++;
+    if (filters.minBattery) count++;
+    if (filters.maxBattery) count++;
+    return count;
+  }, [filters]);
 
   const columns: ColumnDef<any>[] = [
     {
@@ -1180,7 +1226,7 @@ function DetailedSalesTab() {
     },
     {
       key: 'product',
-      header: 'Ürün Bilgisi',
+      header: 'Cihaz Bilgisi',
       render: (row) => (
         <div className="flex flex-col">
           <Link 
@@ -1194,33 +1240,46 @@ function DetailedSalesTab() {
       )
     },
     {
-      key: 'supplier',
-      header: 'Tedarikçi',
-      render: (row) => (
-        <Link 
-          href={`/suppliers/${row.supplierId}`}
-          className="text-xs font-semibold text-muted-foreground hover:text-primary transition-colors hover:underline underline-offset-2 decoration-primary/30"
-        >
-          {row.supplierName}
-        </Link>
-      )
+      key: 'source',
+      header: 'Tedarikçi / Kaynak',
+      render: (row) => {
+        if (row.sourceLink) {
+          return (
+            <Link 
+              href={row.sourceLink}
+              className="text-xs font-semibold text-muted-foreground hover:text-primary transition-colors hover:underline underline-offset-2 decoration-primary/30"
+            >
+              {row.sourceName}
+            </Link>
+          );
+        }
+        return <span className="text-xs text-muted-foreground">{row.sourceName}</span>;
+      }
+    },
+    {
+      key: 'customer',
+      header: 'Alıcı Müşteri',
+      render: (row) => <span className="text-xs font-medium">{row.customer}</span>
     },
     {
       key: 'purchasePrice',
       header: 'Alım Fiyatı',
       headerClassName: 'text-right',
+      className: 'text-right',
       render: (row) => <span className="text-sm text-muted-foreground line-through decoration-rose-500/20"><Money amount={row.purchasePrice} /></span>
     },
     {
       key: 'salePrice',
       header: 'Satış Fiyatı',
       headerClassName: 'text-right',
+      className: 'text-right',
       render: (row) => <span className="text-sm font-bold text-primary"><Money amount={row.salePrice} /></span>
     },
     {
       key: 'profit',
-      header: 'Kar',
+      header: 'Kâr',
       headerClassName: 'text-right',
+      className: 'text-right',
       render: (row) => (
         <span className={cn("text-base font-black", row.profit >= 0 ? "text-success" : "text-destructive")}>
           <Money amount={row.profit * row.quantity} />
@@ -1231,84 +1290,50 @@ function DetailedSalesTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-end gap-4 bg-card border border-border/60 p-4 rounded-2xl shadow-sm">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Başlangıç</label>
-          <Input 
-            type="date" 
-            className="w-40 h-10" 
-            value={startDate} 
-            onChange={(e) => setStartDate(e.target.value)} 
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Bitiş</label>
-          <Input 
-            type="date" 
-            className="w-40 h-10" 
-            value={endDate} 
-            onChange={(e) => setEndDate(e.target.value)} 
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Tedarikçi</label>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="h-10 w-48 justify-between rounded-xl border-border/40 bg-background/60 text-sm font-normal px-3">
-                <span className="truncate">{selectedSupplierLabel}</span>
-                <ChevronDown className="h-4 w-4 opacity-50 shrink-0" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-56 p-0" align="start">
-              <div className="p-2 border-b border-border/40 sticky top-0 bg-popover z-10">
-                <div className="relative">
-                  <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
-                  <Input
-                    placeholder="Tedarikçi ara..."
-                    value={supplierSearch}
-                    onChange={(e) => setSupplierSearch(e.target.value)}
-                    className="h-8 pl-7 text-xs rounded-lg"
-                    onKeyDown={(e) => e.stopPropagation()} // Prevent closing
-                  />
-                </div>
-              </div>
-              <div className="max-h-60 overflow-y-auto p-1">
-                <DropdownMenuItem 
-                  onSelect={() => { setSupplierId('all'); setSupplierSearch(''); }}
-                  className={cn("text-xs rounded-lg", supplierId === 'all' && "bg-accent")}
-                >
-                  Tüm Tedarikçiler
-                </DropdownMenuItem>
-                {filteredSuppliers.map((s) => (
-                  <DropdownMenuItem 
-                    key={s.id} 
-                    onSelect={() => { setSupplierId(String(s.id)); setSupplierSearch(''); }}
-                    className={cn("text-xs rounded-lg", supplierId === String(s.id) && "bg-accent")}
-                  >
-                    {s.name}
-                  </DropdownMenuItem>
-                ))}
-                {filteredSuppliers.length === 0 && (
-                  <div className="p-4 text-center text-xs text-muted-foreground italic">Sonuç bulunamadı</div>
-                )}
-              </div>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        <div className="flex flex-col gap-1.5 flex-1 max-w-sm">
-          <label className="text-[10px] uppercase font-black text-muted-foreground ml-1">Arama (Müşteri/IMEI/Ürün)</label>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Hızlı ara..." 
-              className="pl-10 h-10" 
-              value={search} 
-              onChange={(e) => setSearch(e.target.value)} 
-            />
-          </div>
-        </div>
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card className="bg-primary/5 border-primary/20 shadow-sm overflow-hidden group hover:border-primary/40 transition-all">
+          <CardContent className="p-4 text-center">
+            <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Toplam Satılan Cihaz</p>
+            <div className="text-xl sm:text-2xl font-black text-primary">{isLoading ? '...' : `${stats?.totalSold ?? 0} Adet`}</div>
+          </CardContent>
+        </Card>
+        <Card className="bg-success/5 border-success/20 shadow-sm overflow-hidden group hover:border-success/40 transition-all">
+          <CardContent className="p-4 text-center">
+            <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1">Cihaz Satış Kârı</p>
+            <div className="text-xl sm:text-2xl font-black text-success">
+              {isLoading ? '...' : <Money amount={stats?.totalProfit ?? 0} />}
+            </div>
+          </CardContent>
+        </Card>
       </div>
+
+      {/* Filter Bar */}
+      <InventoryFilterBar
+        search={filters.search as string}
+        onSearch={(v) => setFilters(p => ({ ...p, search: v || undefined }))}
+        imei={filters.imei as string}
+        onImei={(v) => setFilters(p => ({ ...p, imei: v || undefined }))}
+        condition={filters.deviceCondition as string}
+        onCondition={(v) => setFilters(p => ({ ...p, deviceCondition: v || undefined }))}
+        supplierId={filters.supplierId as string}
+        onSupplierId={(v) => setFilters(p => ({ ...p, supplierId: v || undefined }))}
+        suppliers={suppliersOptions}
+        minBattery={filters.minBattery as string}
+        onMinBattery={(v) => setFilters(p => ({ ...p, minBattery: v || undefined }))}
+        maxBattery={filters.maxBattery as string}
+        onMaxBattery={(v) => setFilters(p => ({ ...p, maxBattery: v || undefined }))}
+        hideStatus={true}
+        activeFilterCount={activeFilterCount}
+        onReset={() => setFilters({
+          search: '',
+          imei: '',
+          deviceCondition: 'all',
+          supplierId: 'all',
+          minBattery: '',
+          maxBattery: '',
+        })}
+      />
 
       {/* Results Table */}
       <Card className="border-border/60 overflow-hidden shadow-md">

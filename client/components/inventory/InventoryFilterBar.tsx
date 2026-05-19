@@ -38,6 +38,7 @@ export interface InventoryFilterBarProps {
   // Status
   status?: string;
   onStatus?: (v: string) => void;
+  hideStatus?: boolean;
 
   // Condition
   condition?: string;
@@ -71,6 +72,7 @@ export function InventoryFilterBar({
   onImei,
   status = 'all',
   onStatus,
+  hideStatus = false,
   condition = 'all',
   onCondition,
   supplierId = 'all',
@@ -245,20 +247,22 @@ export function InventoryFilterBar({
             </div>
 
             {/* Status */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Stok Durumu</label>
-              <Select value={localStatus} onValueChange={setLocalStatus}>
-                <SelectTrigger className="h-10 rounded-xl border-border/40 bg-background/60 text-sm">
-                  <SelectValue placeholder="Tümü" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tümü</SelectItem>
-                  <SelectItem value="IN_STOCK">Stokta</SelectItem>
-                  <SelectItem value="SOLD">Satıldı</SelectItem>
-                  <SelectItem value="RETURNED">İade Edildi</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {!hideStatus && (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Stok Durumu</label>
+                <Select value={localStatus} onValueChange={setLocalStatus}>
+                  <SelectTrigger className="h-10 rounded-xl border-border/40 bg-background/60 text-sm">
+                    <SelectValue placeholder="Tümü" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tümü</SelectItem>
+                    <SelectItem value="IN_STOCK">Stokta</SelectItem>
+                    <SelectItem value="SOLD">Satıldı</SelectItem>
+                    <SelectItem value="RETURNED">İade Edildi</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {/* Condition */}
             <div className="flex flex-col gap-1.5">

@@ -36,6 +36,20 @@ export class CreateSaleDto {
   @Type(() => Number)
   paid_amount: number;
 
+  @ApiPropertyOptional({ example: 50000.0 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Type(() => Number)
+  cash_amount?: number;
+
+  @ApiPropertyOptional({ example: 20000.0 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Type(() => Number)
+  card_amount?: number;
+
   @ApiPropertyOptional({ example: 1000.0 })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })

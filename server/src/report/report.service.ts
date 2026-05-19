@@ -268,6 +268,7 @@ export class ReportService {
               select: { name: true, identity_no: true, phone: true },
             },
             employee: { select: { name: true } },
+            trade: true,
             items: {
               include: {
                 bulkProduct: true,

@@ -295,9 +295,9 @@ function SalesTab({ employees, customers }: { employees: FilterBarOption[]; cust
               size="sm"
               variant="ghost"
               className="h-7 w-7 p-0 text-destructive"
-              title="İade Et"
+              title={row.trade_id ? "Takaslı satışlar iade edilemez" : "İade Et"}
               onClick={() => setReturnSale(row)}
-              disabled={row.status === 'RETURNED'}
+              disabled={row.status === 'RETURNED' || !!row.trade_id}
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </Button>
@@ -483,9 +483,9 @@ function PurchasesTab({ employees, customers, suppliers }: { employees: FilterBa
               size="sm"
               variant="ghost"
               className="h-7 w-7 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
-              title="İade Et"
+              title={row.trade_id ? "Takaslı alımlar iade edilemez" : "İade Et"}
               onClick={() => setReturnPurchase(row)}
-              disabled={row.status === 'RETURNED'}
+              disabled={row.status === 'RETURNED' || !!row.trade_id}
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </Button>
@@ -908,7 +908,7 @@ export function SaleDetailModal({
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canReturn = (isAdmin || isManager) && sale.status !== 'RETURNED' && onReturn;
+  const canReturn = (isAdmin || isManager) && sale.status !== 'RETURNED' && !sale.trade_id && onReturn;
 
   const handleUpdatePayment = async () => {
     setIsUpdating(true);
@@ -1094,6 +1094,23 @@ export function SaleDetailModal({
                 </div>
               )}
             </div>
+
+            {Number(sale.cash_amount || 0) > 0 && (
+              <div className="flex justify-between items-center text-xs text-muted-foreground/80 pl-2">
+                <span>↳ Nakit</span>
+                <span className="font-semibold">
+                  <Money amount={sale.cash_amount!} currency="TL" specificRate={sale.usd_rate} />
+                </span>
+              </div>
+            )}
+            {Number(sale.card_amount || 0) > 0 && (
+              <div className="flex justify-between items-center text-xs text-muted-foreground/80 pl-2">
+                <span>↳ Kredi Kartı</span>
+                <span className="font-semibold">
+                  <Money amount={sale.card_amount!} currency="TL" specificRate={sale.usd_rate} />
+                </span>
+              </div>
+            )}
 
             {Number(sale.total_amount) > Number(sale.paid_amount) && (
               <div className="flex justify-between items-center pt-2 border-t border-emerald-500/20 italic">
@@ -1365,8 +1382,13 @@ function CreateReturnModal({ initialSale, onClose, onSuccess }: { initialSale?: 
     setIsLoading(true); setError(null);
     try {
       const { data } = await api.get<Sale>(`/sales/${saleId}`);
-      setSaleData(data);
-      setSelectedItems({});
+      if (data.trade_id) {
+        setError('Takaslı satışlar iade edilemez.');
+        setSaleData(null);
+      } else {
+        setSaleData(data);
+        setSelectedItems({});
+      }
     } catch (e: any) {
       setError('Satış bulunamadı');
       setSaleData(null);
@@ -1890,7 +1912,17 @@ export function TradeDetailModal({ trade, onClose }: { trade: Trade; onClose: ()
 
             <div className="flex justify-between items-center">
               <span className="text-muted-foreground text-sm font-medium">Ödenen / Tahsil Edilen</span>
-              <span className="text-xl font-bold text-foreground"><Money amount={trade.paid_amount} specificRate={trade.usd_rate} /></span>
+              <div className="text-right">
+                <span className="text-xl font-bold text-foreground">
+                  <Money amount={trade.paid_amount} specificRate={trade.usd_rate} />
+                </span>
+                {(Number(trade.cash_amount || 0) > 0 || Number(trade.card_amount || 0) > 0) && (
+                  <p className="text-[10px] text-muted-foreground font-semibold mt-1">
+                    {Number(trade.cash_amount || 0) > 0 && `Nakit: ₺${Number(trade.cash_amount).toLocaleString('tr-TR')} `}
+                    {Number(trade.card_amount || 0) > 0 && `Kart: ₺${Number(trade.card_amount).toLocaleString('tr-TR')}`}
+                  </p>
+                )}
+              </div>
             </div>
 
             {Number(trade.remaining_amount) !== Number(trade.paid_amount) && (

@@ -74,6 +74,8 @@ export function TradeTab() {
   const [saleTab, setSaleTab] = useState<'bulk' | 'single'>('bulk');
   const [saleItems, setSaleItems] = useState<TradeSaleItem[]>([]);
   const [paidAmount, setPaidAmount] = useState('');
+  const [cashAmount, setCashAmount] = useState('');
+  const [cardAmount, setCardAmount] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -167,6 +169,10 @@ export function TradeTab() {
     if (!customerId) { toast.error('Lütfen bir müşteri seçin'); return; }
     if (tradeInItems.length === 0 && saleItems.length === 0) { toast.error('Takas listesi boş'); return; }
     
+    const parsedCash = difference > 0 ? (parseFloat(cashAmount) || 0) : 0;
+    const parsedCard = difference > 0 ? (parseFloat(cardAmount) || 0) : 0;
+    const totalPaid = parsedCash + parsedCard;
+
     setIsSubmitting(true);
     try {
       await api.post('/trades', {
@@ -189,11 +195,19 @@ export function TradeTab() {
           quantity: i.quantity,
           unit_price: i.unit_price
         })),
-        paid_amount: parseFloat(paidAmount) || 0,
+        paid_amount: totalPaid,
+        cash_amount: parsedCash,
+        card_amount: parsedCard,
         description: description || undefined
       });
       toast.success('Takas işlemi başarıyla tamamlandı!');
-      setTradeInItems([]); setSaleItems([]); setCustomerId(''); setPaidAmount(''); setDescription('');
+      setTradeInItems([]); 
+      setSaleItems([]); 
+      setCustomerId(''); 
+      setPaidAmount(''); 
+      setCashAmount('');
+      setCardAmount('');
+      setDescription('');
       setSelectedCustomer(null);
       setCurrentStep(1);
     } catch (e: any) {
@@ -587,20 +601,64 @@ export function TradeTab() {
                     />
                   </div>
                   
-                  <div className="form-field">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Alınan/Ödenen Nakit (₺)</Label>
-                      <Button 
-                        variant="link" 
-                        size="sm" 
-                        className="h-auto text-[10px] font-bold p-0 text-primary hover:no-underline" 
-                        onClick={() => setPaidAmount(Math.max(0, difference).toFixed(2))}
-                      >
-                        TAMAMINI HESAPLA
-                      </Button>
+                  {difference > 0 ? (
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="form-field">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Alınan Nakit (₺)</Label>
+                          <Button 
+                            variant="link" 
+                            size="sm" 
+                            className="h-auto text-[10px] font-bold p-0 text-primary hover:no-underline" 
+                            onClick={() => {
+                              setCashAmount(difference.toFixed(2));
+                              setCardAmount('0');
+                            }}
+                          >
+                            TAMAMI
+                          </Button>
+                        </div>
+                        <Input 
+                          type="number" 
+                          value={cashAmount} 
+                          onChange={(e) => setCashAmount(e.target.value)} 
+                          className="h-11 text-right font-black text-lg bg-white rounded-xl mt-1" 
+                          placeholder="0.00" 
+                        />
+                      </div>
+                      <div className="form-field">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Alınan Kart (₺)</Label>
+                          <Button 
+                            variant="link" 
+                            size="sm" 
+                            className="h-auto text-[10px] font-bold p-0 text-primary hover:no-underline" 
+                            onClick={() => {
+                              setCardAmount(difference.toFixed(2));
+                              setCashAmount('0');
+                            }}
+                          >
+                            TAMAMI
+                          </Button>
+                        </div>
+                        <Input 
+                          type="number" 
+                          value={cardAmount} 
+                          onChange={(e) => setCardAmount(e.target.value)} 
+                          className="h-11 text-right font-black text-lg bg-white rounded-xl mt-1" 
+                          placeholder="0.00" 
+                        />
+                      </div>
                     </div>
-                    <Input type="number" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} className="h-11 text-right font-black text-lg bg-white rounded-xl mt-1" placeholder="0.00" />
-                  </div>
+                  ) : difference < 0 ? (
+                    <div className="bg-emerald-50 text-emerald-800 p-4 rounded-xl border border-emerald-200 text-xs font-semibold">
+                      Müşteriye Nakit Geri Ödeme: ₺{Math.abs(difference).toLocaleString('tr-TR')} (Kasa bakiyesinden otomatik düşecektir)
+                    </div>
+                  ) : (
+                    <div className="bg-slate-50 text-slate-600 p-4 rounded-xl border border-slate-200 text-xs font-semibold">
+                      Kafa kafaya takas. Ödeme alınmayacak veya yapılmayacak.
+                    </div>
+                  )}
                   
                   <div className="form-field">
                     <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">Personel</Label>

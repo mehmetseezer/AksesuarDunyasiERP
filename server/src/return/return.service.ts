@@ -32,6 +32,11 @@ export class ReturnService {
         'İptal edilmiş bir satış için iade oluşturulamaz',
       );
     }
+    if (sale.trade_id) {
+      throw new BadRequestException(
+        'Takaslı satışlar iade edilemez',
+      );
+    }
 
     return this.prisma.$transaction(async (tx) => {
       let totalReturnAmount = 0;

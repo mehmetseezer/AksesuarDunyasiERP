@@ -14,8 +14,10 @@ import { CustomerSearchInline } from '@/components/customer-search-inline';
 interface CartSidebarProps {
   cart: CartItem[];
   total: number;
-  paidAmount: string;
-  setPaidAmount: (val: string) => void;
+  cashAmount: string;
+  setCashAmount: (val: string) => void;
+  cardAmount: string;
+  setCardAmount: (val: string) => void;
   customer: Customer | null;
   setCustomer: (val: Customer | null) => void;
   employees: Employee[];
@@ -30,15 +32,15 @@ interface CartSidebarProps {
   onUpdatePrice: (idx: number, val: string) => void;
   shouldPrintReceipt: boolean;
   setShouldPrintReceipt: (val: boolean) => void;
-  paymentCurrency: 'TL' | 'USD';
-  setPaymentCurrency: (val: 'TL' | 'USD') => void;
 }
 
 export function CartSidebar({
   cart,
   total,
-  paidAmount,
-  setPaidAmount,
+  cashAmount,
+  setCashAmount,
+  cardAmount,
+  setCardAmount,
   customer,
   setCustomer,
   employees,
@@ -53,10 +55,10 @@ export function CartSidebar({
   onUpdatePrice,
   shouldPrintReceipt,
   setShouldPrintReceipt,
-  paymentCurrency,
-  setPaymentCurrency,
 }: CartSidebarProps) {
-  const paid = parseFloat(paidAmount) || 0;
+  const parsedCash = parseFloat(cashAmount) || 0;
+  const parsedCard = parseFloat(cardAmount) || 0;
+  const paid = parsedCash + parsedCard;
   const remaining = total - paid;
   const isOverpaid = paid > total;
 
@@ -165,25 +167,43 @@ export function CartSidebar({
           </div>
 
           <div className="space-y-3">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Alınan Ödeme ({paymentCurrency})</Label>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg mr-2">
-                    <Button variant="ghost" size="sm" className={cn("h-5 text-[9px] px-1.5 font-bold", paymentCurrency === 'TL' ? "bg-white shadow-sm" : "text-muted-foreground")} onClick={() => setPaymentCurrency('TL')}>TL</Button>
-                    <Button variant="ghost" size="sm" className={cn("h-5 text-[9px] px-1.5 font-bold", paymentCurrency === 'USD' ? "bg-white shadow-sm" : "text-muted-foreground")} onClick={() => setPaymentCurrency('USD')}>USD</Button>
+            <div className="space-y-2">
+              <Label className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Alınan Ödeme (TL)</Label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] font-bold uppercase text-muted-foreground">Nakit Tutar</Label>
+                    <Button variant="link" size="sm" className="h-auto text-[9px] font-bold p-0 text-primary" onClick={() => { setCashAmount(total.toFixed(2)); setCardAmount(''); }} type="button">TAMAMI</Button>
                   </div>
-                  <Button variant="link" size="sm" className="h-auto text-[10px] font-bold p-0 text-primary" onClick={() => setPaidAmount(total.toFixed(2))}>TAMAMINI ÖDE</Button>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      value={cashAmount}
+                      onChange={(e) => setCashAmount(e.target.value)}
+                      className="h-10 text-right font-mono text-sm font-semibold border focus:border-primary/50 transition-all rounded-xl pr-8"
+                      placeholder="0.00"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">₺</span>
+                  </div>
                 </div>
-              </div>
-              <div className="relative">
-                <Input
-                  type="number"
-                  value={paidAmount}
-                  onChange={(e) => setPaidAmount(e.target.value)}
-                  className="h-12 text-right font-mono text-lg font-semibold border-2 focus:border-primary/50 transition-all rounded-xl pr-10"
-                />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">{paymentCurrency === 'TL' ? '₺' : '$'}</span>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] font-bold uppercase text-muted-foreground">Kredi Kartı</Label>
+                    <Button variant="link" size="sm" className="h-auto text-[9px] font-bold p-0 text-primary" onClick={() => { setCardAmount(total.toFixed(2)); setCashAmount(''); }} type="button">TAMAMI</Button>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      value={cardAmount}
+                      onChange={(e) => setCardAmount(e.target.value)}
+                      className="h-10 text-right font-mono text-sm font-semibold border focus:border-primary/50 transition-all rounded-xl pr-8"
+                      placeholder="0.00"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">₺</span>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -213,7 +233,7 @@ export function CartSidebar({
             <div className="flex flex-col gap-1 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-3">
               <span className="text-[10px] font-black uppercase tracking-wider">Hata: Fazla Ödeme Girişi</span>
               <span className="text-xs font-bold leading-normal">
-                Alınan ödeme tutarı (<span className="font-mono">{paidAmount} ₺</span>), genel toplam tutarından (<span className="font-mono">{total.toFixed(2)} ₺</span>) daha büyük olamaz. Lütfen ödeme tutarını düzeltin.
+                Alınan ödeme tutarı (<span className="font-mono">{paid.toFixed(2)} ₺</span>), genel toplam tutarından (<span className="font-mono">{total.toFixed(2)} ₺</span>) daha büyük olamaz. Lütfen ödeme tutarını düzeltin.
               </span>
             </div>
           )}

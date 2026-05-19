@@ -49,6 +49,9 @@ export default function CreateSupplierReturnModal({ initialPurchase, onClose, on
       if (!data.supplier_id) {
         toast.error('Sadece tedarikçi alımları iade edilebilir');
         setPurchaseData(null);
+      } else if (data.trade_id) {
+        toast.error('Takaslı alımlar iade edilemez');
+        setPurchaseData(null);
       } else {
         setPurchaseData(data);
         setSelectedItems({});

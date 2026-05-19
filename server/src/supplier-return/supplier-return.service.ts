@@ -32,13 +32,17 @@ export class SupplierReturnService {
       const purchase = await this.prisma.purchase.findUnique({
         where: { id: dto.purchase_id },
       });
-      if (
-        purchase &&
-        (purchase as any).status === TransactionStatus.CANCELLED
-      ) {
-        throw new BadRequestException(
-          'İptal edilmiş bir alım için iade oluşturulamaz',
-        );
+      if (purchase) {
+        if ((purchase as any).status === TransactionStatus.CANCELLED) {
+          throw new BadRequestException(
+            'İptal edilmiş bir alım için iade oluşturulamaz',
+          );
+        }
+        if (purchase.trade_id) {
+          throw new BadRequestException(
+            'Takaslı alımlar iade edilemez',
+          );
+        }
       }
     }
 
