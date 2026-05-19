@@ -6,9 +6,11 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateBulkProductDto } from './dto/create-bulk-product.dto';
 import { UpdateBulkProductDto } from './dto/update-bulk-product.dto';
-import { MovementType, Prisma } from '@prisma/client';
+import { MovementType, Prisma, AuditAction } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { PaginatedResult } from '../../common/interfaces/pagination.interface';
+import { Response } from 'express';
+import { streamExcelSheet } from '../../common/utils/excel.util';
 
 @Injectable()
 export class BulkProductService {
@@ -291,5 +293,87 @@ export class BulkProductService {
         barcode: `${product.barcode}_deleted_${Date.now()}`
       },
     });
+  }
+
+  async exportExcel(
+    companyId: number,
+    employeeId: number,
+    search: string,
+    res: Response,
+  ): Promise<void> {
+    const where: Prisma.BulkProductWhereInput = {
+      company_id: companyId,
+      deleted_at: null,
+    };
+
+    if (search) {
+      const orConditions: Prisma.BulkProductWhereInput[] = [
+        { brand: { contains: search } },
+        { model: { contains: search } },
+        { barcode: { contains: search } },
+      ];
+
+      if (/^\d+$/.test(search) && search.length < 10) {
+        orConditions.push({ id: parseInt(search) });
+      }
+
+      where.OR = orConditions;
+    }
+
+    const data = await this.prisma.bulkProduct.findMany({
+      where,
+      orderBy: [{ brand: 'asc' }, { model: 'asc' }],
+      select: {
+        brand: true,
+        model: true,
+        category: true,
+        barcode: true,
+        quantity: true,
+        purchase_price: true,
+        selling_price: true,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        company_id: companyId,
+        employee_id: employeeId,
+        action: AuditAction.REPORT_EXPORT,
+        entity: 'BulkProduct',
+        new_value: { search: search || null, count: data.length },
+      },
+    });
+
+    const columns = [
+      { header: 'Marka', key: 'brand', width: 20 },
+      { header: 'Model', key: 'model', width: 25 },
+      { header: 'Kategori', key: 'category', width: 20 },
+      { header: 'Barkod', key: 'barcode', width: 20 },
+      { header: 'Stok Adedi', key: 'quantity', width: 12 },
+      { header: 'Alış Fiyatı', key: 'purchase_price', width: 15, isCurrency: true },
+      { header: 'Satış Fiyatı', key: 'selling_price', width: 15, isCurrency: true },
+      { header: 'Stok Durumu', key: 'status', width: 15 },
+    ];
+
+    const formattedData = data.map((item) => {
+      let status = 'Normal';
+      if (item.quantity <= 0) {
+        status = 'Tükendi';
+      } else if (item.quantity <= 5) {
+        status = 'Kritik';
+      }
+      return {
+        brand: item.brand,
+        model: item.model || '',
+        category: item.category || '',
+        barcode: item.barcode || '',
+        quantity: item.quantity,
+        purchase_price: Number(item.purchase_price),
+        selling_price: Number(item.selling_price),
+        status,
+      };
+    });
+
+    await streamExcelSheet(res, 'Toptan Ürünler', columns, formattedData);
   }
 }

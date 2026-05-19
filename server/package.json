@@ -45,6 +45,7 @@
     "cls-rtracer": "^2.6.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.6.1",
+    "exceljs": "^4.4.0",
     "helmet": "^8.1.0",
     "mysql2": "^3.22.1",
     "passport": "^0.7.0",

@@ -4,12 +4,14 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
-import { LedgerType, Prisma } from '@prisma/client';
+import { LedgerType, Prisma, AuditAction } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResult } from '../common/interfaces/pagination.interface';
+import { Response } from 'express';
+import { streamExcelSheet } from '../common/utils/excel.util';
 
 @Injectable()
 export class CustomerService {
@@ -586,5 +588,75 @@ export class CustomerService {
       data,
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     };
+  }
+
+  async exportExcel(
+    companyId: number,
+    employeeId: number,
+    query: any,
+    res: Response,
+  ): Promise<void> {
+    const { search } = query;
+
+    const where: Prisma.CustomerWhereInput = {
+      company_id: companyId,
+      deleted_at: null,
+    };
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search } },
+        { phone: { contains: search } },
+        { identity_no: { contains: search } },
+      ];
+    }
+
+    const data = await this.prisma.customer.findMany({
+      where,
+      orderBy: { name: 'asc' },
+      select: {
+        name: true,
+        phone: true,
+        identity_no: true,
+        balance: true,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        company_id: companyId,
+        employee_id: employeeId,
+        action: AuditAction.REPORT_EXPORT,
+        entity: 'Customer',
+        new_value: { query, count: data.length },
+      },
+    });
+
+    const columns = [
+      { header: 'Müşteri Adı / Unvanı', key: 'name', width: 30 },
+      { header: 'Telefon No', key: 'phone', width: 20 },
+      { header: 'TCKN / Vergi No', key: 'identity_no', width: 20 },
+      { header: 'Bakiye (TL)', key: 'balance', width: 18, isCurrency: true },
+      { header: 'Bakiye Durumu', key: 'status', width: 18 },
+    ];
+
+    const formattedData = data.map((c) => {
+      const balanceVal = Number(c.balance);
+      let status = 'Dengede';
+      if (balanceVal > 0) {
+        status = 'Alacaklı (Biz Borçluyuz)';
+      } else if (balanceVal < 0) {
+        status = 'Borçlu (Biz Alacaklıyız)';
+      }
+      return {
+        name: c.name,
+        phone: c.phone || '',
+        identity_no: c.identity_no || '',
+        balance: Math.abs(balanceVal), // Show absolute amount in currency, let state specify direction
+        status,
+      };
+    });
+
+    await streamExcelSheet(res, 'Müşteriler', columns, formattedData);
   }
 }

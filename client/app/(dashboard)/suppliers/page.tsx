@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   X,
   CreditCard,
+  Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -62,6 +63,35 @@ export default function SuppliersPage() {
   const [editTarget, setEditTarget] = useState<Supplier | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Supplier | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportExcel = async () => {
+    setIsExporting(true);
+    try {
+      const response = await api.post(
+        '/suppliers/export',
+        { search: search || undefined },
+        { responseType: 'blob' }
+      );
+      
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `tedarikciler_${Date.now()}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode?.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel raporu başarıyla indirildi');
+    } catch (e: any) {
+      toast.error('Rapor indirilirken bir hata oluştu');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   interface SupplierStats { totalDebt: number; totalDebtUsd: number; totalReceivable: number; balance: number }
   const { data: suppliers, meta, page, isLoading, error, goToPage, refetch, limit, changeLimit, stats } = usePagination<Supplier, SupplierStats>(
@@ -160,12 +190,23 @@ export default function SuppliersPage() {
           </h1>
           <p className="page-description">Tedarikçi firmalar ve borç durumu</p>
         </div>
-        {canEdit && (
-          <Button className="gap-2" onClick={() => { setEditTarget(null); setShowForm(true); }}>
-            <Plus className="h-4 w-4" />
-            Yeni Tedarikçi
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="gap-2 bg-white border-border/60 hover:text-primary transition-colors"
+            onClick={handleExportExcel}
+            disabled={isExporting}
+          >
+            {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            Excel İndir
           </Button>
-        )}
+          {canEdit && (
+            <Button className="gap-2" onClick={() => { setEditTarget(null); setShowForm(true); }}>
+              <Plus className="h-4 w-4" />
+              Yeni Tedarikçi
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Stats */}

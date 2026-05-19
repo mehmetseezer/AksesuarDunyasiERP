@@ -24,9 +24,14 @@ import { IncomeModule } from './income/income.module';
 import { SuperAdminModule } from './super-admin/super-admin.module';
 import { CarouselModule } from './carousel/carousel.module';
 
+import { ThrottlerModule } from '@nestjs/throttler';
+
 @Module({
   imports: [
-    ServeStaticModule.forRoot({
+    ThrottlerModule.forRoot([{
+      ttl: 60000,
+      limit: 100,
+    }]),ServeStaticModule.forRoot({
       rootPath: join(process.cwd(), 'uploads'),
       serveRoot: '/uploads',
     }),

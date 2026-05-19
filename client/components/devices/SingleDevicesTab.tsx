@@ -12,7 +12,8 @@ import {
   BatteryMedium,
   BarChart3, 
   Barcode as BarcodeIcon,
-  CheckCircle2
+  CheckCircle2,
+  Download
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -63,6 +64,35 @@ export function SingleDevicesTab({
   const [deleteTarget, setDeleteTarget] = useState<SingleDevice | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportExcel = async () => {
+    setIsExporting(true);
+    try {
+      const response = await api.post(
+        '/single-devices/export',
+        filters,
+        { responseType: 'blob' }
+      );
+      
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `tekil_cihazlar_${Date.now()}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode?.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel raporu başarıyla indirildi');
+    } catch (e: any) {
+      toast.error('Rapor indirilirken bir hata oluştu');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   interface SingleDeviceStats { totalInStock: number; totalStockValue: number; totalSold: number }
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit, stats } = usePagination<SingleDevice, SingleDeviceStats>(
@@ -210,11 +240,24 @@ export function SingleDevicesTab({
           activeFilterCount={Object.entries(filters).filter(([k, v]) => v !== undefined && v !== '' && v !== 'all' && k !== 'page' && k !== 'limit').length}
           onReset={() => setFilters({})}
           onCameraClick={() => setIsScannerOpen(true)}
-          actionButton={canEdit && (
-            <Button className="h-12 px-6 rounded-2xl gap-2 font-black shadow-lg shadow-primary/20" onClick={() => { setEditTarget(null); setShowForm(true); }}>
-              <Plus className="h-5 w-5" />
-              <span className="hidden sm:inline">Yeni Cihaz Girişi</span>
-            </Button>
+          actionButton={(
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <Button
+                variant="outline"
+                className="h-12 px-5 rounded-2xl gap-2 font-bold bg-white border-border/60 shadow-sm hover:text-primary transition-colors w-full sm:w-auto"
+                onClick={handleExportExcel}
+                disabled={isExporting}
+              >
+                {isExporting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
+                <span>Excel İndir</span>
+              </Button>
+              {canEdit && (
+                <Button className="h-12 px-6 rounded-2xl gap-2 font-black shadow-lg shadow-primary/20 flex-1 sm:flex-none" onClick={() => { setEditTarget(null); setShowForm(true); }}>
+                  <Plus className="h-5 w-5" />
+                  <span className="hidden sm:inline">Yeni Cihaz Girişi</span>
+                </Button>
+              )}
+            </div>
           )}
         />
       </div>

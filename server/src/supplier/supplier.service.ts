@@ -9,6 +9,9 @@ import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResult } from '../common/interfaces/pagination.interface';
+import { Response } from 'express';
+import { AuditAction } from '@prisma/client';
+import { streamExcelSheet } from '../common/utils/excel.util';
 
 @Injectable()
 export class SupplierService {
@@ -437,5 +440,99 @@ export class SupplierService {
 
       return updatedSupplier;
     });
+  }
+
+  async exportExcel(
+    companyId: number,
+    employeeId: number,
+    query: any,
+    res: Response,
+  ): Promise<void> {
+    const { search } = query;
+
+    const where: any = {
+      company_id: companyId,
+      deleted_at: null,
+    };
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search } },
+        { phone: { contains: search } },
+      ];
+    }
+
+    const [data, companyData] = await Promise.all([
+      this.prisma.supplier.findMany({
+        where,
+        select: {
+          name: true,
+          phone: true,
+          total_debt: true,
+          purchases: {
+            where: { status: { not: 'CANCELLED' } },
+            select: { total_amount: true, paid_amount: true, usd_rate: true },
+          },
+          supplierReturns: {
+            where: { status: 'COMPLETED' },
+            select: {
+              total_amount: true,
+              received_amount: true,
+              usd_rate: true,
+            },
+          },
+        },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.company.findUnique({
+        where: { id: companyId },
+        select: { usd_rate: true },
+      }),
+    ]);
+
+    const currentRate = Number(companyData?.usd_rate || 0);
+
+    const formattedData = data.map((s) => {
+      let debtUsd = 0;
+      s.purchases.forEach((p) => {
+        const rate = Number(p.usd_rate) > 1 ? Number(p.usd_rate) : currentRate;
+        if (rate > 1) {
+          debtUsd += (Number(p.total_amount) - Number(p.paid_amount)) / rate;
+        }
+      });
+      s.supplierReturns.forEach((r) => {
+        const rate = Number(r.usd_rate) > 1 ? Number(r.usd_rate) : currentRate;
+        if (rate > 1) {
+          debtUsd -=
+            (Number(r.total_amount) - Number(r.received_amount)) / rate;
+        }
+      });
+
+      return {
+        name: s.name,
+        phone: s.phone || '',
+        total_debt: Number(s.total_debt),
+        total_debt_usd: Number(debtUsd.toFixed(2)),
+      };
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        company_id: companyId,
+        employee_id: employeeId,
+        action: AuditAction.REPORT_EXPORT,
+        entity: 'Supplier',
+        new_value: { query, count: data.length },
+      },
+    });
+
+    const columns = [
+      { header: 'Tedarikçi Firması', key: 'name', width: 30 },
+      { header: 'Telefon No', key: 'phone', width: 20 },
+      { header: 'Toplam Borç (TL)', key: 'total_debt', width: 18, isCurrency: true },
+      { header: 'Toplam Borç (USD)', key: 'total_debt_usd', width: 18, isUsd: true },
+    ];
+
+    await streamExcelSheet(res, 'Tedarikçiler', columns, formattedData);
   }
 }

@@ -12,7 +12,10 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
+import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import {
   ApiTags,
   ApiBearerAuth,
@@ -48,6 +51,28 @@ export class CustomerController {
     @Body() createCustomerDto: CreateCustomerDto,
   ) {
     return this.customerService.create(companyId, createCustomerDto);
+  }
+
+  @Post('export')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @ApiOperation({ summary: 'Müşterileri filtreleyip Excel olarak indir' })
+  async exportExcel(
+    @CompanyId() companyId: number,
+    @CurrentUser('id') employeeId: number,
+    @Body() query: any,
+    @Res() res: Response,
+  ) {
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="musteriler.xlsx"',
+    );
+    await this.customerService.exportExcel(companyId, employeeId, query, res);
   }
 
   @Get()

@@ -13,6 +13,7 @@ import {
   Query,
   UseInterceptors,
   UploadedFiles,
+  Res,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
@@ -32,7 +33,10 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CompanyId } from '../../auth/decorators/company.decorator';
+import { CurrentUser } from '../../auth/decorators/user.decorator';
+import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import { Role, DeviceStatus } from '@prisma/client';
+import { Response } from 'express';
 
 @ApiTags('products')
 @ApiBearerAuth('JWT-auth')
@@ -48,6 +52,28 @@ export class SingleDeviceController {
   @ApiResponse({ status: 409, description: 'IMEI zaten kayıtlı' })
   create(@CompanyId() companyId: number, @Body() dto: CreateSingleDeviceDto) {
     return this.singleDeviceService.create(companyId, dto);
+  }
+
+  @Post('export')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @ApiOperation({ summary: 'Tekil cihazları filtreleyip Excel olarak indir' })
+  async exportExcel(
+    @CompanyId() companyId: number,
+    @CurrentUser('id') employeeId: number,
+    @Body() query: any,
+    @Res() res: Response,
+  ) {
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="tekil_cihazlar.xlsx"',
+    );
+    await this.singleDeviceService.exportExcel(companyId, employeeId, query, res);
   }
 
   @Get()

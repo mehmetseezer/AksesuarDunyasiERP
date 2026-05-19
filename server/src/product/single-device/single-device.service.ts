@@ -7,9 +7,11 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateSingleDeviceDto } from './dto/create-single-device.dto';
 import { UpdateSingleDeviceDto } from './dto/update-single-device.dto';
-import { MovementType, DeviceStatus, Prisma, TransactionStatus } from '@prisma/client';
+import { MovementType, DeviceStatus, Prisma, TransactionStatus, AuditAction } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 import { PaginatedResult } from '../../common/interfaces/pagination.interface';
+import { Response } from 'express';
+import { streamExcelSheet } from '../../common/utils/excel.util';
 
 @Injectable()
 export class SingleDeviceService {
@@ -559,5 +561,145 @@ export class SingleDeviceService {
       },
       orderBy: { created_at: 'desc' },
     });
+  }
+
+  async exportExcel(
+    companyId: number,
+    employeeId: number,
+    query: any,
+    res: Response,
+  ): Promise<void> {
+    const {
+      status,
+      supplierId,
+      deviceCondition,
+      minBattery,
+      maxBattery,
+      search,
+    } = query;
+
+    const where: Prisma.SingleDeviceWhereInput = {
+      company_id: companyId,
+      deleted_at: null,
+    };
+
+    if (status) {
+      where.status = status;
+    }
+
+    if (deviceCondition) {
+      where.device_condition = deviceCondition;
+    }
+
+    if (minBattery !== undefined && minBattery !== null && minBattery !== '') {
+      where.battery_health = where.battery_health || {};
+      (where.battery_health as Prisma.IntFilter).gte = Number(minBattery);
+    }
+    if (maxBattery !== undefined && maxBattery !== null && maxBattery !== '') {
+      where.battery_health = where.battery_health || {};
+      (where.battery_health as Prisma.IntFilter).lte = Number(maxBattery);
+    }
+
+    if (supplierId) {
+      where.purchaseItems = {
+        some: {
+          purchase: {
+            supplier_id: Number(supplierId),
+          },
+        },
+      };
+    }
+
+    if (search) {
+      where.AND = [
+        {
+          OR: [{ name: { contains: search } }, { imei: { contains: search } }],
+        },
+      ];
+    }
+
+    const data = await this.prisma.singleDevice.findMany({
+      where,
+      orderBy: { created_at: 'desc' },
+      select: {
+        name: true,
+        imei: true,
+        capacity: true,
+        warranty: true,
+        device_condition: true,
+        battery_health: true,
+        purchase_price: true,
+        status: true,
+        condition_note: true,
+        purchaseItems: {
+          take: 1,
+          select: {
+            purchase: {
+              select: {
+                supplier: {
+                  select: {
+                    name: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        company_id: companyId,
+        employee_id: employeeId,
+        action: AuditAction.REPORT_EXPORT,
+        entity: 'SingleDevice',
+        new_value: { query, count: data.length },
+      },
+    });
+
+    const columns = [
+      { header: 'Cihaz Adı', key: 'name', width: 25 },
+      { header: 'IMEI / Seri No', key: 'imei', width: 20 },
+      { header: 'Hafıza', key: 'capacity', width: 12 },
+      { header: 'Garanti', key: 'warranty', width: 15 },
+      { header: 'Kozmetik Durum', key: 'device_condition', width: 15 },
+      { header: 'Batarya Sağlığı', key: 'battery_health', width: 18 },
+      { header: 'Alış Fiyatı', key: 'purchase_price', width: 15, isCurrency: true },
+      { header: 'Stok Durumu', key: 'status', width: 15 },
+      { header: 'Tedarikçi', key: 'supplier', width: 25 },
+      { header: 'Durum Notu', key: 'condition_note', width: 30 },
+    ];
+
+    const conditionMap: Record<string, string> = {
+      NEW: 'Sıfır',
+      USED: 'İkinci El',
+      DISPLAY: 'Teşhir',
+    };
+
+    const statusMap: Record<string, string> = {
+      IN_STOCK: 'Stokta',
+      SOLD: 'Satıldı',
+      REPAIR: 'Tamirde',
+      RETURNED: 'İade Edildi',
+    };
+
+    const formattedData = data.map((device) => {
+      const supplierName = device.purchaseItems?.[0]?.purchase?.supplier?.name || 'Belirtilmemiş';
+      return {
+        name: device.name,
+        imei: device.imei || '',
+        capacity: device.capacity || '',
+        warranty: device.warranty || '',
+        device_condition: conditionMap[device.device_condition] || device.device_condition,
+        battery_health: device.battery_health !== null ? `%${device.battery_health}` : '',
+        purchase_price: Number(device.purchase_price),
+        status: statusMap[device.status] || device.status,
+        supplier: supplierName,
+        condition_note: device.condition_note || '',
+      };
+    });
+
+    await streamExcelSheet(res, 'Tekil Cihazlar', columns, formattedData);
   }
 }

@@ -11,7 +11,10 @@ import {
   HttpCode,
   HttpStatus,
   Query,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
+import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import {
   ApiTags,
   ApiBearerAuth,
@@ -43,6 +46,28 @@ export class SupplierController {
   @ApiResponse({ status: 409, description: 'Bu isimde tedarikçi zaten var' })
   create(@CompanyId() companyId: number, @Body() dto: CreateSupplierDto) {
     return this.supplierService.create(companyId, dto);
+  }
+
+  @Post('export')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @ApiOperation({ summary: 'Tedarikçileri filtreleyip Excel olarak indir' })
+  async exportExcel(
+    @CompanyId() companyId: number,
+    @CurrentUser('id') employeeId: number,
+    @Body() query: any,
+    @Res() res: Response,
+  ) {
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="tedarikciler.xlsx"',
+    );
+    await this.supplierService.exportExcel(companyId, employeeId, query, res);
   }
 
   @Get()

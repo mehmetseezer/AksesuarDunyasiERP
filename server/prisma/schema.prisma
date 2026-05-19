@@ -737,6 +737,7 @@ enum AuditAction {
   INCOME_DELETE
   PRICE_UPDATE
   STOCK_ADJUSTMENT
+  REPORT_EXPORT
 }
 
 enum LedgerType {

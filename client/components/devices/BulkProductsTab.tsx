@@ -13,7 +13,8 @@ import {
   BarChart3, 
   Barcode as BarcodeIcon,
   Camera,
-  CheckCircle2
+  CheckCircle2,
+  Download
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -62,6 +63,35 @@ export function BulkProductsTab({
   const [deleteTarget, setDeleteTarget] = useState<BulkProduct | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportExcel = async () => {
+    setIsExporting(true);
+    try {
+      const response = await api.post(
+        '/bulk-products/export',
+        { search: search || undefined },
+        { responseType: 'blob' }
+      );
+      
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `toptan_urunler_${Date.now()}.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode?.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel raporu başarıyla indirildi');
+    } catch (e: any) {
+      toast.error('Rapor indirilirken bir hata oluştu');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } = usePagination<BulkProduct, { totalValue: number; totalLowStock: number; totalOutOfStock: number }>('/bulk-products', { search: search || undefined }, { initialLimit: 15 });
 
@@ -187,11 +217,22 @@ export function BulkProductsTab({
             <Camera className="h-5 w-5" />
           </Button>
         </div>
-        {canEdit && (
-          <Button className="h-12 px-6 rounded-2xl gap-2 font-black shadow-lg shadow-primary/20" onClick={() => { setEditTarget(null); setShowForm(true); }}>
-            <Plus className="h-5 w-5" />Yeni Ürün Tanımla
+        <div className="flex w-full sm:w-auto items-center gap-2">
+          <Button
+            variant="outline"
+            className="h-12 px-5 rounded-2xl gap-2 font-bold bg-white border-border/60 shadow-sm hover:text-primary transition-colors w-full sm:w-auto"
+            onClick={handleExportExcel}
+            disabled={isExporting}
+          >
+            {isExporting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
+            <span>Excel İndir</span>
           </Button>
-        )}
+          {canEdit && (
+            <Button className="h-12 px-6 rounded-2xl gap-2 font-black shadow-lg shadow-primary/20 flex-1 sm:flex-none" onClick={() => { setEditTarget(null); setShowForm(true); }}>
+              <Plus className="h-5 w-5" />Yeni Ürün Tanımla
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="stagger-3 border rounded-3xl overflow-hidden bg-white shadow-sm">
