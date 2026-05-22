@@ -11,6 +11,7 @@ describe('BackupController', () => {
     findAll: jest.fn(),
     removeBackup: jest.fn(),
     restoreBackup: jest.fn(),
+    getBackupPath: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -66,6 +67,18 @@ describe('BackupController', () => {
       const result = await controller.restore('test.sql', true, true, 1);
       expect(result).toEqual({ success: true });
       expect(service.restoreBackup).toHaveBeenCalledWith('test.sql', true, true, 1);
+    });
+  });
+
+  describe('download', () => {
+    it('should call backupService.getBackupPath and trigger res.download', () => {
+      const mockRes = {
+        download: jest.fn(),
+      };
+      mockBackupService.getBackupPath.mockReturnValue('/path/to/test.sql');
+      controller.download('test.sql', mockRes as any);
+      expect(service.getBackupPath).toHaveBeenCalledWith('test.sql');
+      expect(mockRes.download).toHaveBeenCalledWith('/path/to/test.sql', 'test.sql');
     });
   });
 });

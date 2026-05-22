@@ -8,7 +8,9 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import {
   ApiTags,
   ApiBearerAuth,
@@ -41,6 +43,16 @@ export class BackupController {
   @ApiOperation({ summary: 'Tüm yedek dosyalarını listele (Sadece Admin)' })
   findAll() {
     return this.backupService.findAll();
+  }
+
+  @Get(':filename/download')
+  @ApiOperation({ summary: 'Yedek dosyasını indir (Sadece Admin)' })
+  download(
+    @Param('filename') filename: string,
+    @Res() res: Response,
+  ) {
+    const filePath = this.backupService.getBackupPath(filename);
+    res.download(filePath, filename);
   }
 
   @Delete(':filename')

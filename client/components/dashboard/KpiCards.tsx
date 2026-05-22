@@ -36,7 +36,7 @@ export function KpiCard({ label, value, sub, icon: Icon, color, bg, index }: Kpi
             <Money 
               amount={value} 
               layout="vertical"
-              valueClassName="text-2xl font-black tracking-tight text-foreground leading-tight" 
+              valueClassName="text-xl sm:text-2xl font-black tracking-tight text-foreground leading-tight" 
             />
           </div>
         </div>

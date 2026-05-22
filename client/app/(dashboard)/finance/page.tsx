@@ -5,12 +5,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 export default function FinancePage() {
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <div className="flex items-center gap-3">
-        <Wallet className="size-7 text-muted-foreground" />
-        <h1 className="text-2xl font-semibold tracking-tight">Cari & Finans</h1>
+    <div className="page-container">
+      <div className="page-header">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-primary/10 rounded-xl shrink-0">
+            <Wallet className="h-6 w-6 text-primary" />
+          </div>
+          <div>
+            <h1 className="page-title">Cari & Finans</h1>
+            <p className="page-description">Cari hesap bakiyeleri, gelir-gider tabloları ve özet raporlar</p>
+          </div>
+        </div>
       </div>
-      <Card>
+      <Card className="border-border/60 shadow-sm mt-2">
         <CardHeader>
           <CardTitle>Finansal Durum</CardTitle>
           <CardDescription>
@@ -18,8 +25,8 @@ export default function FinancePage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex h-64 items-center justify-center rounded-lg border border-dashed">
-            <p className="text-sm text-muted-foreground">Finansal veriler ve grafikler yakında eklenecek</p>
+          <div className="flex h-64 items-center justify-center rounded-xl border-2 border-dashed border-border/60 bg-muted/10">
+            <p className="text-sm text-muted-foreground font-medium">Finansal veriler ve grafikler yakında eklenecek</p>
           </div>
         </CardContent>
       </Card>

@@ -263,9 +263,9 @@ export function SingleDevicesTab({
   return (
     <div className="flex flex-col gap-6 animate-fade-in-up">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 stagger-1">
-        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stokta Mevcut</p><p className="text-3xl font-black mt-2 tracking-tighter text-emerald-600">{s?.totalInStock ?? '...'}</p></CardContent></Card>
-        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stok Değeri</p><div className="text-2xl font-black mt-2 tracking-tighter text-primary">{s ? <Money amount={s.totalStockValue} /> : '...'}</div></CardContent></Card>
-        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Toplam Satılan</p><p className="text-3xl font-black mt-2 tracking-tighter text-blue-600">{s?.totalSold ?? '...'}</p></CardContent></Card>
+        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stokta Mevcut</p><p className="text-2xl sm:text-3xl font-black mt-2 tracking-tighter text-emerald-600">{s?.totalInStock ?? '...'}</p></CardContent></Card>
+        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stok Değeri</p><div className="text-xl sm:text-2xl font-black mt-2 tracking-tighter text-primary">{s ? <Money amount={s.totalStockValue} /> : '...'}</div></CardContent></Card>
+        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Toplam Satılan</p><p className="text-2xl sm:text-3xl font-black mt-2 tracking-tighter text-blue-600">{s?.totalSold ?? '...'}</p></CardContent></Card>
       </div>
 
       <div className="stagger-2">
@@ -292,17 +292,19 @@ export function SingleDevicesTab({
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <Button
                 variant="outline"
-                className="h-12 px-5 rounded-2xl gap-2 font-bold bg-white border-border/60 shadow-sm hover:text-primary transition-colors w-full sm:w-auto"
+                className="h-12 px-4 sm:px-5 rounded-2xl gap-2 font-bold bg-white border-border/60 shadow-sm hover:text-primary transition-colors flex-1 sm:flex-none"
                 onClick={handleExportExcel}
                 disabled={isExporting}
               >
                 {isExporting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
-                <span>Excel İndir</span>
+                <span className="hidden sm:inline">Excel İndir</span>
+                <span className="sm:hidden">Excel</span>
               </Button>
               {canEdit && (
-                <Button className="h-12 px-6 rounded-2xl gap-2 font-black shadow-lg shadow-primary/20 flex-1 sm:flex-none" onClick={() => { setEditTarget(null); setShowForm(true); }}>
+                <Button className="h-12 px-4 sm:px-6 rounded-2xl gap-2 font-black shadow-lg shadow-primary/20 flex-1 sm:flex-none" onClick={() => { setEditTarget(null); setShowForm(true); }}>
                   <Plus className="h-5 w-5" />
                   <span className="hidden sm:inline">Yeni Cihaz Girişi</span>
+                  <span className="sm:hidden">Yeni Cihaz</span>
                 </Button>
               )}
             </div>

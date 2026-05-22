@@ -110,14 +110,19 @@ export class BackupService {
     }
   }
 
-  async removeBackup(filename: string) {
-    // Basic path traversal protection
+  getBackupPath(filename: string): string {
     const safeFilename = path.basename(filename);
     const filePath = path.join(this.backupDir, safeFilename);
 
     if (!fs.existsSync(filePath)) {
       throw new BadRequestException('Belirtilen yedek dosyası bulunamadı.');
     }
+    return filePath;
+  }
+
+  async removeBackup(filename: string) {
+    const filePath = this.getBackupPath(filename);
+    const safeFilename = path.basename(filename);
 
     try {
       fs.unlinkSync(filePath);
@@ -137,12 +142,8 @@ export class BackupService {
       throw new BadRequestException('Sistem kesintisini (downtime) onaylamalısınız.');
     }
 
+    const filePath = this.getBackupPath(filename);
     const safeFilename = path.basename(filename);
-    const filePath = path.join(this.backupDir, safeFilename);
-
-    if (!fs.existsSync(filePath)) {
-      throw new BadRequestException('Belirtilen yedek dosyası bulunamadı.');
-    }
 
     const config = this.getDbConfig();
     const env = { ...process.env, MYSQL_PWD: config.password };

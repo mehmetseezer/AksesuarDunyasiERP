@@ -109,18 +109,18 @@ export default function CarouselPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl flex flex-col gap-8 mt-4 p-4 md:p-0">
-      <div className="flex items-center justify-between gap-3">
+    <div className="page-container max-w-5xl">
+      <div className="page-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-2">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-primary/10 rounded-xl text-primary">
+          <div className="p-2 bg-primary/10 rounded-xl text-primary shrink-0">
             <LayoutPanelLeft className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Carousel Yönetimi</h1>
-            <p className="text-sm text-muted-foreground">Ana sayfada görünecek kampanya ve duyuru slaytlarını yönetin.</p>
+            <h1 className="page-title">Carousel Yönetimi</h1>
+            <p className="page-description">Ana sayfada görünecek kampanya ve duyuru slaytlarını yönetin.</p>
           </div>
         </div>
-        <Button onClick={() => setEditingSlide({ order: 0, is_active: true })}>
+        <Button onClick={() => setEditingSlide({ order: 0, is_active: true })} className="w-full sm:w-auto h-11 rounded-xl font-bold shadow-sm">
           <Plus className="h-4 w-4 mr-2" />
           Yeni Slayt
         </Button>

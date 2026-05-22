@@ -175,7 +175,7 @@ export function ProductCatalog({
             <Camera className="h-5 w-5" />
           </Button>
         </div>
-        <div className="flex p-1 bg-muted/30 rounded-xl border border-border/40 h-12">
+        <div className="flex p-1 bg-muted/30 rounded-xl border border-border/40 h-12 w-full sm:w-auto shrink-0">
           <button
             onClick={() => setProductView('bulk')}
             className={cn(

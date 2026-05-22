@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Settings, Shield, DollarSign, Save, Loader2, Database, Trash2, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Settings, Shield, DollarSign, Save, Loader2, Database, Trash2, RefreshCw, AlertTriangle, Download } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -93,6 +93,28 @@ export default function SettingsPage() {
       setBackups(prev => prev.filter(b => b.filename !== filename));
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Yedek silinirken bir hata oluştu.');
+    }
+  };
+
+  const handleDownloadBackup = async (filename: string) => {
+    try {
+      const res = await api.get(`/backups/${filename}/download`, {
+        responseType: 'blob',
+      });
+      
+      const blob = new Blob([res.data], { type: 'application/octet-stream' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode?.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      toast.success('Yedek başarıyla indirildi.');
+    } catch (err: any) {
+      console.error('Yedek indirilirken hata:', err);
+      toast.error('Yedek indirilirken bir hata oluştu.');
     }
   };
 
@@ -225,6 +247,15 @@ export default function SettingsPage() {
           <Button
             variant="outline"
             size="sm"
+            className="h-8 border-primary/30 text-primary hover:bg-primary/5 hover:text-primary"
+            onClick={() => handleDownloadBackup(row.filename)}
+          >
+            <Download className="h-3.5 w-3.5 mr-1" />
+            İndir
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             className="h-8 border-warning/30 text-warning hover:bg-warning/5 hover:text-warning"
             onClick={() => setSelectedBackupForRestore(row.filename)}
           >
@@ -245,14 +276,16 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-3xl flex flex-col gap-6 mt-4">
-      <div className="flex items-center gap-3 mb-2">
-        <div className="p-2 bg-primary/10 rounded-xl">
-          <Settings className="h-6 w-6 text-primary" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Sistem Ayarları</h1>
-          <p className="text-sm text-muted-foreground">Uygulama tercihlerinizi ve sistem yapılandırmalarını buradan yönetin.</p>
+    <div className="page-container max-w-3xl">
+      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4 mb-2">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-primary/10 rounded-xl shrink-0">
+            <Settings className="h-6 w-6 text-primary" />
+          </div>
+          <div>
+            <h1 className="page-title">Sistem Ayarları</h1>
+            <p className="page-description">Uygulama tercihlerinizi ve sistem yapılandırmalarını buradan yönetin.</p>
+          </div>
         </div>
       </div>
 

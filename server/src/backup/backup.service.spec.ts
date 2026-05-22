@@ -120,4 +120,17 @@ describe('BackupService', () => {
       );
     });
   });
+
+  describe('getBackupPath', () => {
+    it('should return absolute file path if backup exists', () => {
+      (fs.existsSync as jest.Mock).mockReturnValue(true);
+      const result = service.getBackupPath('test.sql');
+      expect(result).toContain('test.sql');
+    });
+
+    it('should throw BadRequestException if backup does not exist', () => {
+      (fs.existsSync as jest.Mock).mockReturnValue(false);
+      expect(() => service.getBackupPath('nonexistent.sql')).toThrow(BadRequestException);
+    });
+  });
 });

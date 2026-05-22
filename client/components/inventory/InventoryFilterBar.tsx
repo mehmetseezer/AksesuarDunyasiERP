@@ -154,77 +154,82 @@ export function InventoryFilterBar({
       )}
     >
       {/* ── Main Row ─────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-2 p-3">
-        {/* Search */}
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <Input
-            placeholder={searchPlaceholder}
-            value={localSearch}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            className="pl-9 pr-10 h-10 rounded-xl border-border/40 bg-background/60 text-sm"
-          />
-          <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
-            {localSearch && (
-              <button
-                onClick={() => handleSearchChange('')}
-                className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-            {onCameraClick && (
-              <button
-                onClick={onCameraClick}
-                className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-primary transition-colors"
-                title="Barkod Tara"
-              >
-                <Camera className="h-4 w-4" />
-              </button>
-            )}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3">
+        {/* Left side: Search & filters */}
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0 w-full">
+          {/* Search */}
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Input
+              placeholder={searchPlaceholder}
+              value={localSearch}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className="pl-9 pr-10 h-10 rounded-xl border-border/40 bg-background/60 text-sm"
+            />
+            <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+              {localSearch && (
+                <button
+                  onClick={() => handleSearchChange('')}
+                  className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+              {onCameraClick && (
+                <button
+                  onClick={onCameraClick}
+                  className="h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-primary transition-colors"
+                  title="Barkod Tara"
+                >
+                  <Camera className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Active Badge */}
+          {activeFilterCount > 0 && (
+            <Badge variant="default" className="h-10 px-3 text-xs gap-1.5 rounded-xl bg-primary/10 text-primary border-primary/20 hover:bg-primary/20">
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {activeFilterCount} Filtre
+            </Badge>
+          )}
+
+          {/* Toggle Button */}
+          <Button
+            variant="outline"
+            size="sm"
+            className={cn(
+              'h-10 gap-2 rounded-xl border-border/40 text-sm font-medium transition-all duration-200',
+              expanded && 'bg-primary/10 border-primary/30 text-primary'
+            )}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            <span>Filtreler</span>
+            {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </Button>
+
+          {/* Reset Button */}
+          {activeFilterCount > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-10 gap-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/5"
+              onClick={handleReset}
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span className="hidden sm:inline">Sıfırla</span>
+            </Button>
+          )}
         </div>
 
-        <div className="flex-1 hidden md:block" />
-
-        {/* Active Badge */}
-        {activeFilterCount > 0 && (
-          <Badge variant="default" className="h-8 px-3 text-xs gap-1.5 rounded-lg bg-primary/10 text-primary border-primary/20 hover:bg-primary/20">
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            {activeFilterCount} Filtre
-          </Badge>
-        )}
-
-        {/* Toggle Button */}
-        <Button
-          variant="outline"
-          size="sm"
-          className={cn(
-            'h-10 gap-2 rounded-xl border-border/40 text-sm font-medium transition-all duration-200',
-            expanded && 'bg-primary/10 border-primary/30 text-primary'
-          )}
-          onClick={() => setExpanded(!expanded)}
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-          <span>Filtreler</span>
-          {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </Button>
-
-        {/* Reset Button */}
-        {activeFilterCount > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-10 gap-2 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/5"
-            onClick={handleReset}
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span className="hidden sm:inline">Sıfırla</span>
-          </Button>
-        )}
-
         {/* Action Button */}
-        {actionButton}
+        {actionButton && (
+          <div className="w-full sm:w-auto shrink-0 flex items-center justify-end">
+            {actionButton}
+          </div>
+        )}
       </div>
 
       {/* ── Expanded Panel ──────────────────────────────────── */}

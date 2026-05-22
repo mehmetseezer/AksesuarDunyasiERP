@@ -198,10 +198,10 @@ export function BulkProductsTab({
   return (
     <div className="flex flex-col gap-6 animate-fade-in-up">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 stagger-1">
-        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Toplam SKU</p><p className="text-3xl font-black mt-2 tracking-tighter">{meta.total}</p></CardContent></Card>
-        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stok Değeri</p><div className="text-2xl font-black mt-2 tracking-tighter text-primary"><Money amount={totalValue} /></div></CardContent></Card>
-        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Kritik Stok</p><p className="text-3xl font-black mt-2 tracking-tighter text-warning">{lowStock}</p></CardContent></Card>
-        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tükenen</p><p className="text-3xl font-black mt-2 tracking-tighter text-destructive">{data.filter((p) => p.quantity === 0).length}</p></CardContent></Card>
+        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Toplam SKU</p><p className="text-2xl sm:text-3xl font-black mt-2 tracking-tighter">{meta.total}</p></CardContent></Card>
+        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Stok Değeri</p><div className="text-xl sm:text-2xl font-black mt-2 tracking-tighter text-primary"><Money amount={totalValue} /></div></CardContent></Card>
+        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Kritik Stok</p><p className="text-2xl sm:text-3xl font-black mt-2 tracking-tighter text-warning">{lowStock}</p></CardContent></Card>
+        <Card className="border-border/60 shadow-sm hover-lift"><CardContent className="p-5"><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Tükenen</p><p className="text-2xl sm:text-3xl font-black mt-2 tracking-tighter text-destructive">{data.filter((p) => p.quantity === 0).length}</p></CardContent></Card>
       </div>
 
       <div className="flex flex-col sm:flex-row items-center gap-4 stagger-2">
@@ -220,16 +220,19 @@ export function BulkProductsTab({
         <div className="flex w-full sm:w-auto items-center gap-2">
           <Button
             variant="outline"
-            className="h-12 px-5 rounded-2xl gap-2 font-bold bg-white border-border/60 shadow-sm hover:text-primary transition-colors w-full sm:w-auto"
+            className="h-12 px-4 sm:px-5 rounded-2xl gap-2 font-bold bg-white border-border/60 shadow-sm hover:text-primary transition-colors flex-1 sm:flex-none"
             onClick={handleExportExcel}
             disabled={isExporting}
           >
             {isExporting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
-            <span>Excel İndir</span>
+            <span className="hidden sm:inline">Excel İndir</span>
+            <span className="sm:hidden">Excel</span>
           </Button>
           {canEdit && (
-            <Button className="h-12 px-6 rounded-2xl gap-2 font-black shadow-lg shadow-primary/20 flex-1 sm:flex-none" onClick={() => { setEditTarget(null); setShowForm(true); }}>
-              <Plus className="h-5 w-5" />Yeni Ürün Tanımla
+            <Button className="h-12 px-4 sm:px-6 rounded-2xl gap-2 font-black shadow-lg shadow-primary/20 flex-1 sm:flex-none" onClick={() => { setEditTarget(null); setShowForm(true); }}>
+              <Plus className="h-5 w-5" />
+              <span className="hidden sm:inline">Yeni Ürün Tanımla</span>
+              <span className="sm:hidden">Yeni Ürün</span>
             </Button>
           )}
         </div>

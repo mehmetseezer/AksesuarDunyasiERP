@@ -193,19 +193,21 @@ export default function CustomersPage() {
           </h1>
           <p className="page-description">Müşteri kayıtları ve bakiye durumu</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <Button
             variant="outline"
-            className="gap-2 bg-white border-border/60 hover:text-primary transition-colors"
+            className="gap-2 bg-white border-border/60 hover:text-primary transition-colors flex-1 sm:flex-none"
             onClick={handleExportExcel}
             disabled={isExporting}
           >
             {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            Excel İndir
+            <span className="hidden sm:inline">Excel İndir</span>
+            <span className="sm:hidden">Excel</span>
           </Button>
-          <Button className="gap-2" onClick={() => { setEditTarget(null); setShowForm(true); }}>
+          <Button className="gap-2 flex-1 sm:flex-none" onClick={() => { setEditTarget(null); setShowForm(true); }}>
             <Plus className="h-4 w-4" />
-            Yeni Müşteri
+            <span className="hidden sm:inline">Yeni Müşteri</span>
+            <span className="sm:hidden">Müşteri</span>
           </Button>
         </div>
       </div>
