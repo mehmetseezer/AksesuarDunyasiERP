@@ -2,7 +2,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SingleDeviceService } from './single-device.service';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { MovementType, DeviceStatus } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto';
 
@@ -15,9 +15,13 @@ const mockPrismaService = () => ({
     create: jest.fn(),
     update: jest.fn(),
     count: jest.fn(),
+    aggregate: jest.fn(),
   },
   stockMovement: {
     create: jest.fn(),
+  },
+  purchaseItem: {
+    findFirst: jest.fn(),
   },
 });
 
@@ -60,10 +64,18 @@ describe('SingleDeviceService', () => {
       const result = await service.create(companyId, dto as any);
 
       expect(prisma.singleDevice.findUnique).toHaveBeenCalledWith({
-        where: { imei: dto.imei },
+        where: {
+          company_id_imei: {
+            company_id: companyId,
+            imei: dto.imei,
+          },
+        },
       });
       expect(prisma.singleDevice.create).toHaveBeenCalledWith({
-        data: { company_id: companyId, ...dto },
+        data: {
+          ...dto,
+          company: { connect: { id: companyId } },
+        },
       });
       expect(prisma.stockMovement.create).toHaveBeenCalledWith({
         data: {
@@ -107,22 +119,44 @@ describe('SingleDeviceService', () => {
 
       prisma.singleDevice.findMany.mockResolvedValue(mockData);
       prisma.singleDevice.count.mockResolvedValue(mockTotal);
+      prisma.singleDevice.aggregate.mockResolvedValue({
+        _sum: { purchase_price: 1000 },
+        _count: { id: 1 },
+      });
 
       const result = await service.findAll(companyId, pagination);
 
       expect(prisma.singleDevice.findMany).toHaveBeenCalledWith({
         where: { company_id: companyId, deleted_at: null },
-        orderBy: { name: 'asc' },
+        orderBy: { created_at: 'desc' },
         skip: 5, // (2-1)*5
         take: 5,
+        include: {
+          purchaseItems: {
+            include: {
+              purchase: {
+                include: {
+                  supplier: {
+                    select: { name: true, id: true },
+                  },
+                },
+              },
+            },
+          },
+        },
       });
       expect(result).toEqual({
-        data: mockData,
+        data: [{ id: 1, name: 'Product A', supplier: null }],
         meta: {
           total: mockTotal,
           page: 2,
           limit: 5,
           totalPages: 3,
+        },
+        stats: {
+          totalInStock: 1,
+          totalStockValue: 1000,
+          totalSold: 12,
         },
       });
     });
@@ -139,16 +173,33 @@ describe('SingleDeviceService', () => {
 
       prisma.singleDevice.findMany.mockResolvedValue(mockData);
       prisma.singleDevice.count.mockResolvedValue(mockTotal);
+      prisma.singleDevice.aggregate.mockResolvedValue({
+        _sum: { purchase_price: 1000 },
+        _count: { id: 1 },
+      });
 
       const result = await service.findByStatus(companyId, status, pagination);
 
       expect(prisma.singleDevice.findMany).toHaveBeenCalledWith({
         where: { company_id: companyId, status, deleted_at: null },
-        orderBy: { name: 'asc' },
+        orderBy: { created_at: 'desc' },
         skip: 0,
         take: 10,
+        include: {
+          purchaseItems: {
+            include: {
+              purchase: {
+                include: {
+                  supplier: {
+                    select: { name: true, id: true },
+                  },
+                },
+              },
+            },
+          },
+        },
       });
-      expect(result.data).toEqual(mockData);
+      expect(result.data).toEqual([{ id: 1, name: 'Product A', status, supplier: null }]);
       expect(result.meta.total).toBe(mockTotal);
     });
   });
@@ -157,7 +208,7 @@ describe('SingleDeviceService', () => {
     const companyId = 1;
     const productId = 1;
 
-    it('should return a product with stock movements', async () => {
+    it('should return a product', async () => {
       const mockProduct = { id: productId, name: 'Product' };
       prisma.singleDevice.findFirst.mockResolvedValue(mockProduct);
 
@@ -165,12 +216,6 @@ describe('SingleDeviceService', () => {
 
       expect(prisma.singleDevice.findFirst).toHaveBeenCalledWith({
         where: { id: productId, company_id: companyId, deleted_at: null },
-        include: {
-          stockMovements: {
-            orderBy: { created_at: 'desc' },
-            take: 10,
-          },
-        },
       });
       expect(result).toEqual(mockProduct);
     });
@@ -251,18 +296,73 @@ describe('SingleDeviceService', () => {
     const companyId = 1;
     const productId = 1;
 
-    it('should soft delete the product', async () => {
-      prisma.singleDevice.findFirst.mockResolvedValue({ id: productId });
+    it('should soft delete the product when not credit-blocked', async () => {
+      prisma.singleDevice.findFirst.mockResolvedValue({ id: productId, status: DeviceStatus.IN_STOCK, imei: '123' });
+      prisma.purchaseItem.findFirst.mockResolvedValue(null);
+      prisma.stockMovement.create.mockResolvedValue({});
       prisma.singleDevice.update.mockResolvedValue({
         id: productId,
         deleted_at: new Date(),
+        status: DeviceStatus.SCRAPPED,
       });
 
       const result = await service.remove(companyId, productId);
 
       expect(prisma.singleDevice.update).toHaveBeenCalledWith({
         where: { id: productId },
-        data: { deleted_at: expect.any(Date) },
+        data: { 
+          deleted_at: expect.any(Date),
+          status: DeviceStatus.SCRAPPED,
+          imei: expect.stringContaining('123_deleted_')
+        },
+      });
+      expect(result.deleted_at).toBeDefined();
+    });
+
+    it('should throw BadRequestException when deleting a device with unpaid debt and no forceType', async () => {
+      prisma.singleDevice.findFirst.mockResolvedValue({ id: productId, status: DeviceStatus.IN_STOCK, imei: '123' });
+      prisma.purchaseItem.findFirst.mockResolvedValue({
+        purchase: {
+          id: 10,
+          total_amount: 1000,
+          paid_amount: 500,
+          supplier_id: 2,
+          supplier: { name: 'Önder' },
+        },
+      });
+
+      await expect(service.remove(companyId, productId)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should allow deletion with forceType when there is unpaid debt', async () => {
+      prisma.singleDevice.findFirst.mockResolvedValue({ id: productId, status: DeviceStatus.IN_STOCK, imei: '123' });
+      prisma.purchaseItem.findFirst.mockResolvedValue({
+        purchase: {
+          id: 10,
+          total_amount: 1000,
+          paid_amount: 500,
+          supplier_id: 2,
+          supplier: { name: 'Önder' },
+        },
+      });
+      prisma.stockMovement.create.mockResolvedValue({});
+      prisma.singleDevice.update.mockResolvedValue({
+        id: productId,
+        deleted_at: new Date(),
+        status: DeviceStatus.LOST,
+      });
+
+      const result = await service.remove(companyId, productId, 'LOST');
+
+      expect(prisma.singleDevice.update).toHaveBeenCalledWith({
+        where: { id: productId },
+        data: { 
+          deleted_at: expect.any(Date),
+          status: DeviceStatus.LOST,
+          imei: expect.stringContaining('123_deleted_')
+        },
       });
       expect(result.deleted_at).toBeDefined();
     });

@@ -9,6 +9,7 @@ import { UpdateSingleDeviceDto } from './dto/update-single-device.dto';
 import { DeviceStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/guards/roles.guard';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { CompanyId } from '../../auth/decorators/company.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 
@@ -37,6 +38,8 @@ describe('SingleDeviceController', () => {
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: () => true })
       .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(ThrottlerGuard)
       .useValue({ canActivate: () => true })
       .compile();
 
@@ -82,7 +85,7 @@ describe('SingleDeviceController', () => {
 
       const result = await controller.findAll(companyId, pagination);
 
-      expect(service.findAll).toHaveBeenCalledWith(companyId, pagination);
+      expect(service.findAll).toHaveBeenCalledWith(companyId, pagination, undefined);
       expect(service.findByStatus).not.toHaveBeenCalled();
       expect(result).toEqual(expectedResult);
     });
@@ -91,6 +94,7 @@ describe('SingleDeviceController', () => {
       const companyId = 1;
       const pagination: PaginationDto = { page: 1, limit: 10 };
       const status = DeviceStatus.IN_STOCK;
+      const query = { ...pagination, status };
       const expectedResult = {
         data: [],
         meta: { total: 0, page: 1, limit: 10, totalPages: 0 },
@@ -98,12 +102,13 @@ describe('SingleDeviceController', () => {
 
       service.findByStatus.mockResolvedValue(expectedResult);
 
-      const result = await controller.findAll(companyId, pagination, status);
+      const result = await controller.findAll(companyId, query);
 
       expect(service.findByStatus).toHaveBeenCalledWith(
         companyId,
         status,
-        pagination,
+        query,
+        undefined,
       );
       expect(service.findAll).not.toHaveBeenCalled();
       expect(result).toEqual(expectedResult);
@@ -150,7 +155,7 @@ describe('SingleDeviceController', () => {
 
       await controller.remove(companyId, productId);
 
-      expect(service.remove).toHaveBeenCalledWith(companyId, productId);
+      expect(service.remove).toHaveBeenCalledWith(companyId, productId, undefined);
     });
   });
 });

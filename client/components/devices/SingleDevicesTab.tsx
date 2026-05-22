@@ -13,7 +13,9 @@ import {
   BarChart3, 
   Barcode as BarcodeIcon,
   CheckCircle2,
-  Download
+  Download,
+  RotateCcw,
+  AlertCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -65,6 +67,11 @@ export function SingleDevicesTab({
   const [isDeleting, setIsDeleting] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [unpaidDeviceError, setUnpaidDeviceError] = useState<{
+    device: SingleDevice;
+    message: string;
+  } | null>(null);
+  const [isProcessingResolution, setIsProcessingResolution] = useState(false);
 
   const handleExportExcel = async () => {
     setIsExporting(true);
@@ -115,8 +122,49 @@ export function SingleDevicesTab({
       refetch();
       setDeleteTarget(null);
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Silme işlemi başarısız');
+      const msg = e?.response?.data?.message || '';
+      if (msg.includes('Cihazı doğrudan silemezsiniz') || msg.includes('LOST') || msg.includes('SCRAPPED')) {
+        setUnpaidDeviceError({
+          device: deleteTarget,
+          message: msg,
+        });
+        setDeleteTarget(null);
+      } else {
+        toast.error(msg || 'Silme işlemi başarısız');
+      }
     } finally { setIsDeleting(false); }
+  };
+
+  const handleResolveDelete = async (type: 'LOST' | 'SCRAPPED') => {
+    if (!unpaidDeviceError) return;
+    setIsProcessingResolution(true);
+    try {
+      await api.delete(`/single-devices/${unpaidDeviceError.device.id}?type=${type}`);
+      toast.success(`Cihaz başarıyla ${type === 'LOST' ? 'kayıp' : 'hurda/zayiat'} olarak stoktan düşüldü.`);
+      refetch();
+      setUnpaidDeviceError(null);
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'İşlem başarısız');
+    } finally {
+      setIsProcessingResolution(false);
+    }
+  };
+
+  const handleCancelPurchase = async (purchaseId: number) => {
+    if (!confirm(`Dikkat: #${purchaseId} nolu alım faturasını iptal etmek istediğinize emin misiniz? Bu işlem faturadaki tüm ürünleri stoktan düşecek ve tedarikçi borcunu güncelleyecektir.`)) {
+      return;
+    }
+    setIsProcessingResolution(true);
+    try {
+      await api.patch(`/purchases/${purchaseId}/cancel`);
+      toast.success('Alım faturası ve bağlı işlemler başarıyla iptal edildi.');
+      refetch();
+      setUnpaidDeviceError(null);
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Fatura iptal edilemedi.');
+    } finally {
+      setIsProcessingResolution(false);
+    }
   };
 
   const columns: ColumnDef<SingleDevice>[] = [
@@ -300,6 +348,97 @@ export function SingleDevicesTab({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {unpaidDeviceError && (() => {
+        const message = unpaidDeviceError.message;
+        const purchaseIdMatch = message.match(/#(\d+)\s+nolu/);
+        const purchaseId = purchaseIdMatch ? parseInt(purchaseIdMatch[1]) : null;
+        const supplierMatch = message.match(/ile\s+(.*?)\s+tedarikçisinden/);
+        const supplierName = supplierMatch ? supplierMatch[1] : 'Tedarikçi';
+        const debtMatch = message.match(/Kalan Borç:\s*(.*?)\s*TL/);
+        const debtAmount = debtMatch ? debtMatch[1] : '';
+
+        return (
+          <Dialog open={!!unpaidDeviceError} onOpenChange={() => setUnpaidDeviceError(null)}>
+            <DialogContent className="sm:max-w-md rounded-3xl border-border/80 shadow-2xl">
+              <DialogHeader>
+                <div className="flex items-center gap-2 text-rose-600 mb-2">
+                  <AlertCircle className="h-6 w-6 stroke-[2.5]" />
+                  <DialogTitle className="font-black text-xl tracking-tight text-rose-950 dark:text-rose-50">
+                    Borçlu Ürün Silme Koruması
+                  </DialogTitle>
+                </div>
+              </DialogHeader>
+              <div className="flex flex-col gap-4 py-2">
+                <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/20 text-rose-900 dark:text-rose-100 border border-rose-100 dark:border-rose-950/50 text-xs font-medium leading-relaxed">
+                  Bu cihaz, <span className="font-bold">{supplierName}</span> tedarikçisinden borçlu olarak alınmıştır. 
+                  {debtAmount && <span> Faturaya ait kalan borç: <span className="font-extrabold text-rose-700 dark:text-rose-400">{debtAmount} TL</span>'dir.</span>} 
+                  Cihazı doğrudan silemezsiniz. Lütfen alımı iptal edin veya cihazı zayiat/fire olarak stoktan düşürün.
+                </div>
+                
+                <div className="flex flex-col gap-2">
+                  {purchaseId && (isAdmin || canEdit) && (
+                    <Button 
+                      variant="outline" 
+                      onClick={() => handleCancelPurchase(purchaseId)} 
+                      disabled={isProcessingResolution}
+                      className="w-full justify-start text-left py-6 rounded-2xl border-rose-200 hover:bg-rose-50 hover:text-rose-700 text-rose-900 gap-3 font-semibold transition-all group"
+                    >
+                      <div className="p-1.5 bg-rose-100 dark:bg-rose-900 rounded-lg group-hover:bg-rose-200 transition-colors">
+                        <RotateCcw className="h-4 w-4 text-rose-700" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="text-xs font-black uppercase tracking-wider">Seçenek 1: Alımı İptal Et</div>
+                        <div className="text-[11px] font-normal text-muted-foreground mt-0.5">#{purchaseId} nolu faturayı tamamen iptal et. Borç düşer.</div>
+                      </div>
+                    </Button>
+                  )}
+
+                  <Button 
+                    variant="outline" 
+                    onClick={() => handleResolveDelete('LOST')} 
+                    disabled={isProcessingResolution}
+                    className="w-full justify-start text-left py-6 rounded-2xl hover:bg-orange-50 hover:text-orange-700 text-orange-900 border-orange-200 gap-3 font-semibold transition-all group"
+                  >
+                    <div className="p-1.5 bg-orange-100 dark:bg-orange-950 rounded-lg group-hover:bg-orange-200 transition-colors">
+                      <AlertCircle className="h-4 w-4 text-orange-700" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-xs font-black uppercase tracking-wider">Seçenek 2: Kayıp Olarak Düş (LOST)</div>
+                      <div className="text-[11px] font-normal text-muted-foreground mt-0.5">Cihaz statüsü kayıp (LOST) olur, borç kaydı korunur.</div>
+                    </div>
+                  </Button>
+
+                  <Button 
+                    variant="outline" 
+                    onClick={() => handleResolveDelete('SCRAPPED')} 
+                    disabled={isProcessingResolution}
+                    className="w-full justify-start text-left py-6 rounded-2xl hover:bg-amber-50 hover:text-amber-700 text-amber-900 border-amber-200 gap-3 font-semibold transition-all group"
+                  >
+                    <div className="p-1.5 bg-amber-100 dark:bg-amber-950 rounded-lg group-hover:bg-amber-200 transition-colors">
+                      <Trash2 className="h-4 w-4 text-amber-700" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-xs font-black uppercase tracking-wider">Seçenek 3: Hurda/Zayiat Olarak Düş (SCRAPPED)</div>
+                      <div className="text-[11px] font-normal text-muted-foreground mt-0.5">Cihaz statüsü hurda (SCRAPPED) olur, borç kaydı korunur.</div>
+                    </div>
+                  </Button>
+                </div>
+              </div>
+              <DialogFooter className="sm:justify-end border-t pt-3">
+                <Button 
+                  variant="ghost" 
+                  onClick={() => setUnpaidDeviceError(null)} 
+                  disabled={isProcessingResolution}
+                  className="rounded-xl font-bold h-10 text-muted-foreground hover:text-foreground"
+                >
+                  Kapat
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
     </div>
   );
 }

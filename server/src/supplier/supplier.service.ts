@@ -535,4 +535,185 @@ export class SupplierService {
 
     await streamExcelSheet(res, 'Tedarikçiler', columns, formattedData);
   }
+
+  async cancelSupplierPayment(
+    companyId: number,
+    transactionId: number,
+    employeeId: number,
+    reason: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Ödeme işlemini bul
+      const transaction = await tx.cashTransaction.findFirst({
+        where: {
+          id: transactionId,
+          company_id: companyId,
+          type: 'SUPPLIER_PAYMENT',
+        },
+      });
+
+      if (!transaction) {
+        throw new NotFoundException('Tedarikçi ödeme kaydı bulunamadı');
+      }
+
+      const supplierId = transaction.reference_id;
+      const paymentAmount = Number(transaction.amount);
+
+      if (!supplierId) {
+        throw new BadRequestException('İşlem kaydında tedarikçi referansı eksik');
+      }
+
+      // 2. Tedarikçiyi kontrol et
+      const supplier = await tx.supplier.findFirst({
+        where: { id: supplierId, company_id: companyId, deleted_at: null },
+      });
+      if (!supplier) throw new NotFoundException('Tedarikçi bulunamadı');
+
+      // 3. İlgili Gider Kaydını Bul ve Sil
+      const expense = await tx.expense.findFirst({
+        where: {
+          company_id: companyId,
+          title: `Tedarikçi Ödemesi: ${supplier.name}`,
+          amount: paymentAmount,
+          category: 'ALIM',
+          deleted_at: null,
+          created_at: {
+            gte: new Date(transaction.created_at.getTime() - 60 * 60 * 1000),
+            lte: new Date(transaction.created_at.getTime() + 60 * 60 * 1000),
+          },
+        },
+      });
+
+      if (expense) {
+        await tx.expense.update({
+          where: { id: expense.id },
+          data: { deleted_at: new Date() },
+        });
+      }
+
+      // 4. Alımlardaki paid_amount değerlerini GERİ AL (LIFO - En son güncellenenden başlayarak)
+      const supplierPurchases = await tx.purchase.findMany({
+        where: {
+          company_id: companyId,
+          supplier_id: supplierId,
+          status: 'COMPLETED',
+          paid_amount: { gt: 0 },
+        },
+        orderBy: { updated_at: 'desc' },
+      });
+
+      let remainingRefund = paymentAmount;
+
+      for (const purchase of supplierPurchases) {
+        if (remainingRefund <= 0) break;
+
+        const currentPaid = Number(purchase.paid_amount);
+        const refundForThis = Math.min(remainingRefund, currentPaid);
+
+        await tx.purchase.update({
+          where: { id: purchase.id },
+          data: {
+            paid_amount: { decrement: refundForThis },
+          },
+        });
+
+        remainingRefund -= refundForThis;
+      }
+
+      // 5. Tedarikçinin Borcunu Geri Artır
+      const updatedSupplier = await tx.supplier.update({
+        where: { id: supplierId },
+        data: {
+          total_debt: {
+            increment: paymentAmount,
+          },
+        },
+      });
+
+      // 6. Kasa Bakiyesini Geri Artır
+      const register = await tx.cashRegister.findUnique({
+        where: { company_id: companyId },
+      });
+
+      if (register) {
+        await tx.cashRegister.update({
+          where: { id: register.id },
+          data: {
+            balance: {
+              increment: paymentAmount,
+            },
+          },
+        });
+      }
+
+      // 7. Ters Kasa Hareketi Oluştur (Tarihsel tutarlılık için)
+      await tx.cashTransaction.create({
+        data: {
+          company_id: companyId,
+          cash_register_id: register.id,
+          type: 'OTHER_INCOME',
+          amount: paymentAmount,
+          description: `ÖDEME İPTALİ: #${transactionId} nolu ödemenin iptali - Gerekçe: ${reason}`,
+          reference_id: supplierId,
+        },
+      });
+
+      // Orijinal ödeme işlemini iptal olarak işaretle
+      await tx.cashTransaction.update({
+        where: { id: transactionId },
+        data: {
+          description: `[İPTAL EDİLDİ] ${transaction.description} - İptal Gerekçesi: ${reason}`,
+        },
+      });
+
+      // 8. Denetim Günlüğü (Audit Log)
+      await tx.auditLog.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          action: AuditAction.EXPENSE_DELETE,
+          entity: 'SupplierPayment',
+          entity_id: transactionId,
+          old_value: { amount: paymentAmount, description: transaction.description },
+          new_value: { status: 'CANCELLED', reason },
+        },
+      });
+
+      return updatedSupplier;
+    });
+  }
+
+  async findPayments(companyId: number, id: number, pagination: PaginationDto) {
+    const { page, limit } = pagination;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.cashTransaction.findMany({
+        where: {
+          company_id: companyId,
+          reference_id: id,
+          type: {
+            in: ['SUPPLIER_PAYMENT', 'OTHER_INCOME'],
+          },
+        },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.cashTransaction.count({
+        where: {
+          company_id: companyId,
+          reference_id: id,
+          type: {
+            in: ['SUPPLIER_PAYMENT', 'OTHER_INCOME'],
+          },
+        },
+      }),
+    ]);
+
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
 }

@@ -26,6 +26,7 @@ import { SupplierService } from './supplier.service';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { SupplierQueryDto } from './dto/supplier-query.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -146,5 +147,34 @@ export class SupplierController {
       currency,
       description,
     );
+  }
+
+  @Post('payment/:transactionId/cancel')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  @ApiOperation({
+    summary: 'Tedarikçi ödemesini iptal et (Borcu geri ekle, kasaya parayı geri koy)',
+  })
+  cancelPayment(
+    @CompanyId() companyId: number,
+    @CurrentUser('id') employeeId: number,
+    @Param('transactionId', ParseIntPipe) transactionId: number,
+    @Body('reason') reason: string,
+  ) {
+    return this.supplierService.cancelSupplierPayment(
+      companyId,
+      transactionId,
+      employeeId,
+      reason,
+    );
+  }
+
+  @Get(':id/payments')
+  @ApiOperation({ summary: 'Tedarikçi ödemelerini listele (sayfalama)' })
+  findPayments(
+    @CompanyId() companyId: number,
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: PaginationDto,
+  ) {
+    return this.supplierService.findPayments(companyId, id, query);
   }
 }

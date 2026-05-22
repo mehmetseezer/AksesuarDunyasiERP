@@ -674,6 +674,8 @@ enum DeviceStatus {
   SOLD
   REPAIR
   RETURNED
+  LOST
+  SCRAPPED
 }
 
 enum DeviceCondition {

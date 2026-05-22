@@ -516,7 +516,7 @@ export class SingleDeviceService {
     return updated;
   }
 
-  async remove(companyId: number, id: number) {
+  async remove(companyId: number, id: number, forceType?: 'LOST' | 'SCRAPPED') {
     const product = await this.prisma.singleDevice.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
@@ -531,13 +531,50 @@ export class SingleDeviceService {
       );
     }
 
+    // 1. Cihazın satın alma ilişkisini ve tedarikçi borç durumunu kontrol et
+    const purchaseItem = await this.prisma.purchaseItem.findFirst({
+      where: {
+        single_device_id: id,
+        purchase: {
+          status: { not: TransactionStatus.CANCELLED },
+        },
+      },
+      include: {
+        purchase: {
+          include: {
+            supplier: true,
+          },
+        },
+      },
+    });
+
+    let targetStatus: DeviceStatus = DeviceStatus.SCRAPPED;
+
+    if (purchaseItem && purchaseItem.purchase.supplier_id) {
+      const purchase = purchaseItem.purchase;
+      const unpaidAmount = Number(purchase.total_amount) - Number(purchase.paid_amount);
+
+      if (unpaidAmount > 0) {
+        if (!forceType) {
+          throw new BadRequestException(
+            `Bu cihaz, #${purchase.id} nolu Alım faturası ile ${purchase.supplier.name} tedarikçisinden borçlu olarak alınmıştır (Kalan Borç: ${unpaidAmount} TL). Cihazı doğrudan silemezsiniz. Lütfen alımı iptal edin veya cihazı zayiat/fire olarak stoktan düşürün. Zayiat olarak stoktan düşmek istiyorsanız parametre olarak 'LOST' veya 'SCRAPPED' değeri göndermelisiniz.`
+          );
+        }
+        targetStatus = forceType === 'LOST' ? DeviceStatus.LOST : DeviceStatus.SCRAPPED;
+      }
+    }
+
+    if (forceType) {
+      targetStatus = forceType === 'LOST' ? DeviceStatus.LOST : DeviceStatus.SCRAPPED;
+    }
+
     await this.prisma.stockMovement.create({
       data: {
         company_id: companyId,
         single_device_id: id,
         type: MovementType.OUT,
         quantity: 1,
-        reason: 'Ürün sistemden silindi (Soft Delete)',
+        reason: `Ürün sistemden silindi (Durum: ${targetStatus === DeviceStatus.LOST ? 'Kayıp' : 'Hurda/Zayiat'})`,
       },
     });
 
@@ -545,7 +582,7 @@ export class SingleDeviceService {
       where: { id },
       data: { 
         deleted_at: new Date(), 
-        status: DeviceStatus.SOLD,
+        status: targetStatus,
         imei: product.imei ? `${product.imei}_deleted_${Date.now()}` : null
       },
     });

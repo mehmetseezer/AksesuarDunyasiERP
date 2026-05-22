@@ -157,8 +157,9 @@ export class SingleDeviceController {
   async remove(
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
+    @Query('type') type?: 'LOST' | 'SCRAPPED',
   ) {
-    await this.singleDeviceService.remove(companyId, id);
+    await this.singleDeviceService.remove(companyId, id, type);
   }
 
   @Post(':id/upload-images')

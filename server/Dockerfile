@@ -20,12 +20,17 @@ FROM node:22-alpine AS runner
 
 WORKDIR /app
 
+RUN apk add --no-cache mariadb-client
+
 # Set production environment
 ENV NODE_ENV=production
 
 # Create a non-root user for security
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nestjs
+
+# Create backups and uploads directory in /app and set permissions
+RUN mkdir -p /app/backups /app/uploads && chown -R nestjs:nodejs /app/backups /app/uploads
 
 # Copy only necessary files from builder with correct permissions
 COPY --from=builder --chown=nestjs:nodejs /app/package*.json ./

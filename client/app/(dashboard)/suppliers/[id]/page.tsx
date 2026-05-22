@@ -46,8 +46,10 @@ import api from '@/lib/axios';
 import { Supplier, Purchase, PurchaseItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useRole } from '@/hooks/useRole';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { toast } from 'sonner';
 
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
@@ -105,6 +107,47 @@ export default function SupplierDetailPage() {
     page,
     isLoading: purchasesLoading,
     goToPage, limit, changeLimit, refetch: refetchPurchases } = usePagination<Purchase>('/purchases', { supplier_id: id }, { initialLimit: 10 });
+
+  const { 
+    data: payments,
+    meta: paymentsMeta,
+    page: paymentsPage,
+    isLoading: paymentsLoading,
+    goToPage: goToPaymentsPage, 
+    limit: paymentsLimit, 
+    changeLimit: changePaymentsLimit, 
+    refetch: refetchPayments 
+  } = usePagination<any>(`/suppliers/${id}/payments`, {}, { initialLimit: 10 });
+
+  const [cancelPaymentTarget, setCancelPaymentTarget] = useState<any | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [isCancelingPayment, setIsCancelingPayment] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  const handleCancelPayment = async () => {
+    if (!cancelPaymentTarget) return;
+    if (!cancelReason.trim()) {
+      setCancelError('İptal gerekçesi girmek zorunludur.');
+      return;
+    }
+    setIsCancelingPayment(true);
+    setCancelError(null);
+    try {
+      await api.post(`/suppliers/payment/${cancelPaymentTarget.id}/cancel`, {
+        reason: cancelReason,
+      });
+      toast.success('Ödeme başarıyla iptal edildi.');
+      setCancelPaymentTarget(null);
+      setCancelReason('');
+      loadSupplier();
+      refetchPurchases();
+      refetchPayments();
+    } catch (e: any) {
+      setCancelError(e?.response?.data?.message || 'Ödeme iptal edilemedi.');
+    } finally {
+      setIsCancelingPayment(false);
+    }
+  };
 
   const loadSupplier = () => {
     if (!id) return;
@@ -246,6 +289,67 @@ export default function SupplierDetailPage() {
     },
   ];
 
+  const paymentColumns: ColumnDef<any>[] = [
+    {
+      key: 'created_at',
+      header: 'Tarih',
+      render: (row) => (
+        <span className="text-sm text-muted-foreground flex items-center gap-1.5 font-medium">
+          <Calendar className="h-3.5 w-3.5" />
+          {dateStr(row.created_at)}
+        </span>
+      ),
+    },
+    {
+      key: 'description',
+      header: 'Açıklama',
+      render: (row) => {
+        const isCancelled = row.description.includes('[İPTAL EDİLDİ]');
+        return (
+          <span className={cn('text-sm font-semibold', isCancelled ? 'text-muted-foreground line-through decoration-destructive/40' : 'text-foreground')}>
+            {row.description}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'amount',
+      header: 'Tutar',
+      render: (row) => {
+        const isIncome = row.type === 'OTHER_INCOME';
+        const isCancelled = row.description.includes('[İPTAL EDİLDİ]');
+        return (
+          <span className={cn('font-black text-sm', isCancelled ? 'text-muted-foreground' : isIncome ? 'text-emerald-600' : 'text-rose-600')}>
+            {isIncome ? '+' : '-'}<Money amount={row.amount} hideUsd />
+          </span>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      header: 'İşlemler',
+      headerClassName: 'w-24',
+      render: (row) => {
+        const isCancelled = row.description.includes('[İPTAL EDİLDİ]');
+        const isPayment = row.type === 'SUPPLIER_PAYMENT';
+        if (isCancelled || !isPayment) return null;
+        if (!isAdmin && !isManager) return null;
+
+        return (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-100 hover:border-rose-200 rounded-xl gap-1"
+            onClick={() => setCancelPaymentTarget(row)}
+          >
+            <X className="h-3 w-3" />
+            İptal Et
+          </Button>
+        );
+      },
+    },
+  ];
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -324,30 +428,69 @@ export default function SupplierDetailPage() {
         </Card>
       </div>
 
-      {/* Purchases */}
-      <Card className="border-border/60">
-        <CardHeader className="border-b border-border/60">
-          <CardTitle className="flex items-center gap-2">
-            <Package className="h-5 w-5 text-primary" />
-            Alım Geçmişi
-          </CardTitle>
-          <CardDescription>Bu tedarikçiden yapılan tüm alımlar</CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          <DataTable
-            columns={columns}
-            data={purchases}
-            isLoading={purchasesLoading}
-            emptyText="Henüz alım kaydı yok"
-            emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
-            rowKey={(r) => r.id}
-            tableId="supplier_purchases"
-            page={page}
-            limit={limit}
-          />
-        </CardContent>
-      </Card>
-      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage}  limit={limit} onLimitChange={changeLimit} />
+      {/* Tabs Layout */}
+      <Tabs defaultValue="purchases" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-4 bg-muted/60 p-1 rounded-2xl h-11">
+          <TabsTrigger value="purchases" className="rounded-xl font-bold text-xs gap-1.5 data-[state=active]:shadow-sm">
+            <Package className="h-4 w-4" /> Alımlar
+          </TabsTrigger>
+          <TabsTrigger value="payments" className="rounded-xl font-bold text-xs gap-1.5 data-[state=active]:shadow-sm">
+            <CreditCard className="h-4 w-4" /> Ödemeler & Cari Hareketler
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="purchases" className="space-y-4 focus-visible:outline-none focus-visible:ring-0">
+          <Card className="border-border/60">
+            <CardHeader className="border-b border-border/60">
+              <CardTitle className="flex items-center gap-2 text-base font-bold">
+                <Package className="h-5 w-5 text-primary" />
+                Alım Geçmişi
+              </CardTitle>
+              <CardDescription>Bu tedarikçiden yapılan tüm alımlar</CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <DataTable
+                columns={columns}
+                data={purchases}
+                isLoading={purchasesLoading}
+                emptyText="Henüz alım kaydı yok"
+                emptyIcon={<Package className="h-8 w-8 text-muted-foreground/40" />}
+                rowKey={(r) => r.id}
+                tableId="supplier_purchases"
+                page={page}
+                limit={limit}
+              />
+            </CardContent>
+          </Card>
+          <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
+        </TabsContent>
+
+        <TabsContent value="payments" className="space-y-4 focus-visible:outline-none focus-visible:ring-0">
+          <Card className="border-border/60">
+            <CardHeader className="border-b border-border/60">
+              <CardTitle className="flex items-center gap-2 text-base font-bold">
+                <CreditCard className="h-5 w-5 text-primary" />
+                Ödeme ve Cari Hareketler
+              </CardTitle>
+              <CardDescription>Tedarikçiye yapılan ödemeler ve geri alma hareketleri</CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <DataTable
+                columns={paymentColumns}
+                data={payments}
+                isLoading={paymentsLoading}
+                emptyText="Henüz ödeme kaydı yok"
+                emptyIcon={<CreditCard className="h-8 w-8 text-muted-foreground/40" />}
+                rowKey={(r) => r.id}
+                tableId="supplier_payments"
+                page={paymentsPage}
+                limit={paymentsLimit}
+              />
+            </CardContent>
+          </Card>
+          <PaginationBar page={paymentsPage} totalPages={paymentsMeta.totalPages} onPageChange={goToPaymentsPage} limit={paymentsLimit} onLimitChange={changePaymentsLimit} />
+        </TabsContent>
+      </Tabs>
       
       {showPaymentModal && supplier && (
         <SupplierPaymentModal
@@ -382,6 +525,66 @@ export default function SupplierDetailPage() {
             loadSupplier();
           }}
         />
+      )}
+
+      {cancelPaymentTarget && (
+        <Dialog open={!!cancelPaymentTarget} onOpenChange={() => setCancelPaymentTarget(null)}>
+          <DialogContent className="sm:max-w-md rounded-3xl border-border/80 shadow-2xl">
+            <DialogHeader>
+              <DialogTitle className="font-black text-xl tracking-tight text-destructive">
+                Ödemeyi İptal Et
+              </DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-4 py-2">
+              <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/20 text-rose-900 dark:text-rose-100 border border-rose-100 dark:border-rose-950/50 text-xs font-medium leading-relaxed">
+                Bu ödemeyi iptal etmek, ödeme tutarını tedarikçi borcuna geri ekleyecek ve kasadan düşecektir.
+                Ayrıca bu ödemeye bağlı gider kaydı silinecektir.
+                <div className="mt-2 font-mono font-bold text-sm">
+                  Tutar: <Money amount={cancelPaymentTarget.amount} hideUsd />
+                </div>
+              </div>
+
+              <div className="form-field animate-fade-in-up">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">İptal Gerekçesi *</Label>
+                <Input 
+                  value={cancelReason} 
+                  onChange={(e) => setCancelReason(e.target.value)} 
+                  placeholder="Örn: Hatalı tutar girişi"
+                  className="h-11 font-bold rounded-xl mt-1"
+                />
+              </div>
+
+              {cancelError && (
+                <div className="text-xs font-bold text-destructive px-1.5 animate-pulse">
+                  {cancelError}
+                </div>
+              )}
+            </div>
+            <DialogFooter className="gap-2 sm:justify-end border-t pt-3">
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setCancelPaymentTarget(null);
+                  setCancelReason('');
+                  setCancelError(null);
+                }} 
+                disabled={isCancelingPayment}
+                className="rounded-xl font-bold"
+              >
+                Vazgeç
+              </Button>
+              <Button 
+                variant="destructive"
+                onClick={handleCancelPayment} 
+                disabled={isCancelingPayment}
+                className="rounded-xl font-bold gap-1.5"
+              >
+                {isCancelingPayment ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                Ödemeyi İptal Et
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );
