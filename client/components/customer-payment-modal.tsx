@@ -22,12 +22,14 @@ import { Loader2, CheckCircle2, TrendingUp, TrendingDown, CreditCard } from 'luc
 import { toast } from 'sonner';
 import api from '@/lib/axios';
 import { Money } from '@/components/ui/money';
+import { useUndo } from '@/contexts/UndoContext';
 
 interface CustomerPaymentModalProps {
   customerId: number;
   customerName: string;
   onClose: () => void;
   onSuccess: () => void;
+  onUndo?: () => void;
   initialMode?: 'PAY' | 'RECEIVE';
 }
 
@@ -36,8 +38,10 @@ export function CustomerPaymentModal({
   customerName,
   onClose,
   onSuccess,
+  onUndo,
   initialMode = 'RECEIVE',
 }: CustomerPaymentModalProps) {
+  const { pushUndoAction } = useUndo();
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [mode, setMode] = useState<'PAY' | 'RECEIVE'>(initialMode);
@@ -61,7 +65,7 @@ export function CustomerPaymentModal({
         description: description || (mode === 'RECEIVE' ? 'Tahsilat' : 'Geri Ödeme'),
       });
 
-      toast.success(mode === 'RECEIVE' ? 'Tahsilat kaydedildi' : 'Ödeme kaydedildi');
+      pushUndoAction(mode === 'RECEIVE' ? 'Tahsilat başarıyla kaydedildi!' : 'Ödeme başarıyla kaydedildi!', onUndo);
       onSuccess();
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'İşlem başarısız');

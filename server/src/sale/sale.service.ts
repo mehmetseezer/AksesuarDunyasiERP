@@ -474,6 +474,24 @@ export class SaleService {
         },
       });
 
+      // 9.5 Event Store
+      await tx.eventStore.create({
+        data: {
+          company_id: companyId,
+          aggregate_type: 'SALE',
+          aggregate_id: sale.id,
+          event_type: 'CREATED',
+          payload: {
+            sale_id: sale.id,
+            total_amount: Number(totalAmount),
+            profit: Number(profit),
+            employee_id: targetEmployeeId,
+            customer_id: dto.customer_id,
+          },
+          employee_id: employeeId,
+        },
+      });
+
       return sale;
     });
   }

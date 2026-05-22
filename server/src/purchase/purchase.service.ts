@@ -338,7 +338,7 @@ export class PurchaseService {
         },
       });
 
-      return tx.purchase.findUnique({
+      const result = await tx.purchase.findUnique({
         where: { id: purchase.id },
         include: {
           items: {
@@ -349,6 +349,27 @@ export class PurchaseService {
           },
         },
       });
+
+      // 9.5 Event Store
+      await tx.eventStore.create({
+        data: {
+          company_id: companyId,
+          aggregate_type: 'PURCHASE',
+          aggregate_id: purchase.id,
+          event_type: 'CREATED',
+          payload: {
+            purchase_id: purchase.id,
+            total_amount: Number(totalAmount),
+            paid_amount: Number(finalPaidAmount),
+            employee_id: targetEmployeeId,
+            supplier_id: dto.supplier_id,
+            customer_id: dto.customer_id,
+          },
+          employee_id: employeeId,
+        },
+      });
+
+      return result;
     });
   }
 

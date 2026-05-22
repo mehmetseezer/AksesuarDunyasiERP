@@ -71,6 +71,21 @@ export class ExpenseService {
         },
       });
 
+      await tx.eventStore.create({
+        data: {
+          company_id: companyId,
+          aggregate_type: 'EXPENSE',
+          aggregate_id: expense.id,
+          event_type: 'CREATED',
+          employee_id: employeeId,
+          payload: {
+            expense_id: expense.id,
+            title: expense.title,
+            amount: Number(expense.amount),
+          },
+        },
+      });
+
       return expense;
     });
   }

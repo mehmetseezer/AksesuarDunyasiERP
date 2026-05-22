@@ -282,15 +282,50 @@ export class CustomerService {
           data: { company_id: companyId, balance: 0 },
         });
 
-      // 1. Ledger kaydı oluştur (Negatif - Bakiye düştü, müşteri bize olan borcunu ödedi veya biz ona ödedik)
-      // Customer Ledger'da Ödeme Yapmak (payCustomer) -> Bizim ona borcumuz vardı, ödedik -> Bakiyesi artar (borcu azalır/alacağı azalır)
-      // Aslında payCustomer "Bizim ona olan borcumuzun ödenmesi" demektir.
+      // Müşterinin bize sattığı borçlu alımları kapatmak için allocations
+      const unpaidPurchases = await tx.purchase.findMany({
+        where: {
+          company_id: companyId,
+          customer_id: id,
+          status: 'COMPLETED',
+        },
+        orderBy: { created_at: 'asc' },
+      });
+      const purchasesToAllocate = unpaidPurchases.filter(
+        (p) => Number(p.paid_amount) < Number(p.total_amount),
+      );
+
+      let remainingPayment = amount;
+      const allocationsToCreate: { purchaseId: number; amount: number }[] = [];
+
+      for (const purchase of purchasesToAllocate) {
+        if (remainingPayment <= 0) break;
+
+        const purchaseDebt =
+          Number(purchase.total_amount) - Number(purchase.paid_amount);
+        const paymentForThis = Math.min(remainingPayment, purchaseDebt);
+
+        await tx.purchase.update({
+          where: { id: purchase.id },
+          data: {
+            paid_amount: { increment: paymentForThis },
+          },
+        });
+
+        allocationsToCreate.push({
+          purchaseId: purchase.id,
+          amount: paymentForThis,
+        });
+
+        remainingPayment -= paymentForThis;
+      }
+
       await tx.customerLedger.create({
         data: {
           company_id: companyId,
           customer_id: id,
           type: LedgerType.CUSTOMER_PAYMENT,
-          amount: amount, // Borcunu artırıyoruz (bizim açımızdan)
+          amount: amount,
           description: description || 'Müşteriye Ödeme',
         },
       });
@@ -305,7 +340,7 @@ export class CustomerService {
         data: { balance: { decrement: amount } },
       });
 
-      await tx.cashTransaction.create({
+      const newTransaction = await tx.cashTransaction.create({
         data: {
           company_id: companyId,
           cash_register_id: register.id,
@@ -317,6 +352,16 @@ export class CustomerService {
         },
       });
 
+      for (const alloc of allocationsToCreate) {
+        await tx.purchasePaymentAllocation.create({
+          data: {
+            purchase_id: alloc.purchaseId,
+            cash_transaction_id: newTransaction.id,
+            amount: alloc.amount,
+          },
+        });
+      }
+
       await tx.expense.create({
         data: {
           company_id: companyId,
@@ -326,6 +371,22 @@ export class CustomerService {
           category: 'ALIM',
           description:
             description || `${customer.name} kişisine yapılan borç ödemesi`,
+        },
+      });
+
+      await tx.eventStore.create({
+        data: {
+          company_id: companyId,
+          aggregate_type: 'CUSTOMER_PAYMENT',
+          aggregate_id: newTransaction.id,
+          event_type: 'CREATED',
+          employee_id: employeeId,
+          payload: {
+            transaction_id: newTransaction.id,
+            customer_id: customer.id,
+            amount: Number(amount),
+            type: 'PAYMENT',
+          },
         },
       });
 
@@ -356,7 +417,43 @@ export class CustomerService {
           data: { company_id: companyId, balance: 0 },
         });
 
-      // 1. Ledger kaydı oluştur (Negatif - Tahsilat yapıldı, müşterinin borcu azaldı)
+      // Müşterinin bizden aldığı borçlu satışları kapatmak için allocations
+      const unpaidSales = await tx.sale.findMany({
+        where: {
+          company_id: companyId,
+          customer_id: id,
+          status: 'COMPLETED',
+        },
+        orderBy: { created_at: 'asc' },
+      });
+      const salesToAllocate = unpaidSales.filter(
+        (s) => Number(s.paid_amount) < Number(s.total_amount),
+      );
+
+      let remainingPayment = amount;
+      const allocationsToCreate: { saleId: number; amount: number }[] = [];
+
+      for (const sale of salesToAllocate) {
+        if (remainingPayment <= 0) break;
+
+        const saleDebt = Number(sale.total_amount) - Number(sale.paid_amount);
+        const paymentForThis = Math.min(remainingPayment, saleDebt);
+
+        await tx.sale.update({
+          where: { id: sale.id },
+          data: {
+            paid_amount: { increment: paymentForThis },
+          },
+        });
+
+        allocationsToCreate.push({
+          saleId: sale.id,
+          amount: paymentForThis,
+        });
+
+        remainingPayment -= paymentForThis;
+      }
+
       await tx.customerLedger.create({
         data: {
           company_id: companyId,
@@ -377,7 +474,7 @@ export class CustomerService {
         data: { balance: { increment: amount } },
       });
 
-      await tx.cashTransaction.create({
+      const newTransaction = await tx.cashTransaction.create({
         data: {
           company_id: companyId,
           cash_register_id: register.id,
@@ -388,6 +485,16 @@ export class CustomerService {
         },
       });
 
+      for (const alloc of allocationsToCreate) {
+        await tx.customerPaymentAllocation.create({
+          data: {
+            sale_id: alloc.saleId,
+            cash_transaction_id: newTransaction.id,
+            amount: alloc.amount,
+          },
+        });
+      }
+
       await tx.income.create({
         data: {
           company_id: companyId,
@@ -397,6 +504,213 @@ export class CustomerService {
           category: 'ALACAK TAHSİLATI',
           description:
             description || `${customer.name} kişisinden yapılan tahsilat`,
+        },
+      });
+
+      await tx.eventStore.create({
+        data: {
+          company_id: companyId,
+          aggregate_type: 'CUSTOMER_PAYMENT',
+          aggregate_id: newTransaction.id,
+          event_type: 'CREATED',
+          employee_id: employeeId,
+          payload: {
+            transaction_id: newTransaction.id,
+            customer_id: customer.id,
+            amount: Number(amount),
+            type: 'RECEIPT',
+          },
+        },
+      });
+
+      return updatedCustomer;
+    });
+  }
+
+  async cancelCustomerPayment(
+    companyId: number,
+    transactionId: number,
+    employeeId: number,
+    reason: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Ödeme işlemini bul
+      const transaction = await tx.cashTransaction.findFirst({
+        where: {
+          id: transactionId,
+          company_id: companyId,
+          type: { in: ['CUSTOMER_PAYMENT', 'PURCHASE_PAYMENT'] },
+        },
+      });
+
+      if (!transaction) {
+        throw new NotFoundException('Ödeme/Tahsilat kaydı bulunamadı');
+      }
+
+      const customerId = transaction.reference_id;
+      const paymentAmount = Number(transaction.amount);
+
+      if (!customerId) {
+        throw new BadRequestException('İşlem kaydında müşteri referansı eksik');
+      }
+
+      // 2. Müşteriyi kontrol et
+      const customer = await tx.customer.findFirst({
+        where: { id: customerId, company_id: companyId, deleted_at: null },
+      });
+      if (!customer) throw new NotFoundException('Müşteri bulunamadı');
+
+      const isReceived = transaction.type === 'CUSTOMER_PAYMENT';
+
+      // 3. İlgili Gelir / Gider Kaydını Bul ve Sil
+      if (isReceived) {
+        const income = await tx.income.findFirst({
+          where: {
+            company_id: companyId,
+            title: `Müşteri Tahsilatı: ${customer.name}`,
+            amount: paymentAmount,
+            category: 'ALACAK TAHSİLATI',
+            deleted_at: null,
+            created_at: {
+              gte: new Date(transaction.created_at.getTime() - 60 * 60 * 1000),
+              lte: new Date(transaction.created_at.getTime() + 60 * 60 * 1000),
+            },
+          },
+        });
+        if (income) {
+          await tx.income.update({
+            where: { id: income.id },
+            data: { deleted_at: new Date() },
+          });
+        }
+      } else {
+        const expense = await tx.expense.findFirst({
+          where: {
+            company_id: companyId,
+            title: `Müşteri Ödemesi: ${customer.name}`,
+            amount: paymentAmount,
+            category: 'ALIM',
+            deleted_at: null,
+            created_at: {
+              gte: new Date(transaction.created_at.getTime() - 60 * 60 * 1000),
+              lte: new Date(transaction.created_at.getTime() + 60 * 60 * 1000),
+            },
+          },
+        });
+        if (expense) {
+          await tx.expense.update({
+            where: { id: expense.id },
+            data: { deleted_at: new Date() },
+          });
+        }
+      }
+
+      // 4. Tahsisatları GERİ AL
+      if (isReceived) {
+        // CustomerPaymentAllocation'ları oku ve Sale paid_amount değerlerini azalt
+        const allocations = await tx.customerPaymentAllocation.findMany({
+          where: { cash_transaction_id: transactionId },
+        });
+
+        for (const allocation of allocations) {
+          await tx.sale.update({
+            where: { id: allocation.sale_id },
+            data: {
+              paid_amount: { decrement: allocation.amount },
+            },
+          });
+        }
+
+        await tx.customerPaymentAllocation.deleteMany({
+          where: { cash_transaction_id: transactionId },
+        });
+      } else {
+        // PurchasePaymentAllocation'ları oku ve Purchase paid_amount değerlerini azalt
+        const allocations = await tx.purchasePaymentAllocation.findMany({
+          where: { cash_transaction_id: transactionId },
+        });
+
+        for (const allocation of allocations) {
+          await tx.purchase.update({
+            where: { id: allocation.purchase_id },
+            data: {
+              paid_amount: { decrement: allocation.amount },
+            },
+          });
+        }
+
+        await tx.purchasePaymentAllocation.deleteMany({
+          where: { cash_transaction_id: transactionId },
+        });
+      }
+
+      // 5. Müşteri Bakiyesini Düzelt ve Ledger Ters Kaydı At
+      const ledgerAmount = isReceived ? paymentAmount : -paymentAmount; // Orijinal bakiye değişiminin tam tersi
+      const updatedCustomer = await tx.customer.update({
+        where: { id: customerId },
+        data: {
+          balance: {
+            increment: ledgerAmount,
+          },
+        },
+      });
+
+      await tx.customerLedger.create({
+        data: {
+          company_id: companyId,
+          customer_id: customerId,
+          type: LedgerType.CUSTOMER_PAYMENT,
+          amount: ledgerAmount,
+          description: `İPTAL: #${transactionId} nolu işlemin iptali - Gerekçe: ${reason}`,
+        },
+      });
+
+      // 6. Kasa Bakiyesini Düzelt
+      const register = await tx.cashRegister.findUnique({
+        where: { company_id: companyId },
+      });
+
+      if (register) {
+        await tx.cashRegister.update({
+          where: { id: register.id },
+          data: {
+            balance: {
+              decrement: isReceived ? paymentAmount : -paymentAmount,
+            },
+          },
+        });
+      }
+
+      // 7. Ters Kasa Hareketi Oluştur (Tarihsel tutarlılık için)
+      await tx.cashTransaction.create({
+        data: {
+          company_id: companyId,
+          cash_register_id: register.id,
+          type: isReceived ? 'REFUND_OUT' : 'OTHER_INCOME',
+          amount: paymentAmount,
+          description: `İŞLEM İPTALİ: #${transactionId} nolu işlemin iptali - Gerekçe: ${reason}`,
+          reference_id: customerId,
+        },
+      });
+
+      // Orijinal ödeme işlemini iptal olarak işaretle
+      await tx.cashTransaction.update({
+        where: { id: transactionId },
+        data: {
+          description: `[İPTAL EDİLDİ] ${transaction.description} - İptal Gerekçesi: ${reason}`,
+        },
+      });
+
+      // 8. Denetim Günlüğü (Audit Log)
+      await tx.auditLog.create({
+        data: {
+          company_id: companyId,
+          employee_id: employeeId,
+          action: isReceived ? AuditAction.INCOME_DELETE : AuditAction.EXPENSE_DELETE,
+          entity: 'CustomerPayment',
+          entity_id: transactionId,
+          old_value: { amount: paymentAmount, type: transaction.type, description: transaction.description },
+          new_value: { status: 'CANCELLED', reason },
         },
       });
 

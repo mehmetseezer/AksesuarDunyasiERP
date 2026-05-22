@@ -3,6 +3,7 @@ import './globals.css';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { SettingsProvider } from '@/contexts/SettingsContext';
+import { UndoProvider } from '@/contexts/UndoContext';
 
 export const metadata: Metadata = {
   title: 'Aksesuar Dünyası | 2. El Telefon Yönetim Sistemi',
@@ -19,7 +20,9 @@ export default function RootLayout({
       <body className="min-h-full bg-background font-sans text-foreground antialiased" suppressHydrationWarning>
         <AuthProvider>
           <SettingsProvider>
-            {children}
+            <UndoProvider>
+              {children}
+            </UndoProvider>
           </SettingsProvider>
         </AuthProvider>
         <Toaster position="top-right" richColors closeButton theme="light" />

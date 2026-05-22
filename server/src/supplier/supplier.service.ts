@@ -321,7 +321,7 @@ export class SupplierService {
       const unpaidPurchases = allPurchases.filter(
         (p) => Number(p.paid_amount) < Number(p.total_amount),
       );
-
+      const allocationsToCreate: { purchaseId: number; amount: number }[] = [];
       let remainingPayment = amount; // Bu tutar seçilen currency cinsindendir
       let totalTlPaidFromRegister = 0;
       let totalTlReducedFromDebt = 0;
@@ -363,6 +363,11 @@ export class SupplierService {
           data: {
             paid_amount: { increment: paymentToReduceTlDebt },
           },
+        });
+
+        allocationsToCreate.push({
+          purchaseId: purchase.id,
+          amount: paymentToReduceTlDebt,
         });
 
         totalTlReducedFromDebt += paymentToReduceTlDebt;
@@ -411,7 +416,7 @@ export class SupplierService {
       });
 
       // Create transaction record
-      await tx.cashTransaction.create({
+      const newTransaction = await tx.cashTransaction.create({
         data: {
           company_id: companyId,
           cash_register_id: register.id,
@@ -424,6 +429,17 @@ export class SupplierService {
         },
       });
 
+      // Save allocations
+      for (const alloc of allocationsToCreate) {
+        await tx.purchasePaymentAllocation.create({
+          data: {
+            purchase_id: alloc.purchaseId,
+            cash_transaction_id: newTransaction.id,
+            amount: alloc.amount,
+          },
+        });
+      }
+
       // Create Expense record
       await tx.expense.create({
         data: {
@@ -435,6 +451,24 @@ export class SupplierService {
           description:
             description ||
             `${supplier.name} şirketine yapılan ${amount} ${currency} tutarında borç ödemesi`,
+        },
+      });
+
+      // 9.5 Event Store
+      await tx.eventStore.create({
+        data: {
+          company_id: companyId,
+          aggregate_type: 'SUPPLIER_PAYMENT',
+          aggregate_id: newTransaction.id,
+          event_type: 'CREATED',
+          payload: {
+            transaction_id: newTransaction.id,
+            supplier_id: supplier.id,
+            amount: Number(totalTlPaidFromRegister),
+            currency,
+            original_amount: Number(amount),
+          },
+          employee_id: employeeId,
         },
       });
 
@@ -490,29 +524,35 @@ export class SupplierService {
       }),
     ]);
 
-    const currentRate = Number(companyData?.usd_rate || 0);
+    const currentUsdRate = Number(companyData?.usd_rate || 1);
 
-    const formattedData = data.map((s) => {
-      let debtUsd = 0;
-      s.purchases.forEach((p) => {
-        const rate = Number(p.usd_rate) > 1 ? Number(p.usd_rate) : currentRate;
-        if (rate > 1) {
-          debtUsd += (Number(p.total_amount) - Number(p.paid_amount)) / rate;
-        }
-      });
-      s.supplierReturns.forEach((r) => {
-        const rate = Number(r.usd_rate) > 1 ? Number(r.usd_rate) : currentRate;
-        if (rate > 1) {
-          debtUsd -=
-            (Number(r.total_amount) - Number(r.received_amount)) / rate;
-        }
-      });
+    const formattedData = data.map((supplier) => {
+      // Calculate supplier's USD debt based on individual purchases
+      let totalDebtUsd = 0;
+      for (const purchase of supplier.purchases) {
+        const rate =
+          Number(purchase.usd_rate) > 1
+            ? Number(purchase.usd_rate)
+            : currentUsdRate;
+        const unpaidAmount =
+          Number(purchase.total_amount) - Number(purchase.paid_amount);
+        totalDebtUsd += unpaidAmount / rate;
+      }
+
+      // Subtract return credits in USD
+      for (const ret of supplier.supplierReturns) {
+        const rate =
+          Number(ret.usd_rate) > 1 ? Number(ret.usd_rate) : currentUsdRate;
+        const unpaidReturnAmount =
+          Number(ret.total_amount) - Number(ret.received_amount);
+        totalDebtUsd -= unpaidReturnAmount / rate;
+      }
 
       return {
-        name: s.name,
-        phone: s.phone || '',
-        total_debt: Number(s.total_debt),
-        total_debt_usd: Number(debtUsd.toFixed(2)),
+        name: supplier.name,
+        phone: supplier.phone || '',
+        total_debt: supplier.total_debt,
+        total_debt_usd: totalDebtUsd,
       };
     });
 
@@ -591,34 +631,24 @@ export class SupplierService {
         });
       }
 
-      // 4. Alımlardaki paid_amount değerlerini GERİ AL (LIFO - En son güncellenenden başlayarak)
-      const supplierPurchases = await tx.purchase.findMany({
-        where: {
-          company_id: companyId,
-          supplier_id: supplierId,
-          status: 'COMPLETED',
-          paid_amount: { gt: 0 },
-        },
-        orderBy: { updated_at: 'desc' },
+      // 4. Alımlardaki paid_amount değerlerini GERİ AL (Gerçek tahsisat tablosundan okuyarak)
+      const allocations = await tx.purchasePaymentAllocation.findMany({
+        where: { cash_transaction_id: transactionId },
       });
 
-      let remainingRefund = paymentAmount;
-
-      for (const purchase of supplierPurchases) {
-        if (remainingRefund <= 0) break;
-
-        const currentPaid = Number(purchase.paid_amount);
-        const refundForThis = Math.min(remainingRefund, currentPaid);
-
+      for (const allocation of allocations) {
         await tx.purchase.update({
-          where: { id: purchase.id },
+          where: { id: allocation.purchase_id },
           data: {
-            paid_amount: { decrement: refundForThis },
+            paid_amount: { decrement: allocation.amount },
           },
         });
-
-        remainingRefund -= refundForThis;
       }
+
+      // Tahsisatları sil
+      await tx.purchasePaymentAllocation.deleteMany({
+        where: { cash_transaction_id: transactionId },
+      });
 
       // 5. Tedarikçinin Borcunu Geri Artır
       const updatedSupplier = await tx.supplier.update({

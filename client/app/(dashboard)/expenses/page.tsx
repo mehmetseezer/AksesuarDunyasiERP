@@ -44,6 +44,7 @@ import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import { useRole } from '@/hooks/useRole';
 import api from '@/lib/axios';
+import { useUndo } from '@/contexts/UndoContext';
 
 
 interface Expense {
@@ -218,6 +219,7 @@ export default function ExpensesPage() {
         <AddExpenseModal
           onClose={() => setShowAddModal(false)}
           onSuccess={() => { setShowAddModal(false); refetch(); }}
+          onUndo={refetch}
         />
       )}
 
@@ -242,7 +244,16 @@ export default function ExpensesPage() {
   );
 }
 
-function AddExpenseModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+function AddExpenseModal({ 
+  onClose, 
+  onSuccess,
+  onUndo,
+}: { 
+  onClose: () => void; 
+  onSuccess: () => void;
+  onUndo?: () => void;
+}) {
+  const { pushUndoAction } = useUndo();
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [amount, setAmount] = useState('');
@@ -259,7 +270,7 @@ function AddExpenseModal({ onClose, onSuccess }: { onClose: () => void; onSucces
         amount: parseFloat(amount),
         description: description || undefined,
       });
-      toast.success('Gider başarıyla kaydedildi');
+      pushUndoAction('Gider başarıyla kaydedildi!', onUndo);
       onSuccess();
     } catch (e: unknown) {
       const errorMsg = e as { response?: { data?: { message?: string } } };

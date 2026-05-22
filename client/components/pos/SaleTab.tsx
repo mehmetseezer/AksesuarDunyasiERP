@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
+import { useUndo } from '@/contexts/UndoContext';
 import { 
   ArrowRightLeft,
   Loader2
@@ -27,6 +28,7 @@ import { BarcodeScanner } from '@/components/barcode-scanner';
 import CustomerSelectModal from '@/components/customer-select-modal';
 
 export function SaleTab({ activeTab }: { activeTab: string }) {
+  const { pushUndoAction } = useUndo();
   const [search, setSearch] = useState('');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
@@ -264,7 +266,11 @@ export function SaleTab({ activeTab }: { activeTab: string }) {
         printSaleReceipt(null);
       }
 
-      toast.success('Satış başarıyla tamamlandı!');
+      pushUndoAction('Satış başarıyla tamamlandı!', () => {
+        refetchBulk();
+        refetchSingle();
+        loadSuppliers();
+      });
       clearCart();
       setCustomer(null);
       setCashAmount('');

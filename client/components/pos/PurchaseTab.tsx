@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
+import { useUndo } from '@/contexts/UndoContext';
 import { 
   ArrowDownCircle, 
   Smartphone, 
@@ -34,6 +35,7 @@ import { CustomerSearchInline } from '@/components/customer-search-inline';
 import { SupplierSearchInline } from '@/components/supplier-search-inline';
 
 export function PurchaseTab() {
+  const { pushUndoAction } = useUndo();
   const { usdRate } = useSettings();
   const [purchaseType, setPurchaseType] = useState<'bulk' | 'single'>('single');
   const [sourceType, setSourceType] = useState<'supplier' | 'customer' | ''>('');
@@ -176,7 +178,9 @@ export function PurchaseTab() {
         });
       }
       
-      toast.success('Alım başarıyla kaydedildi!');
+      pushUndoAction('Alım başarıyla kaydedildi!', () => {
+        reloadLists();
+      });
       setImei(''); setDeviceName(''); setCondition('USED'); setBatteryHealth(''); setUnitCost(''); setPaidAmount('');
       setCapacity(''); setWarranty('');
       setSelectedBulkProductId(''); setNewQty('1'); setNewUnitCost('');

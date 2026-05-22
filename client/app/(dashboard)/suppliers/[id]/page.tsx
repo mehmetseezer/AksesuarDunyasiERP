@@ -50,6 +50,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import CreateSupplierReturnModal from '@/components/supplier-return/CreateSupplierReturnModal';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
+import { useUndo } from '@/contexts/UndoContext';
 
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
@@ -501,6 +502,11 @@ export default function SupplierDetailPage() {
             loadSupplier();
             refetchPurchases();
           }}
+          onUndo={() => {
+            loadSupplier();
+            refetchPurchases();
+            refetchPayments();
+          }}
         />
       )}
 
@@ -755,11 +761,14 @@ function SupplierPaymentModal({
   supplier,
   onClose,
   onSuccess,
+  onUndo,
 }: {
   supplier: Supplier;
   onClose: () => void;
   onSuccess: () => void;
+  onUndo?: () => void;
 }) {
+  const { pushUndoAction } = useUndo();
   const maxAmount = Number(supplier.total_debt);
   const [amount, setAmount] = useState(String(maxAmount));
   const [description, setDescription] = useState('');
@@ -781,6 +790,7 @@ function SupplierPaymentModal({
         currency: currency,
         description: description || undefined,
       });
+      pushUndoAction('Ödeme başarıyla kaydedildi!', onUndo);
       onSuccess();
     } catch (e: any) {
       setError(e?.response?.data?.message ?? 'Ödeme işlemi başarısız');

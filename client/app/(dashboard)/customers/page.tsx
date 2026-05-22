@@ -267,6 +267,7 @@ export default function CustomersPage() {
             setShowPayment(false);
             refetch();
           }}
+          onUndo={refetch}
         />
       )}
 

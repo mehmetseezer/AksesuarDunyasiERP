@@ -24,6 +24,7 @@ import { IncomeModule } from './income/income.module';
 import { SuperAdminModule } from './super-admin/super-admin.module';
 import { CarouselModule } from './carousel/carousel.module';
 import { BackupModule } from './backup/backup.module';
+import { ReversalModule } from './reversal/reversal.module';
 
 import { ThrottlerModule } from '@nestjs/throttler';
 
@@ -56,6 +57,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
     SuperAdminModule,
     CarouselModule,
     BackupModule,
+    ReversalModule,
   ],
   controllers: [AppController, PublicController],
   providers: [AppService],

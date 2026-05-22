@@ -586,6 +586,10 @@ export default function CustomerDetailPage() {
             setShowPaymentModal(false);
             fetchCustomer();
           }}
+          onUndo={() => {
+            fetchCustomer();
+            paymentsP.refetch();
+          }}
         />
       )}
       {selectedSale && (

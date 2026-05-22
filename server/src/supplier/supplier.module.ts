@@ -5,5 +5,6 @@ import { SupplierController } from './supplier.controller';
 @Module({
   providers: [SupplierService],
   controllers: [SupplierController],
+  exports: [SupplierService],
 })
 export class SupplierModule {}

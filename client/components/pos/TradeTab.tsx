@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from 'sonner';
+import { useUndo } from '@/contexts/UndoContext';
 import { 
   ArrowRightLeft, 
   Search, 
@@ -53,6 +54,7 @@ interface TradeSaleItem {
 }
 
 export function TradeTab() {
+  const { pushUndoAction } = useUndo();
   const [currentStep, setCurrentStep] = useState(1);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -200,7 +202,9 @@ export function TradeTab() {
         card_amount: parsedCard,
         description: description || undefined
       });
-      toast.success('Takas işlemi başarıyla tamamlandı!');
+      pushUndoAction('Takas işlemi başarıyla tamamlandı!', () => {
+        reloadLists();
+      });
       setTradeInItems([]); 
       setSaleItems([]); 
       setCustomerId(''); 
