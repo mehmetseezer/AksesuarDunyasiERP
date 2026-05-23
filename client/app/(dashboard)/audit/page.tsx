@@ -24,6 +24,7 @@ import { useRole } from '@/hooks/useRole';
 import { AuditLog } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
+import { PageHeader } from '@/components/shared/PageHeader';
 
 const ACTION_LABEL: Record<string, string> = {
   LOGIN: 'Giriş',
@@ -163,20 +164,11 @@ function AuditContent() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-destructive/10">
-            <ShieldCheck className="h-5 w-5 text-destructive" />
-          </div>
-          <div>
-            <h1 className="page-title flex items-center gap-2">
-              <ShieldCheck className="h-6 w-6 text-primary" />
-              Denetim Günlüğü
-            </h1>
-            <p className="page-description">Sistemdeki tüm kritik işlemler</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Denetim Günlüğü"
+        description="Sistemdeki tüm kritik işlemler"
+        icon={<ShieldCheck className="h-5 w-5 text-destructive" />}
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

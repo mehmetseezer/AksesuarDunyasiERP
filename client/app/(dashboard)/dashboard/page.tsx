@@ -16,7 +16,6 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePagination } from '@/hooks/usePagination';
 import api from '@/lib/axios';
@@ -111,14 +110,14 @@ export default function DashboardPage() {
     <div className="mx-auto flex max-w-7xl flex-col gap-6 pb-8">
 
       {/* ── Hero Section ── */}
-      <section className="relative overflow-hidden rounded-2xl border border-border/50 bg-white p-6 shadow-sm sm:p-8 animate-fade-in-up">
-        <div className="absolute left-0 top-0 h-full w-1.5 bg-primary" />
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+      <section className="relative overflow-hidden rounded-2xl border border-border/50 bg-card p-5 sm:p-8 shadow-card animate-fade-in-up">
+        <div className="absolute left-0 top-0 h-full w-1 bg-primary rounded-l-2xl" />
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="bg-primary/5 text-primary border-primary/10 font-bold uppercase tracking-widest text-[10px]">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary border border-primary/10 uppercase tracking-widest">
                 {companyName}
-              </Badge>
+              </span>
               <div className="h-1 w-1 rounded-full bg-border" />
               <p className="text-xs font-medium text-muted-foreground">Panel — Özet</p>
             </div>
@@ -130,10 +129,10 @@ export default function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button asChild size="sm" className="gap-2 shadow-sm hover-lift">
+            <Button asChild size="sm" className="gap-2 shadow-sm">
               <Link href="/pos"><MonitorPlay className="h-4 w-4" />Yeni Satış</Link>
             </Button>
-            <Button asChild size="sm" variant="outline" className="gap-2 bg-background shadow-sm hover-lift">
+            <Button asChild size="sm" variant="outline" className="gap-2 shadow-sm">
               <Link href="/transactions"><ArrowRightLeft className="h-4 w-4" />Tüm İşlemler</Link>
             </Button>
           </div>
@@ -164,7 +163,7 @@ export default function DashboardPage() {
               <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Brüt Satışlar</p>
               <Money amount={summary.today.salesTotal} layout="vertical" valueClassName="text-base font-bold" />
             </div>
-            <div className="rounded-full bg-white p-2 shadow-sm border border-border/20">
+            <div className="rounded-full bg-card p-2 shadow-sm border border-border/30">
               <ShoppingCart className="h-4 w-4 text-primary" />
             </div>
           </div>
@@ -174,7 +173,7 @@ export default function DashboardPage() {
               <p className="text-[10px] font-bold uppercase tracking-widest text-destructive/60">Müşteri İadeleri</p>
               <Money amount={summary.today.returnsTotal} layout="vertical" valueClassName="text-base font-bold text-destructive" />
             </div>
-            <div className="rounded-full bg-white p-2 shadow-sm border border-destructive/10">
+            <div className="rounded-full bg-card p-2 shadow-sm border border-destructive/10">
               <RotateCcw className="h-4 w-4 text-destructive" />
             </div>
           </div>
@@ -184,7 +183,7 @@ export default function DashboardPage() {
               <p className="text-[10px] font-bold uppercase tracking-widest text-success/60">Tedarikçi İadeleri</p>
               <Money amount={summary.today.supplierReturnsTotal} layout="vertical" valueClassName="text-base font-bold text-success" />
             </div>
-            <div className="rounded-full bg-white p-2 shadow-sm border border-success/10">
+            <div className="rounded-full bg-card p-2 shadow-sm border border-success/10">
               <Truck className="h-4 w-4 text-success" />
             </div>
           </div>

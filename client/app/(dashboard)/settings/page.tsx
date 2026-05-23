@@ -23,6 +23,7 @@ import { useSettings } from '@/contexts/SettingsContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import api from '@/lib/axios';
+import { PageHeader, ConfirmDialog } from '@/components/shared';
 
 export default function SettingsPage() {
   const { isPrivacyMode, togglePrivacyMode, usdRate, setUsdRate } = useSettings();
@@ -41,6 +42,8 @@ export default function SettingsPage() {
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [confirmDowntime, setConfirmDowntime] = useState(false);
   const [restoreLoading, setRestoreLoading] = useState(false);
+  const [deleteBackupTarget, setDeleteBackupTarget] = useState<string | null>(null);
+  const [isBackupDeleting, setIsBackupDeleting] = useState(false);
 
   // Pagination state'leri
   const [currentPage, setCurrentPage] = useState(1);
@@ -85,14 +88,18 @@ export default function SettingsPage() {
     }
   };
 
-  const handleDeleteBackup = async (filename: string) => {
-    if (!confirm('Bu yedek dosyasını silmek istediğinize emin misiniz?')) return;
+  const handleDeleteBackup = async () => {
+    if (!deleteBackupTarget) return;
+    setIsBackupDeleting(true);
     try {
-      await api.delete(`/backups/${filename}`);
+      await api.delete(`/backups/${deleteBackupTarget}`);
       toast.success('Yedek dosyası silindi.');
-      setBackups(prev => prev.filter(b => b.filename !== filename));
+      setBackups(prev => prev.filter(b => b.filename !== deleteBackupTarget));
+      setDeleteBackupTarget(null);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Yedek silinirken bir hata oluştu.');
+    } finally {
+      setIsBackupDeleting(false);
     }
   };
 
@@ -266,7 +273,7 @@ export default function SettingsPage() {
             variant="outline"
             size="sm"
             className="h-8 border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive"
-            onClick={() => handleDeleteBackup(row.filename)}
+            onClick={() => setDeleteBackupTarget(row.filename)}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
@@ -277,17 +284,11 @@ export default function SettingsPage() {
 
   return (
     <div className="page-container max-w-3xl">
-      <div className="page-header flex flex-col sm:flex-row sm:items-center gap-4 mb-2">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-primary/10 rounded-xl shrink-0">
-            <Settings className="h-6 w-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="page-title">Sistem Ayarları</h1>
-            <p className="page-description">Uygulama tercihlerinizi ve sistem yapılandırmalarını buradan yönetin.</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Sistem Ayarları"
+        description="Uygulama tercihlerinizi ve sistem yapılandırmalarını buradan yönetin."
+        icon={<Settings className="h-5 w-5 text-primary" />}
+      />
 
       <Tabs defaultValue="general" className="w-full">
         <TabsList className="flex w-full overflow-x-auto justify-start md:grid md:grid-cols-2 max-w-md gap-2 h-auto p-1 bg-muted/20 border border-border/40 scrollbar-hide mb-6">
@@ -549,6 +550,20 @@ export default function SettingsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!deleteBackupTarget}
+        onOpenChange={(open) => !open && setDeleteBackupTarget(null)}
+        title="Yedek dosyasını sil?"
+        description={
+          <>
+            Yedek dosyasını silmek istediğinize emin misiniz? Bu işlem geri alınamaz.
+          </>
+        }
+        confirmLabel="Sil"
+        onConfirm={handleDeleteBackup}
+        isLoading={isBackupDeleting}
+      />
     </div>
   );
 }

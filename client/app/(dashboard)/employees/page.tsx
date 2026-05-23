@@ -18,26 +18,12 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
-  Card,
-  CardContent,
-} from '@/components/ui/card';
-import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import {
   Select,
   SelectContent,
@@ -46,6 +32,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@/components/ui/card';
 import { PaginationBar } from '@/components/ui/pagination';
 import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { useRole } from '@/hooks/useRole';
@@ -56,7 +43,10 @@ import { Employee, CommissionRule } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { EmployeeFormModal } from '@/components/employee-form-modal';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
+// ─── Role & Status Badges ─────────────────────────────────────
 function RoleBadge({ role }: { role: string }) {
   const variants: Record<string, string> = {
     ADMIN: 'badge-indigo',
@@ -73,6 +63,7 @@ function StatusBadge({ status }: { status: string }) {
   return <span className="badge-slate">Pasif</span>;
 }
 
+// ─── Page ────────────────────────────────────────────────────
 export default function EmployeesPage() {
   const { user } = useAuth();
   const { isAdmin, isManager } = useRole();
@@ -84,20 +75,20 @@ export default function EmployeesPage() {
   const [deleteEmp, setDeleteEmp] = useState<Employee | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const { data: employees,
+  const {
+    data: employees,
     meta: empMeta,
     page: empPage,
     isLoading: empLoading,
     goToPage: empGoTo,
-    refetch: empRefetch, 
-    limit: empLimit, 
-    changeLimit: empChangeLimit 
+    refetch: empRefetch,
+    limit: empLimit,
+    changeLimit: empChangeLimit
   } = usePagination<Employee>(
-    '/employees', 
-    { search: search || undefined }, 
+    '/employees',
+    { search: search || undefined },
     { initialLimit: 15 }
   );
-
 
   const handleDeleteEmp = async () => {
     if (!deleteEmp) return;
@@ -170,46 +161,49 @@ export default function EmployeesPage() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Çalışanlar</h1>
-          <p className="page-description">Personel yönetimi ve finansal takip</p>
-        </div>
-      </div>
+      {/* ── Header ── */}
+      <PageHeader
+        title="Çalışanlar"
+        description="Personel yönetimi ve finansal takip"
+        icon={<Briefcase className="h-5 w-5 text-primary" />}
+        actions={
+          canEdit && (
+            <Button className="gap-2" onClick={() => { setEditEmp(null); setShowEmpForm(true); }}>
+              <Plus className="h-4 w-4" /> Yeni Personel
+            </Button>
+          )
+        }
+      />
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      {/* ── Stats ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 animate-fade-in-up">
         {[
-          { label: 'Toplam Personel', value: empMeta.total, icon: Briefcase },
-          { label: 'Aktif', value: employees.filter((e) => e.status === 'ACTIVE').length, icon: UserCheck },
-          { label: 'Askıda', value: employees.filter((e) => e.status === 'SUSPENDED').length, icon: UserX },
+          { label: 'Toplam Personel', value: empMeta.total, icon: Briefcase, color: 'text-primary', bg: 'bg-primary/10' },
+          { label: 'Aktif', value: employees.filter((e) => e.status === 'ACTIVE').length, icon: UserCheck, color: 'text-success', bg: 'bg-success/10' },
+          { label: 'Askıda', value: employees.filter((e) => e.status === 'SUSPENDED').length, icon: UserX, color: 'text-destructive', bg: 'bg-destructive/10' },
         ].map((s) => (
-          <Card key={s.label} className="border-border/60">
+          <Card key={s.label} className="border-border/60 shadow-card hover-lift">
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
-                <s.icon className="h-4 w-4 text-primary" />
+              <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', s.bg)}>
+                <s.icon className={cn('h-5 w-5', s.color)} />
               </div>
               <div>
-                <p className="text-xl font-bold">{s.value}</p>
-                <p className="text-xs text-muted-foreground">{s.label}</p>
+                <p className="text-2xl font-bold">{s.value}</p>
+                <p className="text-xs text-muted-foreground font-medium">{s.label}</p>
               </div>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <div className="flex flex-col gap-4 mt-6">
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="İsim veya e-posta ara..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          {canEdit && (
-            <Button className="gap-2" onClick={() => { setEditEmp(null); setShowEmpForm(true); }}>
-              <Plus className="h-4 w-4" />Yeni Personel
-            </Button>
-          )}
-        </div>
+      {/* ── Search ── */}
+      <div className="relative max-w-sm animate-fade-in-up stagger-1">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input placeholder="İsim veya e-posta ara..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+
+      {/* ── Table ── */}
+      <div className="animate-fade-in-up stagger-2">
         <DataTable
           columns={empColumns}
           data={employees}
@@ -221,10 +215,11 @@ export default function EmployeesPage() {
           page={empPage}
           limit={empLimit}
         />
-        <PaginationBar page={empPage} totalPages={empMeta.totalPages} onPageChange={empGoTo}  limit={empLimit} onLimitChange={empChangeLimit} />
       </div>
 
-      {/* Employee Form */}
+      <PaginationBar page={empPage} totalPages={empMeta.totalPages} onPageChange={empGoTo} limit={empLimit} onLimitChange={empChangeLimit} />
+
+      {/* ── Employee Form ── */}
       {showEmpForm && (
         <EmployeeFormModal
           employee={editEmp}
@@ -233,25 +228,19 @@ export default function EmployeesPage() {
         />
       )}
 
-      {/* Delete Employee */}
-      <AlertDialog open={!!deleteEmp} onOpenChange={() => setDeleteEmp(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Personeli sil?</AlertDialogTitle>
-            <AlertDialogDescription><strong>{deleteEmp?.name}</strong> adlı personel silinecek.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>İptal</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteEmp} className="bg-destructive hover:bg-destructive/90" disabled={isDeleting}>
-              {isDeleting && <Loader2 className="h-4 w-4 animate-spin mr-1" />}Sil
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* ── Delete Confirm ── */}
+      <ConfirmDialog
+        open={!!deleteEmp}
+        onOpenChange={() => setDeleteEmp(null)}
+        title="Personeli sil?"
+        description={<><strong>{deleteEmp?.name}</strong> adlı personel kalıcı olarak silinecek.</>}
+        confirmLabel="Sil"
+        onConfirm={handleDeleteEmp}
+        isLoading={isDeleting}
+      />
     </div>
   );
 }
-
 
 // ─── Commission Form Modal ────────────────────────────────────
 function CommissionFormModal({ rule, onClose, onSuccess, employeeId: targetEmpId }: { rule: CommissionRule | null; onClose: () => void; onSuccess: () => void; employeeId?: number }) {
@@ -340,13 +329,12 @@ function CommissionFormModal({ rule, onClose, onSuccess, employeeId: targetEmpId
           </div>
           <div className="form-field">
             <Label>
-              {type.includes('PERCENTAGE') ? 'Yüzde Oranı (%)' : 
-               type === 'STATIC' ? 'Sabit Tutar (₺)' : 
+              {type.includes('PERCENTAGE') ? 'Yüzde Oranı (%)' :
+               type === 'STATIC' ? 'Sabit Tutar (₺)' :
                'Başlangıç Komisyonu (₺)'} *
             </Label>
             <Input type="number" value={value} onChange={(e) => setValue(e.target.value)} placeholder={type.includes('PERCENTAGE') ? '10' : '500'} />
           </div>
-
           {type === 'TIERED' && (
             <div className="grid grid-cols-2 gap-3 p-3 bg-muted/40 rounded-lg border border-border/50">
               <div className="form-field">

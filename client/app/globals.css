@@ -49,7 +49,37 @@
   --sidebar-width: 264px;
   --sidebar-width-icon: 72px;
 
-  --font-sans: ui-sans-serif, system-ui;
+  /* ─── Typography ─── */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono), 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+
+  /* ─── Animations ─── */
+  --animate-fade-in: fadeIn 0.2s ease-out;
+  --animate-fade-in-up: fadeInUp 0.3s ease-out both;
+  --animate-slide-in-right: slideInRight 0.25s ease-out both;
+  --animate-slide-in-left: slideInLeft 0.25s ease-out both;
+  --animate-scale-in: scaleIn 0.2s ease-out both;
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideInRight {
+    from { opacity: 0; transform: translateX(12px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes slideInLeft {
+    from { opacity: 0; transform: translateX(-12px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes scaleIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to   { opacity: 1; transform: scale(1); }
+  }
 }
 
 :root {
@@ -67,9 +97,9 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.13 0.015 248);
 
-  /* Primary — Indigo 600 */
-  --primary: oklch(0.511 0.198 263.8);
-  --primary-foreground: oklch(0.99 0.002 247);
+  /* Primary — Royal Blue */
+  --primary: oklch(0.546 0.2127 236.6);
+  --primary-foreground: oklch(0.99 0 0);
 
   /* Secondary */
   --secondary: oklch(0.96 0.008 247);
@@ -89,7 +119,7 @@
   /* Border / Input / Ring */
   --border: oklch(0.91 0.008 247);
   --input: oklch(0.91 0.008 247);
-  --ring: oklch(0.511 0.198 263.8);
+  --ring: oklch(0.546 0.2127 236.6);
 
   /* Success — Emerald */
   --success: oklch(0.532 0.157 162);
@@ -100,7 +130,7 @@
   --warning-foreground: oklch(0.2 0.02 72);
 
   /* Charts */
-  --chart-1: oklch(0.511 0.198 263.8);
+  --chart-1: oklch(0.546 0.2127 236.6);
   --chart-2: oklch(0.532 0.157 162);
   --chart-3: oklch(0.73 0.17 72);
   --chart-4: oklch(0.586 0.22 25.2);
@@ -109,12 +139,12 @@
   /* Sidebar */
   --sidebar: oklch(0.995 0.002 247);
   --sidebar-foreground: oklch(0.13 0.015 248);
-  --sidebar-primary: oklch(0.511 0.198 263.8);
-  --sidebar-primary-foreground: oklch(0.99 0.002 247);
+  --sidebar-primary: oklch(0.546 0.2127 236.6);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.96 0.012 247);
   --sidebar-accent-foreground: oklch(0.25 0.025 247);
   --sidebar-border: oklch(0.91 0.008 247);
-  --sidebar-ring: oklch(0.511 0.198 263.8);
+  --sidebar-ring: oklch(0.546 0.2127 236.6);
 }
 
 .dark {
@@ -124,8 +154,8 @@
   --card-foreground: oklch(0.97 0.004 247);
   --popover: oklch(0.155 0.018 248);
   --popover-foreground: oklch(0.97 0.004 247);
-  --primary: oklch(0.62 0.19 263.8);
-  --primary-foreground: oklch(0.115 0.018 248);
+  --primary: oklch(0.65 0.20 236.6);
+  --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.215 0.022 248);
   --secondary-foreground: oklch(0.97 0.004 247);
   --muted: oklch(0.215 0.022 248);
@@ -135,24 +165,24 @@
   --destructive: oklch(0.67 0.2 25.2);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.62 0.19 263.8);
+  --ring: oklch(0.65 0.20 236.6);
   --success: oklch(0.63 0.157 162);
   --success-foreground: oklch(0.115 0.018 248);
   --warning: oklch(0.78 0.17 72);
   --warning-foreground: oklch(0.115 0.018 248);
-  --chart-1: oklch(0.62 0.19 263.8);
+  --chart-1: oklch(0.65 0.20 236.6);
   --chart-2: oklch(0.63 0.157 162);
   --chart-3: oklch(0.78 0.17 72);
   --chart-4: oklch(0.67 0.2 25.2);
   --chart-5: oklch(0.69 0.19 300);
   --sidebar: oklch(0.14 0.018 248);
   --sidebar-foreground: oklch(0.97 0.004 247);
-  --sidebar-primary: oklch(0.62 0.19 263.8);
+  --sidebar-primary: oklch(0.65 0.20 236.6);
   --sidebar-primary-foreground: oklch(0.97 0.004 247);
   --sidebar-accent: oklch(0.215 0.022 248);
   --sidebar-accent-foreground: oklch(0.97 0.004 247);
   --sidebar-border: oklch(1 0 0 / 9%);
-  --sidebar-ring: oklch(0.62 0.19 263.8);
+  --sidebar-ring: oklch(0.65 0.20 236.6);
 }
 
 @layer base {
@@ -186,80 +216,155 @@
 }
 
 @layer utilities {
+  /* ─── Scrollbar ─── */
   .scrollbar-hide {
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
-
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
 
-  /* Badge utilities */
+  /* ─── Badge utilities (legacy — prefer shadcn Badge variants) ─── */
   .badge-indigo {
     @apply inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary;
   }
-
   .badge-emerald {
     @apply inline-flex items-center rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success;
   }
-
   .badge-rose {
     @apply inline-flex items-center rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive;
   }
-
   .badge-amber {
     @apply inline-flex items-center rounded-full bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning;
   }
-
   .badge-slate {
     @apply inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground;
   }
 
-  /* Page layout helpers */
+  /* ─── Page layout helpers ─── */
   .page-container {
     @apply mx-auto flex max-w-[1440px] flex-col gap-4 px-3 sm:px-4 pb-6;
   }
-
   .page-header {
-    @apply flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between;
+    @apply flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between;
   }
-
   .page-title {
     @apply text-xl sm:text-2xl font-bold tracking-tight text-foreground;
   }
-
   .page-description {
     @apply text-xs sm:text-sm text-muted-foreground;
   }
 
-  /* Stat card */
+  /* ─── Stat card ─── */
   .stat-card {
     @apply relative overflow-hidden rounded-2xl border border-border/60 bg-card p-4 shadow-sm transition-all duration-200;
   }
-
   .stat-card:hover {
     @apply shadow-md;
   }
 
-  /* Input with label */
+  /* ─── Form fields ─── */
   .form-field {
     @apply flex flex-col gap-1.5 mb-1;
   }
-
   .form-field-sm {
     @apply flex flex-col gap-1 mb-0.5;
   }
-
   .form-label {
     @apply text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 ml-0.5 transition-colors;
   }
-
   .form-field:focus-within .form-label {
     @apply text-primary/80;
   }
 
+  /* ─── Animation utilities ─── */
+  .animate-fade-in {
+    animation: fadeIn 0.2s ease-out both;
+  }
+  .animate-fade-in-up {
+    animation: fadeInUp 0.35s ease-out both;
+  }
+  .animate-slide-in-right {
+    animation: slideInRight 0.25s ease-out both;
+  }
+  .animate-slide-in-left {
+    animation: slideInLeft 0.25s ease-out both;
+  }
+  .animate-scale-in {
+    animation: scaleIn 0.2s ease-out both;
+  }
 
+  /* ─── Stagger delays ─── */
+  .stagger-1 { animation-delay: 80ms; }
+  .stagger-2 { animation-delay: 160ms; }
+  .stagger-3 { animation-delay: 240ms; }
+  .stagger-4 { animation-delay: 320ms; }
+  .stagger-5 { animation-delay: 400ms; }
 
+  /* ─── Hover lift ─── */
+  .hover-lift {
+    @apply transition-all duration-200;
+  }
+  .hover-lift:hover {
+    @apply -translate-y-0.5 shadow-md;
+  }
 
+  /* ─── Surface layers ─── */
+  .surface-1 {
+    @apply bg-background;
+  }
+  .surface-2 {
+    @apply bg-card;
+  }
+  .surface-3 {
+    @apply bg-muted/40;
+  }
+
+  /* ─── Shadow system ─── */
+  .shadow-card {
+    box-shadow: 0 1px 3px 0 oklch(0 0 0 / 0.06), 0 1px 2px -1px oklch(0 0 0 / 0.04);
+  }
+  .shadow-popover {
+    box-shadow: 0 4px 24px -4px oklch(0 0 0 / 0.12);
+  }
+  .shadow-modal {
+    box-shadow: 0 8px 40px -8px oklch(0 0 0 / 0.20);
+  }
+
+  /* ─── Truncate utilities ─── */
+  .line-clamp-1 {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+  }
+  .line-clamp-2 {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* ─── Keyframe definitions (global scope) ─── */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
 }

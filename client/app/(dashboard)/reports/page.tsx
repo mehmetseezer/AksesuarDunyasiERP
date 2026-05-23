@@ -56,9 +56,9 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import api from '@/lib/axios';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { InventoryFilterBar, FilterOption } from '@/components/inventory/InventoryFilterBar';
+import { PageHeader } from '@/components/shared/PageHeader';
 
 
 
@@ -232,10 +232,12 @@ export default function ReportsPage() {
   return (
     <div className="page-container">
       <div className="flex flex-col gap-4 mb-6 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="page-title">Raporlar</h1>
-          <p className="page-description">İş performansı ve finansal özet</p>
-        </div>
+        <PageHeader
+          title="Raporlar"
+          description="İş performansı ve finansal özet"
+          icon={<BarChart3 className="h-5 w-5 text-primary" />}
+          className="mb-0 pb-0 border-none p-0"
+        />
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1">
             <Button

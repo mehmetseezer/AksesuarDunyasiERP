@@ -8,7 +8,6 @@ import {
   Search,
   Trash2,
   Calendar,
-  AlertCircle,
   Loader2,
   CheckCircle2,
 } from 'lucide-react';
@@ -24,16 +23,6 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -45,7 +34,8 @@ import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import { useRole } from '@/hooks/useRole';
 import api from '@/lib/axios';
-import { cn } from '@/lib/utils';
+import { PageHeader } from '@/components/shared/PageHeader';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 interface Income {
   id: number;
@@ -69,7 +59,6 @@ export default function IncomesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Income | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Pagination hook - Parametreleri stabilize et
   const filters = useMemo(() => {
     const f: Record<string, string> = {};
     if (categoryFilter !== 'all') f.category = categoryFilter;
@@ -79,7 +68,6 @@ export default function IncomesPage() {
 
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } =
     usePagination<Income>('/incomes', filters, { initialLimit: 15 });
-
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -116,7 +104,7 @@ export default function IncomesPage() {
       render: (row) => (
         <div>
           <p className="font-semibold text-sm">{row.title}</p>
-          <span className="inline-flex items-center rounded-md bg-success/10 px-2 py-0.5 text-[10px] font-medium text-success mt-1">
+          <span className="inline-flex items-center rounded-md bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success mt-1">
             {row.category}
           </span>
         </div>
@@ -127,11 +115,11 @@ export default function IncomesPage() {
       header: 'Tutar',
       render: (row) => (
         <span className="font-bold text-success">
-          + {<Money 
-              amount={row.amount_usd && Number(row.amount_usd) > 0 ? row.amount_usd : row.amount} 
-              currency={row.amount_usd && Number(row.amount_usd) > 0 ? 'USD' : 'TL'}
-              specificRate={row.usd_rate} 
-            />}
+          + <Money
+            amount={row.amount_usd && Number(row.amount_usd) > 0 ? row.amount_usd : row.amount}
+            currency={row.amount_usd && Number(row.amount_usd) > 0 ? 'USD' : 'TL'}
+            specificRate={row.usd_rate}
+          />
         </span>
       ),
     },
@@ -166,24 +154,25 @@ export default function IncomesPage() {
 
   return (
     <div className="page-container">
-      <div className="page-header flex gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="page-title">Gelirler</h1>
-          <p className="page-description">Satışlar, iadeler ve diğer nakit girişleri</p>
-        </div>
-        <div className="flex items-center gap-2">
+      {/* ── Header ── */}
+      <PageHeader
+        title="Gelirler"
+        description="Satışlar, iadeler ve diğer nakit girişleri"
+        icon={<TrendingUp className="h-5 w-5 text-success" />}
+        actions={
           <Button onClick={() => setShowAddModal(true)} className="gap-2 bg-success hover:bg-success/90 text-white">
             <Plus className="h-4 w-4" /> Gelir Ekle
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      <div className="flex items-center gap-3 flex-wrap">
+      {/* ── Filters ── */}
+      <div className="flex items-center gap-3 flex-wrap animate-fade-in-up stagger-1">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Başlık ya da açıklama ile ara..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <div className="w-40">
+        <div className="w-44">
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
             <SelectTrigger><SelectValue placeholder="Kategori Filtresi" /></SelectTrigger>
             <SelectContent>
@@ -194,7 +183,8 @@ export default function IncomesPage() {
         </div>
       </div>
 
-      <div className="mt-4 border-border/60 rounded-xl overflow-hidden shadow-sm bg-card">
+      {/* ── Table ── */}
+      <div className="animate-fade-in-up stagger-2">
         <DataTable
           columns={columns}
           data={data}
@@ -207,11 +197,10 @@ export default function IncomesPage() {
           limit={limit}
         />
       </div>
-      
-      <div className="mt-4">
-        <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
-      </div>
 
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
+
+      {/* ── Add Modal ── */}
       {showAddModal && (
         <AddIncomeModal
           onClose={() => setShowAddModal(false)}
@@ -219,27 +208,25 @@ export default function IncomesPage() {
         />
       )}
 
-      {/* Delete Confirm */}
-      <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Geliri Sil?</AlertDialogTitle>
-            <AlertDialogDescription>
-              <strong>{deleteTarget?.title}</strong> başlıklı ({<Money amount={deleteTarget?.amount || 0} specificRate={deleteTarget?.usd_rate} />}) gelir kaydını silmek istediğinizden emin misiniz?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>İptal</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90" disabled={isDeleting}>
-              {isDeleting && <Loader2 className="h-4 w-4 animate-spin mr-1" />} Sil
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* ── Delete Confirm ── */}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={() => setDeleteTarget(null)}
+        title="Geliri sil?"
+        description={
+          <>
+            <strong>{deleteTarget?.title}</strong> başlıklı (<Money amount={deleteTarget?.amount || 0} specificRate={deleteTarget?.usd_rate} />) gelir kaydını silmek istediğinizden emin misiniz?
+          </>
+        }
+        confirmLabel="Sil"
+        onConfirm={handleDelete}
+        isLoading={isDeleting}
+      />
     </div>
   );
 }
 
+// ─── Add Income Modal ─────────────────────────────────────────
 function AddIncomeModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState(CATEGORIES[0]);
@@ -252,8 +239,7 @@ function AddIncomeModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
     setIsSubmitting(true);
     try {
       await api.post('/incomes', {
-        title,
-        category,
+        title, category,
         amount: parseFloat(amount),
         description: description || undefined,
       });
@@ -273,7 +259,6 @@ function AddIncomeModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
         <DialogHeader><DialogTitle>Gelir Ekle</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-4 py-2">
           <div className="form-field"><Label>Başlık *</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Örn: Ek Satış, Danışmanlık" /></div>
-          
           <div className="form-field">
             <Label>Kategori *</Label>
             <Select value={category} onValueChange={setCategory}>
@@ -283,17 +268,14 @@ function AddIncomeModal({ onClose, onSuccess }: { onClose: () => void; onSuccess
               </SelectContent>
             </Select>
           </div>
-
           <div className="form-field">
             <Label>Tutar (₺) *</Label>
             <Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
           </div>
-
           <div className="form-field">
             <Label>Açıklama (Opsiyonel)</Label>
             <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Detay..." />
           </div>
-
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>İptal</Button>

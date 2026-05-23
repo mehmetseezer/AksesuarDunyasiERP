@@ -50,19 +50,24 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: 'Operasyon',
+    label: 'Satış',
     items: [
-      { title: 'Cihazlar & Stok', url: '/devices', icon: Smartphone, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
-      { title: 'Vitrin Yönetimi', url: '/dashboard/showcase', icon: MonitorPlay, allowedRoles: ['ADMIN', 'MANAGER'] },
-      { title: 'Duyuru & Slider Yönetimi', url: '/dashboard/carousel', icon: LayoutDashboard, allowedRoles: ['ADMIN', 'MANAGER'] },
       { title: 'İşlemler', url: '/transactions', icon: ArrowRightLeft, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
       { title: 'Müşteriler', url: '/customers', icon: Users, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
-      { title: 'Tedarikçiler', url: '/suppliers', icon: Truck, allowedRoles: ['ADMIN', 'MANAGER'] },
+    ],
+  },
+  {
+    label: 'Stok',
+    items: [
+      { title: 'Cihazlar & Stok', url: '/devices', icon: Smartphone, allowedRoles: ['ADMIN', 'MANAGER', 'STAFF'] },
+      { title: 'Vitrin Yönetimi', url: '/dashboard/showcase', icon: Building2, allowedRoles: ['ADMIN', 'MANAGER'] },
+      { title: 'Duyuru & Slider', url: '/dashboard/carousel', icon: Briefcase, allowedRoles: ['ADMIN', 'MANAGER'] },
     ],
   },
   {
     label: 'Finans',
     items: [
+      { title: 'Tedarikçiler', url: '/suppliers', icon: Truck, allowedRoles: ['ADMIN', 'MANAGER'] },
       { title: 'Gelirler', url: '/incomes', icon: TrendingUp, allowedRoles: ['ADMIN', 'MANAGER'] },
       { title: 'Giderler', url: '/expenses', icon: TrendingDown, allowedRoles: ['ADMIN', 'MANAGER'] },
     ],

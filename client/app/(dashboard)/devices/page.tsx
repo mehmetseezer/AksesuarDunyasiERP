@@ -7,6 +7,7 @@ import { BarcodePrintModal } from '@/components/barcode-print-modal';
 import { useRole } from '@/hooks/useRole';
 import { BulkProductsTab } from '@/components/devices/BulkProductsTab';
 import { SingleDevicesTab } from '@/components/devices/SingleDevicesTab';
+import { PageHeader } from '@/components/shared/PageHeader';
 
 export default function DevicesPage() {
   const { isAdmin, isManager } = useRole();
@@ -22,12 +23,11 @@ export default function DevicesPage() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Envanter Yönetimi</h1>
-          <p className="page-description">Toptan ürün stokları ve tekil cihaz takibi</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Envanter Yönetimi"
+        description="Toptan ürün stokları ve tekil cihaz takibi"
+        icon={<Smartphone className="h-5 w-5 text-primary" />}
+      />
 
       <Suspense fallback={<div className="flex h-60 items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-primary/40" /></div>}>
         <Tabs defaultValue="bulk" className="w-full">

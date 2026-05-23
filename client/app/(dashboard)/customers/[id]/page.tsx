@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { CustomerFormModal } from '@/components/customer-form-modal';
 import { CustomerPaymentModal } from '@/components/customer-payment-modal';
+import { TransactionStatusBadge } from '@/components/shared/StatusBadge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -44,7 +45,7 @@ import {
   PurchaseDetailModal,
   ReturnDetailModal,
   TradeDetailModal
-} from '../../transactions/page';
+} from '@/components/features/transactions';
 
 function dateStr(d: string) {
   return new Date(d).toLocaleDateString('tr-TR', {
@@ -137,15 +138,7 @@ export default function CustomerDetailPage() {
     {
       key: 'status',
       header: 'Durum',
-      render: (row) => (
-        <span className={cn(
-          'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded',
-          row.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' :
-            row.status === 'RETURNED' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'
-        )}>
-          {row.status === 'COMPLETED' ? 'Tamamlandı' : row.status === 'RETURNED' ? 'İade Edildi' : row.status}
-        </span>
-      ),
+      render: (row) => <TransactionStatusBadge status={row.status} />,
     },
     {
       key: 'actions',
@@ -306,7 +299,7 @@ export default function CustomerDetailPage() {
     <div className="page-container">
       <div className="flex items-center gap-3">
         <Link href="/customers">
-          <Button size="sm" variant="ghost" className="gap-1.5 h-8">
+          <Button size="sm" variant="ghost" className="gap-1.5 h-8 text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-4 w-4" />Müşteriler
           </Button>
         </Link>
@@ -382,12 +375,12 @@ export default function CustomerDetailPage() {
       <div className="grid gap-6">
         <Tabs defaultValue="sales" className="w-full">
           <div className="flex items-center justify-between border-b border-border/60 mb-4">
-            <TabsList className="bg-transparent h-auto p-0 gap-6">
-              <TabsTrigger value="sales" className="tab-trigger"><ShoppingCart className="h-4 w-4" /> Satışlar</TabsTrigger>
-              <TabsTrigger value="purchases" className="tab-trigger"><Package className="h-4 w-4" /> Alımlar</TabsTrigger>
-              <TabsTrigger value="trades" className="tab-trigger"><Repeat className="h-4 w-4" /> Takaslar</TabsTrigger>
-              <TabsTrigger value="ledger" className="tab-trigger"><CreditCard className="h-4 w-4" /> Defter</TabsTrigger>
-              <TabsTrigger value="returns" className="tab-trigger"><RotateCcw className="h-4 w-4" /> İadeler</TabsTrigger>
+          <TabsList className="flex w-full overflow-x-auto justify-start gap-1 bg-muted/30 border border-border/40 h-auto p-1 rounded-xl scrollbar-hide">
+              <TabsTrigger value="sales" className="gap-1.5 whitespace-nowrap"><ShoppingCart className="h-3.5 w-3.5" /> Satışlar</TabsTrigger>
+              <TabsTrigger value="purchases" className="gap-1.5 whitespace-nowrap"><Package className="h-3.5 w-3.5" /> Alımlar</TabsTrigger>
+              <TabsTrigger value="trades" className="gap-1.5 whitespace-nowrap"><Repeat className="h-3.5 w-3.5" /> Takaslar</TabsTrigger>
+              <TabsTrigger value="ledger" className="gap-1.5 whitespace-nowrap"><CreditCard className="h-3.5 w-3.5" /> Defter</TabsTrigger>
+              <TabsTrigger value="returns" className="gap-1.5 whitespace-nowrap"><RotateCcw className="h-3.5 w-3.5" /> İadeler</TabsTrigger>
             </TabsList>
           </div>
 
@@ -482,7 +475,7 @@ export default function CustomerDetailPage() {
                       </div>
 
                       {/* Right: Given to Customer */}
-                      <div className="md:col-span-3 p-5 flex flex-col gap-4 bg-slate-50/30">
+                      <div className="md:col-span-3 p-5 flex flex-col gap-4 bg-muted/20">
                         <div className="flex items-center justify-between">
                           <p className="text-[10px] font-black text-destructive uppercase tracking-widest flex items-center gap-1">
                             Müşteriye Verilen <TrendingUp className="h-3 w-3" />
@@ -555,18 +548,6 @@ export default function CustomerDetailPage() {
         </Tabs>
       </div>
 
-      <style jsx>{`
-        .tab-trigger {
-          @apply relative flex items-center gap-2 px-1 pb-4 pt-2 text-sm font-medium text-muted-foreground transition-all hover:text-foreground;
-        }
-        .tab-trigger[data-state='active'] {
-          @apply text-primary;
-        }
-        .tab-trigger[data-state='active']::after {
-          content: '';
-          @apply absolute bottom-0 left-0 h-0.5 w-full bg-primary rounded-full;
-        }
-      `}</style>
       {showEditModal && (
         <CustomerFormModal
           customer={customer}

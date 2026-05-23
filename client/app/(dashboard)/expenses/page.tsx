@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { Money } from '@/components/ui/money';
 import {
   TrendingDown,
@@ -23,16 +23,6 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -45,7 +35,9 @@ import { usePagination } from '@/hooks/usePagination';
 import { useRole } from '@/hooks/useRole';
 import api from '@/lib/axios';
 import { useUndo } from '@/contexts/UndoContext';
-
+import { PageHeader } from '@/components/shared/PageHeader';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { useMemo } from 'react';
 
 interface Expense {
   id: number;
@@ -69,7 +61,6 @@ export default function ExpensesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Pagination hook - Parametreleri stabilize et
   const filters = useMemo(() => {
     const f: Record<string, string> = {};
     if (categoryFilter !== 'all') f.category = categoryFilter;
@@ -79,7 +70,6 @@ export default function ExpensesPage() {
 
   const { data, meta, page, isLoading, goToPage, refetch, limit, changeLimit } =
     usePagination<Expense>('/expenses', filters, { initialLimit: 15 });
-
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -116,7 +106,7 @@ export default function ExpensesPage() {
       render: (row) => (
         <div>
           <p className="font-semibold text-sm">{row.title}</p>
-          <span className="inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground mt-1">
+          <span className="inline-flex items-center rounded-md bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive mt-1">
             {row.category}
           </span>
         </div>
@@ -127,11 +117,11 @@ export default function ExpensesPage() {
       header: 'Tutar',
       render: (row) => (
         <span className="font-bold text-destructive">
-          - {<Money 
-              amount={row.amount_usd && Number(row.amount_usd) > 0 ? row.amount_usd : row.amount} 
-              currency={row.amount_usd && Number(row.amount_usd) > 0 ? 'USD' : 'TL'}
-              specificRate={row.usd_rate} 
-            />}
+          − <Money
+            amount={row.amount_usd && Number(row.amount_usd) > 0 ? row.amount_usd : row.amount}
+            currency={row.amount_usd && Number(row.amount_usd) > 0 ? 'USD' : 'TL'}
+            specificRate={row.usd_rate}
+          />
         </span>
       ),
     },
@@ -166,27 +156,25 @@ export default function ExpensesPage() {
 
   return (
     <div className="page-container">
-      <div className="page-header flex gap-4 flex-col sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="page-title flex items-center gap-2">
-            <TrendingDown className="h-6 w-6 text-primary" />
-            Giderler
-          </h1>
-          <p className="page-description">Şirket giderleri takibi ve ödeme çıkışları</p>
-        </div>
-        <div className="flex items-center gap-2">
+      {/* ── Header ── */}
+      <PageHeader
+        title="Giderler"
+        description="Şirket giderleri takibi ve ödeme çıkışları"
+        icon={<TrendingDown className="h-5 w-5 text-primary" />}
+        actions={
           <Button onClick={() => setShowAddModal(true)} className="gap-2">
             <Plus className="h-4 w-4" /> Gider Ekle
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      <div className="flex items-center gap-3 flex-wrap">
+      {/* ── Filters ── */}
+      <div className="flex items-center gap-3 flex-wrap animate-fade-in-up stagger-1">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Başlık ya da açıklama ile ara..." className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <div className="w-40">
+        <div className="w-44">
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
             <SelectTrigger><SelectValue placeholder="Kategori Filtresi" /></SelectTrigger>
             <SelectContent>
@@ -197,7 +185,8 @@ export default function ExpensesPage() {
         </div>
       </div>
 
-      <div className="mt-4 border-border/60 rounded-xl overflow-hidden shadow-sm bg-card">
+      {/* ── Table ── */}
+      <div className="animate-fade-in-up stagger-2">
         <DataTable
           columns={columns}
           data={data}
@@ -210,11 +199,10 @@ export default function ExpensesPage() {
           limit={limit}
         />
       </div>
-      
-      <div className="mt-4">
-        <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
-      </div>
 
+      <PaginationBar page={page} totalPages={meta.totalPages} onPageChange={goToPage} limit={limit} onLimitChange={changeLimit} />
+
+      {/* ── Add Modal ── */}
       {showAddModal && (
         <AddExpenseModal
           onClose={() => setShowAddModal(false)}
@@ -223,33 +211,31 @@ export default function ExpensesPage() {
         />
       )}
 
-      {/* Delete Confirm */}
-      <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Gideri Sil?</AlertDialogTitle>
-            <AlertDialogDescription>
-              <strong>{deleteTarget?.title}</strong> başlıklı ({<Money amount={deleteTarget?.amount || 0} />}) gider kaydını silmek istediğinizden emin misiniz? Bu işlem kasa bakiyesini etkileyebilir (eğer silme mantığı bunu içeriyorsa).
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>İptal</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90" disabled={isDeleting}>
-              {isDeleting && <Loader2 className="h-4 w-4 animate-spin mr-1" />} Sil
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* ── Delete Confirm ── */}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={() => setDeleteTarget(null)}
+        title="Gideri sil?"
+        description={
+          <>
+            <strong>{deleteTarget?.title}</strong> başlıklı (<Money amount={deleteTarget?.amount || 0} />) gider kaydını silmek istediğinizden emin misiniz?
+          </>
+        }
+        confirmLabel="Sil"
+        onConfirm={handleDelete}
+        isLoading={isDeleting}
+      />
     </div>
   );
 }
 
-function AddExpenseModal({ 
-  onClose, 
+// ─── Add Expense Modal ────────────────────────────────────────
+function AddExpenseModal({
+  onClose,
   onSuccess,
   onUndo,
-}: { 
-  onClose: () => void; 
+}: {
+  onClose: () => void;
   onSuccess: () => void;
   onUndo?: () => void;
 }) {
@@ -265,8 +251,7 @@ function AddExpenseModal({
     setIsSubmitting(true);
     try {
       await api.post('/expenses', {
-        title,
-        category,
+        title, category,
         amount: parseFloat(amount),
         description: description || undefined,
       });
@@ -286,7 +271,6 @@ function AddExpenseModal({
         <DialogHeader><DialogTitle>Gider Ekle</DialogTitle></DialogHeader>
         <div className="flex flex-col gap-4 py-2">
           <div className="form-field"><Label>Başlık *</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Elektrik Faturası, Mutfak Masrafı" /></div>
-          
           <div className="form-field">
             <Label>Kategori *</Label>
             <Select value={category} onValueChange={setCategory}>
@@ -296,17 +280,14 @@ function AddExpenseModal({
               </SelectContent>
             </Select>
           </div>
-
           <div className="form-field">
             <Label>Tutar (₺) *</Label>
             <Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" />
           </div>
-
           <div className="form-field">
             <Label>Açıklama (Opsiyonel)</Label>
             <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Detay..." />
           </div>
-
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>İptal</Button>
