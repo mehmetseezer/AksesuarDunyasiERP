@@ -24,6 +24,7 @@ import { DataTable, ColumnDef } from '@/components/ui/data-table';
 import { usePagination } from '@/hooks/usePagination';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useRole } from '@/hooks/useRole';
+import { useUndo } from '@/contexts/UndoContext';
 import api from '@/lib/axios';
 import { Customer } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -35,6 +36,7 @@ import { Search } from 'lucide-react';
 
 export default function CustomersPage() {
   const { isAdmin } = useRole();
+  const { pushUndoAction } = useUndo();
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [showForm, setShowForm] = useState(false);
@@ -85,9 +87,11 @@ export default function CustomersPage() {
     setIsDeleting(true);
     try {
       await api.delete(`/customers/${deleteTarget.id}`);
-      toast.success('Müşteri başarıyla silindi');
       refetch();
       setDeleteTarget(null);
+      pushUndoAction('Müşteri silindi!', () => {
+        refetch();
+      });
     } catch (e: unknown) {
       const errorMsg = e as { response?: { data?: { message?: string } } };
       toast.error(errorMsg?.response?.data?.message || 'Silme işlemi başarısız');

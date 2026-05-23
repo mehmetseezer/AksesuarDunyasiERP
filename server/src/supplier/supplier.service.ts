@@ -126,14 +126,23 @@ export class SupplierService {
       where: {
         company_id: companyId,
         status: { not: 'CANCELLED' },
-        supplier_id: { not: null },
+        supplier: {
+          deleted_at: null,
+        },
       },
       select: { total_amount: true, paid_amount: true, usd_rate: true },
     });
     const allReturns = await this.prisma.supplierReturn.findMany({
-      where: { company_id: companyId, status: 'COMPLETED' },
+      where: {
+        company_id: companyId,
+        status: 'COMPLETED',
+        supplier: {
+          deleted_at: null,
+        },
+      },
       select: { total_amount: true, received_amount: true, usd_rate: true },
     });
+
 
     let totalDebtUsd = 0;
     allPurchases.forEach((p) => {
@@ -265,7 +274,7 @@ export class SupplierService {
     });
   }
 
-  async remove(companyId: number, id: number) {
+  async remove(companyId: number, id: number, employeeId: number) {
     const supplier = await this.prisma.supplier.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
@@ -274,11 +283,91 @@ export class SupplierService {
       throw new NotFoundException('Tedarikçi bulunamadı');
     }
 
-    return this.prisma.supplier.update({
-      where: { id },
-      data: { deleted_at: new Date() },
+    if (Number(supplier.total_debt) !== 0) {
+      throw new BadRequestException(
+        'Bakiyesi sıfır olmayan bir tedarikçi silinemez. Lütfen önce borç/alacak hesabını kapatın.',
+      );
+    }
+
+
+    return this.prisma.$transaction(async (tx) => {
+      const deletedSupplier = await tx.supplier.update({
+        where: { id },
+        data: { deleted_at: new Date() },
+      });
+
+      // Log the delete event to the EventStore for undo support
+      await tx.eventStore.create({
+        data: {
+          company_id: companyId,
+          aggregate_type: 'SUPPLIER_DELETE',
+          aggregate_id: id,
+          event_type: 'CREATED',
+          employee_id: employeeId,
+          payload: {
+            supplier_id: id,
+            name: supplier.name,
+          },
+        },
+      });
+
+      return deletedSupplier;
     });
   }
+
+  async cancelSupplierDelete(companyId: number, id: number, employeeId: number) {
+    const supplier = await this.prisma.supplier.findFirst({
+      where: { id, company_id: companyId },
+    });
+
+    if (!supplier) {
+      throw new NotFoundException('Tedarikçi bulunamadı');
+    }
+
+    if (supplier.deleted_at === null) {
+      throw new BadRequestException('Bu tedarikçi zaten silinmemiş');
+    }
+
+    // Retrieve original delete event from EventStore to confirm
+    const deleteEvent = await this.prisma.eventStore.findFirst({
+      where: {
+        company_id: companyId,
+        aggregate_type: 'SUPPLIER_DELETE',
+        aggregate_id: id,
+        event_type: 'CREATED',
+      },
+      orderBy: { created_at: 'desc' },
+    });
+
+    if (!deleteEvent) {
+      throw new NotFoundException('Silme işlemine ait olay kaydı bulunamadı.');
+    }
+
+    // Check if another active supplier with same name exists
+    const existing = await this.prisma.supplier.findFirst({
+      where: {
+        company_id: companyId,
+        name: supplier.name,
+        deleted_at: null,
+        NOT: { id },
+      },
+    });
+
+    if (existing) {
+      throw new ConflictException(
+        'Aynı isme sahip başka bir aktif tedarikçi mevcut, geri alma iptal edildi.',
+      );
+    }
+
+    // Restore the supplier
+    return this.prisma.supplier.update({
+      where: { id },
+      data: {
+        deleted_at: null,
+      },
+    });
+  }
+
 
   async paySupplier(
     companyId: number,

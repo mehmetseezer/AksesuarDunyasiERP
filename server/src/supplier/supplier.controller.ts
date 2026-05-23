@@ -106,9 +106,9 @@ export class SupplierController {
 
   @Delete(':id')
   @Roles(Role.ADMIN)
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Tedarikçiyi sil (soft delete) - Sadece Admin' })
-  @ApiResponse({ status: 204, description: 'Silme başarılı' })
+  @ApiResponse({ status: 200, description: 'Silme başarılı' })
   @ApiResponse({
     status: 403,
     description: 'Bu işlem için yetkiniz bulunmamaktadır',
@@ -117,9 +117,11 @@ export class SupplierController {
   async remove(
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
+    @CurrentUser('id') employeeId: number,
   ) {
-    await this.supplierService.remove(companyId, id);
+    return await this.supplierService.remove(companyId, id, employeeId);
   }
+
 
   @Post(':id/pay')
   @ApiOperation({

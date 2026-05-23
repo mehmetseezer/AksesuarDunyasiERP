@@ -241,7 +241,7 @@ export class CustomerService {
     return Number(aggregate._sum.amount || 0);
   }
 
-  async remove(companyId: number, id: number) {
+  async remove(companyId: number, id: number, employeeId: number) {
     const customer = await this.prisma.customer.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
@@ -250,11 +250,96 @@ export class CustomerService {
       throw new NotFoundException('Müşteri bulunamadı');
     }
 
+    if (Number(customer.balance) !== 0) {
+      throw new BadRequestException(
+        'Bakiyesi sıfır olmayan bir müşteri silinemez. Lütfen önce borç/alacak hesabını kapatın.',
+      );
+    }
+
+
+    return this.prisma.$transaction(async (tx) => {
+      const originalPhone = customer.phone;
+      const deletedCustomer = await tx.customer.update({
+        where: { id },
+        data: { 
+          deleted_at: new Date(),
+          phone: `${customer.phone}_deleted_${Date.now()}`
+        },
+      });
+
+      // Log the delete event to the EventStore for undo support
+      await tx.eventStore.create({
+        data: {
+          company_id: companyId,
+          aggregate_type: 'CUSTOMER_DELETE',
+          aggregate_id: id,
+          event_type: 'CREATED',
+          employee_id: employeeId,
+          payload: {
+            customer_id: id,
+            original_phone: originalPhone,
+            name: customer.name,
+          },
+        },
+      });
+
+      return deletedCustomer;
+    });
+  }
+
+  async cancelCustomerDelete(companyId: number, id: number, employeeId: number) {
+    const customer = await this.prisma.customer.findFirst({
+      where: { id, company_id: companyId },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Müşteri bulunamadı');
+    }
+
+    if (customer.deleted_at === null) {
+      throw new BadRequestException('Bu müşteri zaten silinmemiş');
+    }
+
+    // Retrieve original phone number from EventStore
+    const deleteEvent = await this.prisma.eventStore.findFirst({
+      where: {
+        company_id: companyId,
+        aggregate_type: 'CUSTOMER_DELETE',
+        aggregate_id: id,
+        event_type: 'CREATED',
+      },
+      orderBy: { created_at: 'desc' },
+    });
+
+    if (!deleteEvent) {
+      throw new NotFoundException('Silme işlemine ait olay kaydı bulunamadı.');
+    }
+
+    const payload = deleteEvent.payload as any;
+    const originalPhone = payload?.original_phone || customer.phone.split('_deleted_')[0];
+
+    // Check if another active customer with same phone exists
+    const existing = await this.prisma.customer.findFirst({
+      where: {
+        company_id: companyId,
+        phone: originalPhone,
+        deleted_at: null,
+        NOT: { id },
+      },
+    });
+
+    if (existing) {
+      throw new ConflictException(
+        'Aynı telefon numarasına sahip başka bir aktif müşteri mevcut, geri alma iptal edildi.',
+      );
+    }
+
+    // Restore the customer
     return this.prisma.customer.update({
       where: { id },
-      data: { 
-        deleted_at: new Date(),
-        phone: `${customer.phone}_deleted_${Date.now()}`
+      data: {
+        deleted_at: null,
+        phone: originalPhone,
       },
     });
   }

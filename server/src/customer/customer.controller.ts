@@ -110,9 +110,9 @@ export class CustomerController {
 
   @Delete(':id')
   @Roles(Role.ADMIN)
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Müşteriyi sil (soft delete) - Sadece Admin' })
-  @ApiResponse({ status: 204, description: 'Silme başarılı' })
+  @ApiResponse({ status: 200, description: 'Silme başarılı' })
   @ApiResponse({
     status: 403,
     description: 'Bu işlem için yetkiniz bulunmamaktadır',
@@ -121,8 +121,9 @@ export class CustomerController {
   async remove(
     @CompanyId() companyId: number,
     @Param('id', ParseIntPipe) id: number,
+    @CurrentUser('id') employeeId: number,
   ) {
-    await this.customerService.remove(companyId, id);
+    return await this.customerService.remove(companyId, id, employeeId);
   }
 
   @Post(':id/pay-customer')

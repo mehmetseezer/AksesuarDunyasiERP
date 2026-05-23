@@ -40,6 +40,8 @@ import { Supplier } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
+import { useUndo } from '@/contexts/UndoContext';
+
 // ─── Shared components ───────────────────────────────────────────
 import { PageHeader } from '@/components/shared/PageHeader';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
@@ -48,6 +50,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 export default function SuppliersPage() {
   const { isAdmin, isManager } = useRole();
   const canEdit = isAdmin || isManager;
+  const { pushUndoAction } = useUndo();
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
@@ -113,9 +116,11 @@ export default function SuppliersPage() {
     setIsDeleting(true);
     try {
       await api.delete(`/suppliers/${deleteTarget.id}`);
-      toast.success('Tedarikçi başarıyla silindi');
       refetch();
       setDeleteTarget(null);
+      pushUndoAction('Tedarikçi silindi!', () => {
+        refetch();
+      });
     } catch (e: unknown) {
       const errorMsg = e as { response?: { data?: { message?: string } } };
       toast.error(errorMsg?.response?.data?.message || 'Silme işlemi başarısız');

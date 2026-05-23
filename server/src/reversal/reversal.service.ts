@@ -100,6 +100,23 @@ export class ReversalService {
           result = await this.expenseService.remove(companyId, aggregateId, employeeId);
           break;
 
+        case 'CUSTOMER_DELETE':
+          result = await this.customerService.cancelCustomerDelete(
+            companyId,
+            aggregateId,
+            employeeId,
+          );
+          break;
+
+        case 'SUPPLIER_DELETE':
+          result = await this.supplierService.cancelSupplierDelete(
+            companyId,
+            aggregateId,
+            employeeId,
+          );
+          break;
+
+
         default:
           throw new BadRequestException(
             `Bilinmeyen geri alma işlem tipi: ${event.aggregate_type}`,
