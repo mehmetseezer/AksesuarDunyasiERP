@@ -186,10 +186,6 @@ export function PurchaseTab() {
       setSelectedBulkProductId(''); setNewQty('1'); setNewUnitCost('');
       setNewBulkBrand(''); setNewBulkModel(''); setNewBulkCategory(''); setIsNewBulk(false);
       setDescription('');
-      setSelectedCustomer(null);
-      setSelectedSupplier(null);
-      setCustomerId('');
-      setSupplierId('');
       reloadLists();
     } catch (e: any) {
       toast.error(e?.response?.data?.message ?? 'Alım oluşturulamadı');
