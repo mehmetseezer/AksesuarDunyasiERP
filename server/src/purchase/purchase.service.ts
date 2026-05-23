@@ -120,8 +120,39 @@ export class PurchaseService {
               });
               if (existingDevice) {
                 if (existingDevice.status !== DeviceStatus.SOLD) {
+                  const originalPurchaseItem = await tx.purchaseItem.findFirst({
+                    where: { single_device_id: existingDevice.id },
+                    include: {
+                      purchase: {
+                        include: {
+                          supplier: { select: { name: true } },
+                          customer: { select: { name: true } },
+                        },
+                      },
+                    },
+                    orderBy: { id: 'desc' },
+                  });
+
+                  let sourceName = 'Bilinmiyor';
+                  if (originalPurchaseItem?.purchase) {
+                    const p = originalPurchaseItem.purchase;
+                    if (p.supplier) {
+                      sourceName = p.supplier.name;
+                    } else if (p.customer) {
+                      sourceName = p.customer.name;
+                    }
+                  }
+
+                  const addedDate = new Date(existingDevice.created_at).toLocaleDateString('tr-TR', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+
                   throw new BadRequestException(
-                    `Sistemde zaten bu IMEI'li (${imei}) cihaz var`,
+                    `Sistemde zaten bu IMEI'li (${imei}) cihaz var (Kayıp veya çalıntı olabilir). Eklenme Tarihi: ${addedDate}, Kimden Alındığı: ${sourceName}`,
                   );
                 }
                 device = await tx.singleDevice.update({

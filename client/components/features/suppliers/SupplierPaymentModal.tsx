@@ -90,7 +90,10 @@ export function SupplierPaymentModal({
               <div className="flex rounded-lg border border-border overflow-hidden">
                 <button
                   type="button"
-                  onClick={() => setCurrency('TL')}
+                  onClick={() => {
+                    setCurrency('TL');
+                    setAmount(String(maxAmount));
+                  }}
                   className={`px-3 py-1 text-xs font-medium transition-colors ${
                     currency === 'TL'
                       ? 'bg-primary text-primary-foreground'
