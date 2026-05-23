@@ -46,6 +46,7 @@ import { Money } from '@/components/ui/money';
 import { BarcodeScanner } from '@/components/barcode-scanner';
 import { InventoryFilterBar } from '@/components/inventory/InventoryFilterBar';
 import { usePagination } from '@/hooks/usePagination';
+import { useUndo } from '@/contexts/UndoContext';
 import api from '@/lib/axios';
 import { SingleDevice, Supplier, DeviceCondition } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -59,6 +60,7 @@ export function SingleDevicesTab({
   isAdmin: boolean;
   onPrintBarcode: (p: any) => void;
 }) {
+  const { pushUndoAction } = useUndo();
   const [filters, setFilters] = useState<Record<string, string | number | undefined>>({});
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [editTarget, setEditTarget] = useState<SingleDevice | null>(null);
@@ -118,7 +120,9 @@ export function SingleDevicesTab({
     setIsDeleting(true);
     try {
       await api.delete(`/single-devices/${deleteTarget.id}`);
-      toast.success('Cihaz başarıyla silindi');
+      pushUndoAction('Cihaz başarıyla silindi!', () => {
+        refetch();
+      });
       refetch();
       setDeleteTarget(null);
     } catch (e: any) {
@@ -140,7 +144,9 @@ export function SingleDevicesTab({
     setIsProcessingResolution(true);
     try {
       await api.delete(`/single-devices/${unpaidDeviceError.device.id}?type=${type}`);
-      toast.success(`Cihaz başarıyla ${type === 'LOST' ? 'kayıp' : 'hurda/zayiat'} olarak stoktan düşüldü.`);
+      pushUndoAction(`Cihaz başarıyla ${type === 'LOST' ? 'kayıp' : 'hurda/zayiat'} olarak stoktan düşüldü!`, () => {
+        refetch();
+      });
       refetch();
       setUnpaidDeviceError(null);
     } catch (e: any) {

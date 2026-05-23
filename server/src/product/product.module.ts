@@ -13,5 +13,6 @@ import { ShowcaseController } from './single-device/showcase.controller';
     ShowcaseController,
   ],
   providers: [BulkProductService, SingleDeviceService],
+  exports: [SingleDeviceService],
 })
 export class ProductModule {}

@@ -5,6 +5,7 @@ import { PurchaseService } from '../purchase/purchase.service';
 import { SupplierService } from '../supplier/supplier.service';
 import { CustomerService } from '../customer/customer.service';
 import { ExpenseService } from '../expense/expense.service';
+import { SingleDeviceService } from '../product/single-device/single-device.service';
 
 @Injectable()
 export class ReversalService {
@@ -15,6 +16,7 @@ export class ReversalService {
     private supplierService: SupplierService,
     private customerService: CustomerService,
     private expenseService: ExpenseService,
+    private singleDeviceService: SingleDeviceService,
   ) {}
 
   async undoLastAction(companyId: number, employeeId: number) {
@@ -110,6 +112,14 @@ export class ReversalService {
 
         case 'SUPPLIER_DELETE':
           result = await this.supplierService.cancelSupplierDelete(
+            companyId,
+            aggregateId,
+            employeeId,
+          );
+          break;
+
+        case 'DEVICE_DELETE':
+          result = await this.singleDeviceService.cancelDeviceDelete(
             companyId,
             aggregateId,
             employeeId,

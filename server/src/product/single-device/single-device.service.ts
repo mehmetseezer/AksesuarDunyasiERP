@@ -516,7 +516,7 @@ export class SingleDeviceService {
     return updated;
   }
 
-  async remove(companyId: number, id: number, forceType?: 'LOST' | 'SCRAPPED') {
+  async remove(companyId: number, id: number, employeeId?: number, forceType?: 'LOST' | 'SCRAPPED') {
     const product = await this.prisma.singleDevice.findFirst({
       where: { id, company_id: companyId, deleted_at: null },
     });
@@ -568,23 +568,119 @@ export class SingleDeviceService {
       targetStatus = forceType === 'LOST' ? DeviceStatus.LOST : DeviceStatus.SCRAPPED;
     }
 
-    await this.prisma.stockMovement.create({
-      data: {
-        company_id: companyId,
-        single_device_id: id,
-        type: MovementType.OUT,
-        quantity: 1,
-        reason: `Ürün sistemden silindi (Durum: ${targetStatus === DeviceStatus.LOST ? 'Kayıp' : 'Hurda/Zayiat'})`,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      await tx.stockMovement.create({
+        data: {
+          company_id: companyId,
+          single_device_id: id,
+          type: MovementType.OUT,
+          quantity: 1,
+          reason: `Ürün sistemden silindi (Durum: ${targetStatus === DeviceStatus.LOST ? 'Kayıp' : 'Hurda/Zayiat'})`,
+        },
+      });
+
+      const updated = await tx.singleDevice.update({
+        where: { id },
+        data: { 
+          deleted_at: new Date(), 
+          status: targetStatus,
+          imei: product.imei ? `${product.imei}_deleted_${Date.now()}` : null
+        },
+      });
+
+      if (employeeId) {
+        await tx.eventStore.create({
+          data: {
+            company_id: companyId,
+            aggregate_type: 'DEVICE_DELETE',
+            aggregate_id: id,
+            event_type: 'CREATED',
+            employee_id: employeeId,
+            payload: {
+              device_id: id,
+              original_imei: product.imei,
+              original_status: product.status,
+              name: product.name,
+            },
+          },
+        });
+      }
+
+      return updated;
+    });
+  }
+
+  async cancelDeviceDelete(companyId: number, id: number, employeeId: number) {
+    const device = await this.prisma.singleDevice.findFirst({
+      where: { id, company_id: companyId },
     });
 
-    return this.prisma.singleDevice.update({
-      where: { id },
-      data: { 
-        deleted_at: new Date(), 
-        status: targetStatus,
-        imei: product.imei ? `${product.imei}_deleted_${Date.now()}` : null
+    if (!device) {
+      throw new NotFoundException('Cihaz bulunamadı');
+    }
+
+    if (device.deleted_at === null) {
+      throw new BadRequestException('Bu cihaz zaten silinmemiş');
+    }
+
+    // Retrieve original imei and status from EventStore
+    const deleteEvent = await this.prisma.eventStore.findFirst({
+      where: {
+        company_id: companyId,
+        aggregate_type: 'DEVICE_DELETE',
+        aggregate_id: id,
+        event_type: 'CREATED',
       },
+      orderBy: { created_at: 'desc' },
+    });
+
+    if (!deleteEvent) {
+      throw new NotFoundException('Silme işlemine ait olay kaydı bulunamadı.');
+    }
+
+    const payload = deleteEvent.payload as any;
+    const originalImei = payload?.original_imei || null;
+    const originalStatus = payload?.original_status || DeviceStatus.IN_STOCK;
+
+    // Check if another active device with same IMEI exists
+    if (originalImei) {
+      const existing = await this.prisma.singleDevice.findFirst({
+        where: {
+          company_id: companyId,
+          imei: originalImei,
+          deleted_at: null,
+          NOT: { id },
+        },
+      });
+
+      if (existing) {
+        throw new ConflictException(
+          'Aynı IMEI numarasına sahip başka bir aktif cihaz mevcut, geri alma iptal edildi.',
+        );
+      }
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // Restore stock movement as well (create an IN movement since we deleted it with OUT)
+      await tx.stockMovement.create({
+        data: {
+          company_id: companyId,
+          single_device_id: id,
+          type: MovementType.IN,
+          quantity: 1,
+          reason: 'Cihaz silme işlemi geri alındı (Stoka geri eklendi)',
+        },
+      });
+
+      // Restore the device
+      return tx.singleDevice.update({
+        where: { id },
+        data: {
+          deleted_at: null,
+          status: originalStatus,
+          imei: originalImei,
+        },
+      });
     });
   }
 

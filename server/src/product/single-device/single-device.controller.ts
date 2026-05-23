@@ -156,10 +156,11 @@ export class SingleDeviceController {
   @ApiResponse({ status: 404, description: 'Ürün bulunamadı' })
   async remove(
     @CompanyId() companyId: number,
+    @CurrentUser('id') employeeId: number,
     @Param('id', ParseIntPipe) id: number,
     @Query('type') type?: 'LOST' | 'SCRAPPED',
   ) {
-    await this.singleDeviceService.remove(companyId, id, type);
+    await this.singleDeviceService.remove(companyId, id, employeeId, type);
   }
 
   @Post(':id/upload-images')

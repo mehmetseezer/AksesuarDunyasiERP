@@ -6,6 +6,7 @@ import { PurchaseModule } from '../purchase/purchase.module';
 import { SupplierModule } from '../supplier/supplier.module';
 import { CustomerModule } from '../customer/customer.module';
 import { ExpenseModule } from '../expense/expense.module';
+import { ProductModule } from '../product/product.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { ExpenseModule } from '../expense/expense.module';
     SupplierModule,
     CustomerModule,
     ExpenseModule,
+    ProductModule,
   ],
   controllers: [ReversalController],
   providers: [ReversalService],
